@@ -6,10 +6,7 @@ import {
   ClothingAnalysisError,
   classifyClothing,
 } from '../api/classifyClothing'
-import {
-  MAX_CLOTHING_IMAGE_SIZE,
-  SUPPORTED_CLOTHING_IMAGE_TYPES,
-} from '../constants'
+import { isWardrobePhotoFile, type PreparedWardrobePhoto } from '../utils/wardrobePhotoCrop'
 
 const rejectedImageCodes = new Set([
   'PERSON_DETECTED',
@@ -28,9 +25,8 @@ const stopClassificationCodes = new Set([
   'UNAUTHENTICATED',
 ])
 
-interface QueuedPhoto {
+interface QueuedPhoto extends PreparedWardrobePhoto {
   id: string
-  file: File
   isBatch?: boolean
 }
 
@@ -51,13 +47,13 @@ interface WardrobeImageAnalysis {
   /** 팝업을 닫아도 실패한 원본은 남고, 새 실패가 생기면 다시 표시한다. */
   isFailureDialogOpen: boolean
   setFailureDialogOpen: (isOpen: boolean) => void
-  analyzeImages: (files: File[]) => boolean
+  analyzeImages: (photos: PreparedWardrobePhoto[]) => boolean
   retryPhoto: (id: string) => void
   dismissPhoto: (id: string) => void
   resetAnalysis: () => void
 }
 
-/** 사진을 분류하고, 분류 결과가 없어도 등록할 수 있는 원본이면 수동 입력으로 이어간다. */
+/** 편집한 영역으로 사진을 분류하고, 일시적인 분류 오류는 수동 입력으로 이어간다. */
 async function analyzePhoto(file: File, session: PhotoAnalysisSession) {
   const { signal } = session.controller
   const request = { signal, accessToken: session.accessToken }
@@ -90,16 +86,18 @@ export const useWardrobeImageAnalysis = create<WardrobeImageAnalysis>((set, get)
     return false
   }
 
-  /** 현재 세션에서만 원본 사진을 등록 확인 대기열로 넘긴다. */
+  /** 분석한 사진과 편집 전 원본을 현재 세션의 등록 확인 대기열에 넘긴다. */
   async function processPhoto(session: PhotoAnalysisSession, photo: QueuedPhoto) {
     let originalImageUrl: string | undefined
+    let preparedImageUrl: string | undefined
     const { enqueueClassification, pushToast } = useUiStore.getState()
 
     try {
       const { classification, classificationError } = await analyzePhoto(photo.file, session)
       if (!isCurrentSession(session)) return
 
-      originalImageUrl = URL.createObjectURL(photo.file)
+      originalImageUrl = URL.createObjectURL(photo.originalFile ?? photo.file)
+      if (photo.originalFile) preparedImageUrl = URL.createObjectURL(photo.file)
       const suggestedName = classification?.suggestedName.trim() ||
         [classification?.colorName, classification?.subcategoryLabel]
           .map((value) => value?.trim())
@@ -109,9 +107,10 @@ export const useWardrobeImageAnalysis = create<WardrobeImageAnalysis>((set, get)
       enqueueClassification({
         isBatch: photo.isBatch,
         itemId: photo.id,
-        imageUrl: originalImageUrl,
+        imageUrl: preparedImageUrl ?? originalImageUrl,
         originalImageUrl,
-        originalFilename: photo.file.name,
+        preparedImageUrl,
+        originalFilename: (photo.originalFile ?? photo.file).name,
         itemName: suggestedName || '새 옷',
         category: classification?.category ?? null,
         subcategory: classification?.subcategoryLabel ?? '',
@@ -137,6 +136,7 @@ export const useWardrobeImageAnalysis = create<WardrobeImageAnalysis>((set, get)
       }
     } catch (error) {
       if (originalImageUrl) URL.revokeObjectURL(originalImageUrl)
+      if (preparedImageUrl) URL.revokeObjectURL(preparedImageUrl)
       if (!isCurrentSession(session)) return
 
       const message = error instanceof Error ? error.message : '사진을 분석하지 못했어요.'
@@ -185,23 +185,21 @@ export const useWardrobeImageAnalysis = create<WardrobeImageAnalysis>((set, get)
       isFailureDialogOpen: isOpen && state.failedPhotos.length > 0,
     })),
     /** 크기와 형식이 허용된 파일을 대기열에 넣으면 true를 반환한다. 등록 확인과 저장은 이후 별도 단계다. */
-    analyzeImages: (files) => {
-      if (files.length === 0) return false
+    analyzeImages: (photos) => {
+      if (photos.length === 0) return false
 
-      const validFiles = files.filter(
-        (file) => SUPPORTED_CLOTHING_IMAGE_TYPES.some((type) => type === file.type) &&
-          file.size <= MAX_CLOTHING_IMAGE_SIZE,
-      )
+      const validPhotos = photos.filter(({ file, originalFile }) =>
+        isWardrobePhotoFile(file) && (!originalFile || isWardrobePhotoFile(originalFile)))
       const { pushToast } = useUiStore.getState()
-      if (validFiles.length === 0) {
+      if (validPhotos.length === 0) {
         pushToast('10MB 이하의 JPEG, PNG, WEBP만 추가할 수 있어요.', 'error')
         return false
       }
-      if (validFiles.length !== files.length) {
+      if (validPhotos.length !== photos.length) {
         pushToast('일부 파일은 형식 또는 10MB 제한 때문에 제외했어요.', 'error')
       }
 
-      return queuePhotos(validFiles.map((file) => ({ id: crypto.randomUUID(), file, isBatch: validFiles.length > 1 })))
+      return queuePhotos(validPhotos.map((photo) => ({ ...photo, id: crypto.randomUUID(), isBatch: validPhotos.length > 1 })))
     },
     /** 실패 목록의 원본을 그대로 다시 대기열에 넣는다. 성공한 사진과 다른 실패 사진은 건드리지 않는다. */
     retryPhoto: (id) => {
@@ -210,7 +208,7 @@ export const useWardrobeImageAnalysis = create<WardrobeImageAnalysis>((set, get)
       if (!photo) return
 
       get().dismissPhoto(id)
-      queuePhotos([{ id, file: photo.file, isBatch: photo.isBatch }])
+      queuePhotos([{ id, file: photo.file, originalFile: photo.originalFile, isBatch: photo.isBatch }])
     },
     dismissPhoto: (id) => set((state) => {
       const failedPhotos = state.failedPhotos.filter((photo) => photo.id !== id)

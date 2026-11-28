@@ -273,9 +273,11 @@ export function ClassificationConfirmModal({
               <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
                 {cutout.error && <p role="status" className="flex-1 text-sm text-muted">{cutout.error}</p>}
                 <button type="button" disabled={isSaving || cutout.isProcessing}
-                  onClick={cutout.hasCutout ? cutout.useOriginal : () => void cutout.removeBackground()}
+                  onClick={cutout.hasCutout ? cutout.restorePhoto : () => void cutout.removeBackground()}
                   className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-accent disabled:opacity-50">
-                  {cutout.isProcessing ? '배경 제거 중…' : cutout.hasCutout ? '원본으로 돌아가기' : '배경 제거'}
+                  {cutout.isProcessing ? '배경 제거 중…' : cutout.hasCutout
+                    ? candidate.preparedImageUrl ? '자른 사진으로 돌아가기' : '원본으로 돌아가기'
+                    : '배경 제거'}
                 </button>
               </div>
             )}

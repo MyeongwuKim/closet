@@ -157,6 +157,7 @@ test.describe('옷장', () => {
     const chooser = page.waitForEvent('filechooser')
     await photoDialog.getByRole('button', { name: '옷 사진 선택, 끌어다 놓기 또는 붙여넣기' }).click()
     await (await chooser).setFiles({ name: 'navy-jacket.png', mimeType: 'image/png', buffer: photo })
+    await page.getByRole('dialog', { name: '사진 자르기' }).getByRole('button', { name: '이대로 분석' }).click()
 
     const analysisDialog = page.getByRole('dialog', { name: 'AI 분석 결과' })
     const match = analysisDialog.getByRole('button', { name: '아이보리 재킷 상세정보 보기' })

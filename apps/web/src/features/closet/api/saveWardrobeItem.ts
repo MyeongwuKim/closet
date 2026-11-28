@@ -8,7 +8,7 @@ import type {
   Season,
   WardrobeItem,
 } from '@closet/types'
-import type { ClassificationCandidate } from '../../../stores/useUiStore'
+import { revokeClassificationImages, type ClassificationCandidate } from '../../../stores/useUiStore'
 import { graphqlRequest } from '../../../lib/graphql'
 import { queryKeys } from '../../../lib/queryKeys'
 
@@ -54,6 +54,7 @@ interface WardrobeItemPayload {
   wearCount: number
   lastWornAt: string | null
   displayImageAsset: ImageAssetPayload | null
+  originalImageAsset: ImageAssetPayload | null
 }
 
 export interface SaveWardrobeItemInput {
@@ -103,7 +104,7 @@ interface SaveSession { token: string | null; signal?: AbortSignal }
 const uploadedImages = new WeakMap<ClassificationCandidate, {
   token: string | null
   original?: ImageAssetPayload
-  cutout?: ImageAssetPayload
+  display?: ImageAssetPayload
 }>()
 
 /** 각 업로드 단계와 결과 반영 전에 같은 로그인 세션인지 확인한다. */
@@ -200,7 +201,7 @@ async function uploadImage(
 }
 
 /**
- * 원본은 항상 저장하며 누끼를 선택했을 때만 표시용 PNG를 추가로 저장한다.
+ * 선택 전 원본과 표시할 편집본을 따로 저장한다. 편집하지 않았으면 같은 자산을 연결한다.
  * 같은 후보의 저장을 다시 시도하면 업로드를 마친 자산을 재사용한다.
  */
 export async function saveWardrobeItem(
@@ -227,12 +228,13 @@ export async function saveWardrobeItem(
   assertSaveSession(session)
   uploaded.original = originalAsset
 
-  const hasCutout = candidate.imageUrl !== candidate.originalImageUrl
-  const displayAsset = hasCutout
-    ? uploaded.cutout ?? await uploadImage(candidate.imageUrl, 'wardrobeCutout', originalFilename, session)
+  const hasEditedDisplay = candidate.imageUrl !== candidate.originalImageUrl
+  const displayKind = candidate.imageUrl === candidate.preparedImageUrl ? 'wardrobeOriginal' : 'wardrobeCutout'
+  const displayAsset = hasEditedDisplay
+    ? uploaded.display ?? await uploadImage(candidate.imageUrl, displayKind, originalFilename, session)
     : originalAsset
   assertSaveSession(session)
-  if (hasCutout) uploaded.cutout = displayAsset
+  if (hasEditedDisplay) uploaded.display = displayAsset
 
   const data = await graphqlRequest<{ createWardrobeItem: WardrobeItemPayload }>(
     `
@@ -251,6 +253,7 @@ export async function saveWardrobeItem(
           thighWidthCm riseCm hemWidthCm
           classificationStatus wearCount lastWornAt
           displayImageAsset { id deliveryUrl }
+          originalImageAsset { id deliveryUrl }
         }
       }
     `,
@@ -300,6 +303,7 @@ export async function saveWardrobeItem(
     hemWidthCm: item.hemWidthCm ?? undefined,
     classificationStatus: item.classificationStatus,
     imageUrl: item.displayImageAsset?.deliveryUrl ?? candidate.imageUrl,
+    originalImageUrl: item.originalImageAsset?.deliveryUrl ?? undefined,
     lastWornAt: item.lastWornAt ?? undefined,
     wearCount: item.wearCount,
   }
@@ -321,10 +325,7 @@ export function useSaveWardrobeItemMutation(options: { deferInvalidation?: boole
       saveWardrobeItem(candidate, input, signal),
     onSuccess: (item, variables, session) => {
       if (session?.token !== getAccessToken()) return
-      // 영속 URL로 교체된 임시 사진은 원본과 표시가 같아도 한 번만 해제한다.
-      for (const url of new Set([variables.candidate.imageUrl, variables.candidate.originalImageUrl])) {
-        if (url?.startsWith('blob:') && url !== item.imageUrl) URL.revokeObjectURL(url)
-      }
+      revokeClassificationImages(variables.candidate, item.imageUrl)
       advanceOutfitRecommendationRevision(queryClient)
       queryClient.setQueryData<WardrobeItem[]>(
         queryKeys.wardrobe.list(),

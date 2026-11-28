@@ -455,7 +455,7 @@ export const wardrobeService = {
 
   /**
    * 새 옷을 저장하기 전에 이름·치수와 사용자 소유 이미지의 업로드 완료 여부를 확인한다.
-   * 표시 자산으로 원본 사진이나 누끼 PNG를 받는다. 별도로 연결한 원본은 wardrobeOriginal이어야 한다.
+   * 표시 자산은 일반 옷 사진이나 누끼 PNG를 받는다. 자른 사진을 표시할 때도 편집 전 옷 사진을 따로 연결할 수 있다.
    */
   async create(userId: string, input: CreateWardrobeItemInput) {
     const name = input.name.trim()
@@ -492,15 +492,12 @@ export const wardrobeService = {
     }
 
     const displayAsset = assets.find((asset) => asset.id === input.displayImageAssetId)
-    const displaysOriginal = displayAsset?.kind === 'wardrobeOriginal'
-    if (!displaysOriginal && (displayAsset?.kind !== 'wardrobeCutout' || displayAsset.mimeType !== 'image/png')) {
+    const displaysPhoto = displayAsset?.kind === 'wardrobeOriginal'
+    if (!displaysPhoto && (displayAsset?.kind !== 'wardrobeCutout' || displayAsset.mimeType !== 'image/png')) {
       throw new ServiceError(
         '업로드한 옷 사진으로 다시 등록해주세요.',
         'INVALID_IMAGE_KIND',
       )
-    }
-    if (displaysOriginal && input.originalImageAssetId && input.originalImageAssetId !== input.displayImageAssetId) {
-      throw new ServiceError('표시 사진으로 선택한 원본과 같은 이미지를 연결해주세요.', 'INVALID_IMAGE_KIND')
     }
     if (input.originalImageAssetId && assets.find((asset) => asset.id === input.originalImageAssetId)?.kind !== 'wardrobeOriginal') {
       throw new ServiceError('옷 원본 사진으로 업로드한 이미지만 연결할 수 있어요.', 'INVALID_IMAGE_KIND')
@@ -509,7 +506,7 @@ export const wardrobeService = {
     return wardrobeRepository.create({
       userId,
       ...input,
-      originalImageAssetId: displaysOriginal ? input.displayImageAssetId : input.originalImageAssetId,
+      originalImageAssetId: input.originalImageAssetId ?? (displaysPhoto ? input.displayImageAssetId : undefined),
       registrationRequestId,
       name,
       brandName: normalizeBrandName(input.brandName),

@@ -13,6 +13,8 @@ export interface ClassificationCandidate {
   itemId: string
   imageUrl: string
   originalImageUrl?: string
+  /** 분석에 사용한 잘린 사진. 누끼를 취소할 때도 이 영역으로 돌아간다. */
+  preparedImageUrl?: string
   originalFilename?: string
   itemName: string
   category: ClothingCategory | null
@@ -27,6 +29,13 @@ export interface ClassificationCandidate {
   model: string | null
   candidates: ClothingClassificationSuggestion[]
   analysisFailed: boolean
+}
+
+/** 등록 후보의 원본·편집본·표시용 임시 URL을 중복 없이 해제한다. */
+export function revokeClassificationImages(candidate: ClassificationCandidate, keep?: string) {
+  for (const url of new Set([candidate.imageUrl, candidate.originalImageUrl, candidate.preparedImageUrl])) {
+    if (url?.startsWith('blob:') && url !== keep) URL.revokeObjectURL(url)
+  }
 }
 
 interface Toast {
@@ -77,7 +86,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     const candidate = get().classificationQueue.find((entry) => entry.itemId === itemId)
     if (!candidate) return false
     if (candidate.imageUrl === imageUrl) return true
-    if (candidate.imageUrl !== candidate.originalImageUrl && candidate.imageUrl.startsWith('blob:')) {
+    if (candidate.imageUrl !== candidate.originalImageUrl && candidate.imageUrl !== candidate.preparedImageUrl && candidate.imageUrl.startsWith('blob:')) {
       URL.revokeObjectURL(candidate.imageUrl)
     }
     set((state) => ({
@@ -91,26 +100,14 @@ export const useUiStore = create<UiState>((set, get) => ({
     })),
   cancelClassification: (itemId) => {
     const candidate = get().classificationQueue.find((entry) => entry.itemId === itemId)
-    if (candidate?.imageUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(candidate.imageUrl)
-    }
-    if (candidate?.originalImageUrl !== candidate?.imageUrl && candidate?.originalImageUrl?.startsWith('blob:')) {
-      URL.revokeObjectURL(candidate.originalImageUrl)
-    }
+    if (candidate) revokeClassificationImages(candidate)
 
     set((state) => ({
       classificationQueue: state.classificationQueue.filter((entry) => entry.itemId !== itemId),
     }))
   },
   disposeClassificationImages: () => {
-    get().classificationQueue.forEach((candidate) => {
-      if (candidate.imageUrl.startsWith('blob:')) {
-        URL.revokeObjectURL(candidate.imageUrl)
-      }
-      if (candidate.originalImageUrl !== candidate.imageUrl && candidate.originalImageUrl?.startsWith('blob:')) {
-        URL.revokeObjectURL(candidate.originalImageUrl)
-      }
-    })
+    get().classificationQueue.forEach((candidate) => revokeClassificationImages(candidate))
     set({ classificationQueue: [] })
   },
   pushToast: (message, variant = 'info') => {

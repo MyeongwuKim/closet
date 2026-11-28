@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-/** 사진 추가·촬영 확인창 안에서 Tab 초점을 순환시키고 배경 스크롤을 막는다. dismissible이면 Escape로 닫으며 닫힘 후 초점 복원은 사진 선택 Hook에서 담당한다. */
+/** 사진 추가창 안에서 Tab 초점을 순환시키고 배경 스크롤을 막는다. dismissible이면 Escape로 닫으며 닫힘 후 초점 복원은 사진 선택 Hook에서 담당한다. */
 export function useWardrobeImageDialog(
   onClose: () => void,
   options: { dismissible?: boolean } = {},

@@ -137,6 +137,17 @@ test('원본 하나로 새 옷을 저장하면 표시 사진과 원본이 같은
   assert.equal(create.mock.calls[0]?.arguments[0].originalImageAssetId, 'display-image')
 })
 
+test('잘라낸 사진을 표시하면서 별도의 편집 전 원본을 보관한다', async (t) => {
+  t.mock.method(imageRepository, 'findOwnedByIds', async () => [
+    { id: 'display-image', uploadStatus: 'ready', kind: 'wardrobeOriginal', mimeType: 'image/png' },
+    { id: 'original-image', uploadStatus: 'ready', kind: 'wardrobeOriginal', mimeType: 'image/webp' },
+  ])
+  const create = t.mock.method(wardrobeRepository, 'create', async (data: CreateWardrobeItemData) => ({ id: 'saved-item', ...data }))
+  await wardrobeService.create('viewer', { ...createInput, originalImageAssetId: 'original-image' })
+  assert.equal(create.mock.calls[0]?.arguments[0].displayImageAssetId, 'display-image')
+  assert.equal(create.mock.calls[0]?.arguments[0].originalImageAssetId, 'original-image')
+})
+
 test('생성 룩북 이미지를 옷 원본 사진으로 붙이지 못하게 해 고아 정리와의 새 참조 경합을 막는다', async (t) => {
   t.mock.method(imageRepository, 'findOwnedByIds', async () => [
     { id: 'display-image', uploadStatus: 'ready', kind: 'wardrobeCutout', mimeType: 'image/png' },

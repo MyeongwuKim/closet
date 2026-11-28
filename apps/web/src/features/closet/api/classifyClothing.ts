@@ -30,7 +30,7 @@ async function readAnalysisImage(file: File, { accessToken, signal }: ImageAnaly
   return imageBase64
 }
 
-/** 원본 사진에서 옷 종류와 색상을 분류한다. 서버의 배경 제거는 요청하지 않는다. */
+/** 확인한 사진에서 옷 종류와 색상을 분류한다. 서버의 배경 제거는 요청하지 않는다. */
 export async function classifyClothing(
   file: File,
   request: ImageAnalysisRequest,

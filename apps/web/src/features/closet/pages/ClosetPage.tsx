@@ -31,10 +31,8 @@ import { ClosetPageHeader } from '../components/ClosetPageHeader'
 import { WardrobeRediscoveryButton } from '../components/WardrobeRediscoveryButton'
 import { WardrobeImageDropDialog } from '../components/WardrobeImageDropDialog'
 import { WardrobePhotoAnalysisStatus } from '../components/WardrobePhotoAnalysisStatus'
-import {
-  WardrobeImageSourceDialog,
-  WardrobePhotoReviewDialog,
-} from '../components/WardrobeImagePickerDialogs'
+import { WardrobeImageSourceDialog } from '../components/WardrobeImagePickerDialogs'
+import { WardrobePhotoCropDialog } from '../components/WardrobePhotoCropDialog'
 import { useWardrobeImageAnalysis } from '../hooks/useWardrobeImageAnalysis'
 import { useWardrobeImagePicker } from '../hooks/useWardrobeImagePicker'
 import { useClosetFilterTransition } from '../hooks/useClosetFilterTransition'
@@ -58,7 +56,7 @@ export function ClosetPage() {
     addButtonRef,
     albumInputRef,
     cameraInputRef,
-    capturedPhoto,
+    editingPhotos,
     pickerStep,
     openPicker,
     closePicker,
@@ -68,10 +66,10 @@ export function ClosetPage() {
     handleAlbumChange,
     handleCameraChange,
     retakePhoto,
-    useCapturedPhoto,
+    analyzeEditedPhotos,
   } = useWardrobeImagePicker({
     initiallyOpen: openWardrobePhotoPicker,
-    onImagesSelected: analyzeImages,
+    onImagesPrepared: analyzeImages,
     onError: (message) => pushToast(message, 'error'),
   })
   // 첫 사진 진입 요청은 한 번만 사용해 브라우저 새로고침이나 뒤로 가기에서 다시 열지 않는다.
@@ -529,11 +527,11 @@ export function ClosetPage() {
           onCancel={closePicker}
         />
       )}
-      {pickerStep === 'review' && capturedPhoto && (
-        <WardrobePhotoReviewDialog
-          previewUrl={capturedPhoto.previewUrl}
-          onRetake={retakePhoto}
-          onUse={useCapturedPhoto}
+      {pickerStep === 'edit' && editingPhotos && (
+        <WardrobePhotoCropDialog
+          files={editingPhotos.files}
+          onRetake={editingPhotos.fromCamera ? retakePhoto : undefined}
+          onAnalyze={analyzeEditedPhotos}
           onCancel={closePicker}
         />
       )}

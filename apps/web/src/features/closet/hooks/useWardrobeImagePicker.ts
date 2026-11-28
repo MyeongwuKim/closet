@@ -5,29 +5,25 @@ import {
   isNativeWebViewRuntime,
 } from '../../../native-bridge'
 import { createFileFromNativeWardrobePhoto } from '../utils/nativeWardrobePhoto'
+import { isWardrobePhotoFile, type PreparedWardrobePhoto } from '../utils/wardrobePhotoCrop'
 
 export type WardrobeImagePickerStep =
   | 'closed'
   | 'source'
   | 'capturing'
-  | 'review'
-
-export interface CapturedWardrobePhoto {
-  file: File
-  previewUrl: string
-}
+  | 'edit'
 
 interface UseWardrobeImagePickerOptions {
   /** 플래너에서 첫 옷 등록으로 이동했을 때만 사진 추가창부터 보여준다. */
   initiallyOpen?: boolean
-  onImagesSelected: (files: File[]) => boolean | void
+  onImagesPrepared: (photos: PreparedWardrobePhoto[]) => boolean
   onError: (message: string) => void
 }
 
-/** 옷장 사진 추가의 실행 환경과 선택 단계를 관리한다. 웹은 파일 선택·드롭 창을, 앱은 촬영·앨범 창을 사용하며 허용된 사진은 onImagesSelected의 분석 흐름에 전달한다. */
+/** 웹과 앱의 사진 선택을 같은 자르기 화면에 연결하고, 편집을 확인한 사진만 분석에 전달한다. */
 export function useWardrobeImagePicker({
   initiallyOpen = false,
-  onImagesSelected,
+  onImagesPrepared,
   onError,
 }: UseWardrobeImagePickerOptions) {
   const isNativeApp = isNativeWebViewRuntime()
@@ -35,14 +31,12 @@ export function useWardrobeImagePicker({
   const openerRef = useRef<HTMLButtonElement | null>(null)
   const albumInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
-  const capturedPhotoRef = useRef<CapturedWardrobePhoto | null>(null)
   // 앨범을 여는 동안 추가 버튼의 중복 요청을 막고, 화면 이동 시 사진 응답을 폐기한다.
   const albumRequestRef = useRef<AbortController | null>(null)
   const isMountedRef = useRef(true)
   const [pickerStep, setPickerStep] =
     useState<WardrobeImagePickerStep>(initiallyOpen ? 'source' : 'closed')
-  const [capturedPhoto, setCapturedPhoto] =
-    useState<CapturedWardrobePhoto | null>(null)
+  const [editingPhotos, setEditingPhotos] = useState<{ files: File[]; fromCamera: boolean } | null>(null)
 
   const restoreAddButtonFocus = useCallback(() => {
     window.requestAnimationFrame(() => {
@@ -52,14 +46,6 @@ export function useWardrobeImagePicker({
     })
   }, [])
 
-  const clearCapturedPhoto = () => {
-    const currentPhoto = capturedPhotoRef.current
-    if (currentPhoto) URL.revokeObjectURL(currentPhoto.previewUrl)
-
-    capturedPhotoRef.current = null
-    setCapturedPhoto(null)
-  }
-
   useEffect(() => {
     isMountedRef.current = true
 
@@ -67,8 +53,6 @@ export function useWardrobeImagePicker({
       isMountedRef.current = false
       albumRequestRef.current?.abort()
       albumRequestRef.current = null
-      const currentPhoto = capturedPhotoRef.current
-      if (currentPhoto) URL.revokeObjectURL(currentPhoto.previewUrl)
     }
   }, [])
 
@@ -89,15 +73,17 @@ export function useWardrobeImagePicker({
     }
   }, [isNativeApp, restoreAddButtonFocus])
 
-  const showCapturedPhoto = (file: File) => {
-    clearCapturedPhoto()
-    const nextPhoto = {
-      file,
-      previewUrl: URL.createObjectURL(file),
+  const acceptImages = (files: File[], fromCamera = false) => {
+    if (files.length === 0) return false
+    const valid = files.filter(isWardrobePhotoFile)
+    if (valid.length === 0) {
+      onError('10MB 이하의 JPEG, PNG, WEBP만 추가할 수 있어요.')
+      return false
     }
-    capturedPhotoRef.current = nextPhoto
-    setCapturedPhoto(nextPhoto)
-    setPickerStep('review')
+    if (valid.length !== files.length) onError('일부 파일은 형식 또는 10MB 제한 때문에 제외했어요.')
+    setEditingPhotos({ files: valid, fromCamera })
+    setPickerStep('edit')
+    return true
   }
 
   const captureWithNativeBridge = async () => {
@@ -128,7 +114,7 @@ export function useWardrobeImagePicker({
         return
       }
 
-      showCapturedPhoto(createFileFromNativeWardrobePhoto(result.asset))
+      if (!acceptImages([createFileFromNativeWardrobePhoto(result.asset)], true)) setPickerStep('source')
     } catch (error) {
       if (!isMountedRef.current) return
 
@@ -158,20 +144,12 @@ export function useWardrobeImagePicker({
   }
 
   const closePicker = () => {
-    clearCapturedPhoto()
+    setEditingPhotos(null)
     setPickerStep('closed')
     restoreAddButtonFocus()
   }
 
-  /** 선택·드롭한 파일이 분석 흐름에 받아들여지면 추가창을 닫는다. 빈 선택이나 모두 허용되지 않은 파일이면 현재 창을 유지한다. */
-  const acceptImages = (files: File[]) => {
-    if (files.length === 0 || onImagesSelected(files) === false) return false
-    setPickerStep('closed')
-    restoreAddButtonFocus()
-    return true
-  }
-
-  /** 앱에서 시스템 앨범을 열고 선택한 사진 묶음을 기존 분석 흐름에 전달한다. */
+  /** 앱에서 시스템 앨범을 열고 선택한 사진 묶음을 자르기 화면에 전달한다. */
   const chooseAlbum = async () => {
     if (albumRequestRef.current) return
 
@@ -227,25 +205,17 @@ export function useWardrobeImagePicker({
       return
     }
 
-    showCapturedPhoto(file)
+    if (!acceptImages([file], true)) setPickerStep('source')
   }
 
   const retakePhoto = () => {
-    clearCapturedPhoto()
+    setEditingPhotos(null)
     setPickerStep('source')
     startCameraCapture()
   }
 
-  const useCapturedPhoto = () => {
-    const file = capturedPhotoRef.current?.file
-    if (!file) return
-
-    const wasAccepted = onImagesSelected([file])
-    if (wasAccepted === false) return
-
-    clearCapturedPhoto()
-    setPickerStep('closed')
-    restoreAddButtonFocus()
+  const analyzeEditedPhotos = (photos: PreparedWardrobePhoto[]) => {
+    if (onImagesPrepared(photos)) closePicker()
   }
 
   return {
@@ -253,7 +223,7 @@ export function useWardrobeImagePicker({
     addButtonRef,
     albumInputRef,
     cameraInputRef,
-    capturedPhoto,
+    editingPhotos,
     pickerStep,
     openPicker,
     closePicker,
@@ -263,6 +233,6 @@ export function useWardrobeImagePicker({
     handleAlbumChange,
     handleCameraChange,
     retakePhoto,
-    useCapturedPhoto,
+    analyzeEditedPhotos,
   }
 }

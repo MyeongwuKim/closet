@@ -8,7 +8,11 @@ const onePixelPng = Buffer.from(
   'base64',
 )
 
-async function selectWardrobePhoto(page: Page, count = 1, buffer = onePixelPng) {
+async function confirmWardrobeCrop(page: Page) {
+  await page.getByRole('dialog', { name: '사진 자르기' }).getByRole('button', { name: '이대로 분석' }).click()
+}
+
+async function selectWardrobePhoto(page: Page, count = 1, buffer = onePixelPng, analyze = true) {
   await page.getByRole('button', { name: '옷장에 옷 추가' }).click()
 
   const photoDialog = page.getByRole('dialog', { name: '옷 사진 추가' })
@@ -21,6 +25,7 @@ async function selectWardrobePhoto(page: Page, count = 1, buffer = onePixelPng) 
     mimeType: 'image/png',
     buffer,
   })))
+  if (analyze) await confirmWardrobeCrop(page)
 }
 
 const shirtShape = {
@@ -71,6 +76,7 @@ test('웹 옷장에 캡처 사진을 놓으면 파일 선택 없이 AI 분석 �
   await expect(dropZone).toHaveAttribute('data-dragging', 'true')
   await dropZone.dispatchEvent('drop', { dataTransfer: screenshot })
   await expect(dialog).toHaveCount(0)
+  await confirmWardrobeCrop(page)
   await expect(page.getByRole('dialog', { name: 'AI 분석 결과' })).toBeVisible()
   expect(mockApi.operations).toContain('ClassifyWardrobeImage')
 })
@@ -87,6 +93,7 @@ test('네이티브 WebView 사진 추가 창에 스크린샷을 놓으면 AI 분
     return dataTransfer
   }, Array.from(onePixelPng))
   await dialog.dispatchEvent('drop', { dataTransfer: screenshot })
+  await confirmWardrobeCrop(page)
   await expect(page.getByRole('dialog', { name: 'AI 분석 결과' })).toBeVisible({ timeout: 4000 })
   expect(mockApi.operations).toContain('ClassifyWardrobeImage')
 })
@@ -120,9 +127,87 @@ test('앱의 앨범 버튼은 네이티브 사진 선택기를 열고 고른 사
 
   await addButton.click()
   await albumButton.click()
+  const editor = page.getByRole('dialog', { name: '사진 자르기' })
+  await editor.getByRole('button', { name: '다음 사진' }).click()
+  await expect(editor.getByText('2 / 2')).toBeVisible()
+  expect(mockApi.operations).not.toContain('ClassifyWardrobeImage')
+  await confirmWardrobeCrop(page)
   await expect(page.getByRole('dialog', { name: '옷 여러 벌 등록' })).toBeVisible()
   await expect.poll(() => mockApi.operations.filter((operation) => operation === 'ClassifyWardrobeImage').length).toBe(2)
   expect(browserFileChooserCount).toBe(0)
+})
+
+test.describe('옷 사진 자르기', () => {
+  test.use({ hasTouch: true })
+
+  test('자른 영역을 미리 보고 핀치를 사용한 뒤에만 분석하고 원본을 따로 저장한다', async ({ page, mockApi }, testInfo) => {
+    mockApi.wardrobeItems = []
+    const photo = readFileSync('tests/support/mock-shirt.png')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/closet')
+    await selectWardrobePhoto(page, 1, photo, false)
+
+    const editor = page.getByRole('dialog', { name: '사진 자르기' })
+    const canvas = editor.locator('[data-crop-canvas]')
+    const handle = editor.getByRole('button', { name: '왼쪽 위 자르기 손잡이' })
+    const reset = editor.getByRole('button', { name: '초기화' })
+    const zoom = editor.getByLabel('확대 비율')
+    const bounds = await handle.boundingBox()
+    if (!bounds) throw new Error('자르기 손잡이가 보이지 않아요.')
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(bounds.x + bounds.width / 2 + 28, bounds.y + bounds.height / 2 + 28, { steps: 6 })
+    await page.mouse.up()
+    await expect(canvas).toHaveAttribute('data-preview', 'false')
+    await expect(canvas).toHaveAttribute('data-preview', 'true', { timeout: 2500 })
+    await expect(editor.getByRole('button', { name: '범위 다시 조정' })).toBeVisible()
+    expect(mockApi.operations).not.toContain('ClassifyWardrobeImage')
+    await page.screenshot({ path: testInfo.outputPath('photo-crop-preview-mobile.png'), animations: 'disabled' })
+
+    await reset.click()
+    await expect(zoom).toHaveText('100%')
+    await expect(canvas).toHaveAttribute('data-preview', 'false')
+    await expect(reset).toBeDisabled()
+
+    const tab = await page.context().newCDPSession(page)
+    const image = await editor.getByRole('img', { name: '편집할 옷 사진' }).boundingBox()
+    if (!image) throw new Error('편집 사진이 보이지 않아요.')
+    const centerX = image.x + image.width / 2
+    const centerY = image.y + image.height / 2
+    const points = (distance: number) => [
+      { x: centerX - distance, y: centerY, id: 1 },
+      { x: centerX + distance, y: centerY, id: 2 },
+    ]
+    const pinch = async (from: number, to: number) => {
+      await tab.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(from) })
+      await tab.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(to) })
+      await tab.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    await pinch(25, 63)
+    const enlarged = parseInt(await zoom.innerText(), 10)
+    expect(enlarged).toBeGreaterThan(150)
+    await pinch(63, 48)
+    expect(parseInt(await zoom.innerText(), 10)).toBeLessThan(enlarged)
+    await editor.getByRole('button', { name: '범위 다시 조정' }).click()
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(handle).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('photo-crop-desktop.png'), animations: 'disabled' })
+
+    const classification = page.waitForRequest((request) => request.postData()?.includes('mutation ClassifyWardrobeImage') ?? false)
+    await confirmWardrobeCrop(page)
+    const { imageBase64, filename } = (await classification).postDataJSON().variables.input
+    const crop = Buffer.from(imageBase64.split(',')[1], 'base64')
+    expect(filename).toBe('e2e-shirt-0-crop.png')
+    expect(crop.readUInt32BE(16)).toBeLessThan(photo.readUInt32BE(16))
+    expect(crop.readUInt32BE(20)).toBeLessThan(photo.readUInt32BE(20))
+
+    const result = page.getByRole('dialog', { name: 'AI 분석 결과' })
+    await result.getByRole('group', { name: '입을 계절' }).getByRole('button', { name: '봄' }).click()
+    await result.getByRole('button', { name: '옷장에 추가' }).click()
+    await expect(result).toHaveCount(0)
+    expect(mockApi.uploadKinds).toEqual(['wardrobeOriginal', 'wardrobeOriginal'])
+    expect(mockApi.wardrobeItems.at(-1)?.displayImageAsset?.id).not.toBe(mockApi.wardrobeItems.at(-1)?.originalImageAsset?.id)
+  })
 })
 
 test('사진 분석 결과를 확인해 옷을 등록하고 새로고침 후에도 조회한다', async ({ page, mockApi }) => {
