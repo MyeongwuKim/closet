@@ -140,6 +140,56 @@ test('앱의 앨범 버튼은 네이티브 사진 선택기를 열고 고른 사
 test.describe('옷 사진 자르기', () => {
   test.use({ hasTouch: true })
 
+  test('잘린 사진을 미리본 뒤 초기화하면 사진과 자르기 박스가 함께 원래 크기로 돌아온다', async ({ page, mockApi }) => {
+    mockApi.wardrobeItems = []
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/closet')
+    await selectWardrobePhoto(page, 1, readFileSync('tests/support/mock-shirt.png'), false)
+
+    const editor = page.getByRole('dialog', { name: '사진 자르기' })
+    const canvas = editor.locator('[data-crop-canvas]')
+    const image = editor.getByRole('img', { name: '편집할 옷 사진' })
+    const corner = editor.getByRole('button', { name: '왼쪽 위 자르기 손잡이' })
+    await expect(corner).toBeVisible()
+    const initial = await image.boundingBox()
+    const handle = await corner.boundingBox()
+    if (!initial || !handle) throw new Error('초기 자르기 화면을 찾지 못했어요.')
+
+    const x = handle.x + handle.width / 2
+    const y = handle.y + handle.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 72, y + 72, { steps: 6 })
+    await page.mouse.up()
+    await expect(canvas).toHaveAttribute('data-preview', 'true')
+    await canvas.evaluate(async (element) => {
+      await Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished))
+    })
+
+    await editor.getByRole('button', { name: '초기화' }).click()
+    const reset = await canvas.evaluate((element) => {
+      const photo = element.querySelector('img')!
+      const frame = element.querySelector('[data-crop-frame]')!
+      return [photo.getBoundingClientRect().toJSON(), frame.getBoundingClientRect().toJSON()]
+    })
+    for (const bounds of reset) {
+      expect(bounds.x).toBeCloseTo(initial.x, 0)
+      expect(bounds.y).toBeCloseTo(initial.y, 0)
+      expect(bounds.width).toBeCloseTo(initial.width, 0)
+      expect(bounds.height).toBeCloseTo(initial.height, 0)
+    }
+    await expect(canvas).toHaveAttribute('data-preview', 'false')
+
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 36, y + 36, { steps: 4 })
+    await expect(canvas).toHaveAttribute('data-preview', 'false')
+    await expect(corner).toBeVisible()
+    await page.mouse.up()
+    await expect(canvas).toHaveAttribute('data-preview', 'true')
+  })
+
   test('자른 영역을 미리 보고 핀치를 사용한 뒤에만 분석하고 원본을 따로 저장한다', async ({ page, mockApi }, testInfo) => {
     mockApi.wardrobeItems = []
     const photo = readFileSync('tests/support/mock-shirt.png')

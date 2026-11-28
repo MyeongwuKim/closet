@@ -57,7 +57,10 @@ export function WardrobeCropCanvas({ file, crop, onChange }: WardrobeCropCanvasP
   const photo = source && full && gesture.preview ? fitPhoto(viewport, source, crop) : full
   const zoom = 1 / Math.max(crop.width, crop.height)
   const frame = photo && { left: photo.x + photo.width * crop.x, top: photo.y + photo.height * crop.y, width: photo.width * crop.width, height: photo.height * crop.height }
-  const movement = gesture.isInteracting ? '' : 'motion-safe:transition-[left,top,width,height,clip-path] motion-safe:duration-300 motion-safe:ease-out'
+  // 자르기 손잡이를 다시 표시할 때 사진과 박스를 편집 좌표에 즉시 맞춘다.
+  const movement = gesture.preview && !gesture.isInteracting
+    ? 'motion-safe:transition-[left,top,width,height,clip-path] motion-safe:duration-300 motion-safe:ease-out'
+    : ''
 
   return (
     <>

@@ -58,6 +58,8 @@ export function useWardrobeCropGesture(crop: PhotoCrop, onChange: (crop: PhotoCr
       return
     }
 
+    // 초기화나 100% 축소 뒤 첫 드래그에는 이전 미리보기 상태를 사용하지 않는다.
+    if (isFullPhoto(crop)) setPreview(false)
     const target = (event.target as Element).closest<HTMLElement>('[data-crop-handle]')
     const handle = (target?.dataset.cropHandle ?? 'move') as CropHandle
     gesture.current = { type: 'drag', start: position, handle, crop, photo, direction: preview && !isFullPhoto(crop) ? -1 : 1 }
