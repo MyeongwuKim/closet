@@ -61,9 +61,8 @@ export function WearHistoryDetail({ group, initialDate, onClose }: { group: Wear
     readOnly
     isReadOnlyBusy={isLocked}
     readActions={actions}
-    readComposition={isEditing ? <div inert={isLocked}>
-      <OutfitSlotEditor className="mx-auto h-[28rem] w-full max-w-xl md:h-[34rem]" items={activeItems}
-        selectedItems={selectedItems} onChange={setSelectedItems} showArchivedStatus />
+    readComposition={isEditing ? <div className="mx-auto h-[28rem] w-full max-w-xl md:h-[34rem]" inert={isLocked}>
+      <OutfitSlotEditor items={activeItems} selectedItems={selectedItems} onChange={setSelectedItems} lookName={group.outfit.name} />
     </div> : undefined}
     readDetails={!isEditing && <div inert={isLocked}><WearHistoryRecords records={group.records} /></div>}
   />

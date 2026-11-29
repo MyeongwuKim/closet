@@ -5,11 +5,11 @@
  * 웹 앱을 WebView로 표시하고 네이티브 브리지·딥 링크·앱 복귀 알림을 연결한다.
  *
  * 구조:
- * WebView와 로딩·오류 화면으로 구성되어 있다.
+ * 세이프 영역 안의 WebView 위에 전체 창 크기의 로딩·오류 화면을 표시한다.
  */
 import { wearroomColors } from '../../theme/wearroomTheme'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, StyleSheet, View } from 'react-native'
+import { AppState, SafeAreaView, StyleSheet } from 'react-native'
 import WebView from 'react-native-webview'
 import { resolveWebBundle, markResolvedWebBundleReady, rollbackResolvedWebBundle, type ResolvedWebBundle } from '../../webBundle/webBundleLoader'
 import { createWebViewReadyRecoveryController, type WebViewReadyRecoveryController } from '../../webBundle/webViewReadyRecovery'
@@ -235,72 +235,74 @@ export function NativeWebViewScreen({
   }
 
   return (
-    <View style={styles.container}>
-      {bundle ? <WebView
-        key={loadKey}
-        ref={webViewRef}
-        source={bundle.source}
-        style={styles.webView}
-        originWhitelist={['*']}
-        javaScriptEnabled
-        domStorageEnabled
-        sharedCookiesEnabled
-        hideKeyboardAccessoryView
-        bounces={false}
-        overScrollMode="never"
-        showsHorizontalScrollIndicator={false}
-        showsVerticalScrollIndicator={false}
-        setBuiltInZoomControls={false}
-        setDisplayZoomControls={false}
-        scalesPageToFit={false}
-        setSupportMultipleWindows={false}
-        injectedJavaScriptBeforeContentLoaded={injectedScript}
-        injectedJavaScript={injectedScript}
-        onLoadStart={() => {
-          if (currentLoadKey.current !== loadKey) return
-          webReadyRef.current = false
-          setFirstFrameKey(null)
-          setIsLoading(true)
-          setLoadError(null)
-        }}
-        onLoadEnd={() => {
-          if (currentLoadKey.current !== loadKey) return
-          if (!webReadyRef.current) recoveryRef.current?.waitForReady(bundle.key)
-        }}
-        onError={({ nativeEvent }) => {
-          if (currentLoadKey.current !== loadKey) return
-          failureRef.current(nativeEvent.description || '웹 화면을 불러오지 못했어요.')
-        }}
-        onHttpError={() => { if (currentLoadKey.current === loadKey) failureRef.current('웹 화면 요청이 실패했어요.') }}
-        onContentProcessDidTerminate={() => { if (currentLoadKey.current === loadKey) recoveryRef.current?.handleProcessTerminated(bundle.key) }}
-        onRenderProcessGone={() => recoveryRef.current?.handleProcessTerminated(bundle.key)}
-        onMessage={(event) => {
-          if (currentLoadKey.current !== loadKey) return
-          try {
-            const message = JSON.parse(event.nativeEvent.data)
-            if (message.type === FIRST_FRAME_MESSAGE) {
-              if (message.loadKey === loadKey && webReadyRef.current) setFirstFrameKey(loadKey)
-              return
-            }
-            if (message.type === WEB_VIEW_NAVIGATION_DELIVERED) {
-              if (message.loadKey === loadKey && Number.isSafeInteger(message.id)) webNavigation.acknowledge(message.id)
-              return
-            }
-            if (message.type === 'closet:web-app-ready' && message.loadKey !== loadKey) return
-          } catch { return }
-          void handleNativeBridgeMessage(event, webViewRef, {
-            accessToken,
-            onWebAppReady: flushPendingNavigation,
-            onAuthSessionChange,
-          })
-        }}
-        onShouldStartLoadWithRequest={(request) => {
-          if (shouldKeepUrlInWebView(request.url)) return true
+    <>
+      <SafeAreaView style={styles.webArea}>
+        {bundle ? <WebView
+          key={loadKey}
+          ref={webViewRef}
+          source={bundle.source}
+          style={styles.webView}
+          originWhitelist={['*']}
+          javaScriptEnabled
+          domStorageEnabled
+          sharedCookiesEnabled
+          hideKeyboardAccessoryView
+          bounces={false}
+          overScrollMode="never"
+          showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
+          setBuiltInZoomControls={false}
+          setDisplayZoomControls={false}
+          scalesPageToFit={false}
+          setSupportMultipleWindows={false}
+          injectedJavaScriptBeforeContentLoaded={injectedScript}
+          injectedJavaScript={injectedScript}
+          onLoadStart={() => {
+            if (currentLoadKey.current !== loadKey) return
+            webReadyRef.current = false
+            setFirstFrameKey(null)
+            setIsLoading(true)
+            setLoadError(null)
+          }}
+          onLoadEnd={() => {
+            if (currentLoadKey.current !== loadKey) return
+            if (!webReadyRef.current) recoveryRef.current?.waitForReady(bundle.key)
+          }}
+          onError={({ nativeEvent }) => {
+            if (currentLoadKey.current !== loadKey) return
+            failureRef.current(nativeEvent.description || '웹 화면을 불러오지 못했어요.')
+          }}
+          onHttpError={() => { if (currentLoadKey.current === loadKey) failureRef.current('웹 화면 요청이 실패했어요.') }}
+          onContentProcessDidTerminate={() => { if (currentLoadKey.current === loadKey) recoveryRef.current?.handleProcessTerminated(bundle.key) }}
+          onRenderProcessGone={() => recoveryRef.current?.handleProcessTerminated(bundle.key)}
+          onMessage={(event) => {
+            if (currentLoadKey.current !== loadKey) return
+            try {
+              const message = JSON.parse(event.nativeEvent.data)
+              if (message.type === FIRST_FRAME_MESSAGE) {
+                if (message.loadKey === loadKey && webReadyRef.current) setFirstFrameKey(loadKey)
+                return
+              }
+              if (message.type === WEB_VIEW_NAVIGATION_DELIVERED) {
+                if (message.loadKey === loadKey && Number.isSafeInteger(message.id)) webNavigation.acknowledge(message.id)
+                return
+              }
+              if (message.type === 'closet:web-app-ready' && message.loadKey !== loadKey) return
+            } catch { return }
+            void handleNativeBridgeMessage(event, webViewRef, {
+              accessToken,
+              onWebAppReady: flushPendingNavigation,
+              onAuthSessionChange,
+            })
+          }}
+          onShouldStartLoadWithRequest={(request) => {
+            if (shouldKeepUrlInWebView(request.url)) return true
 
-          void openExternalUrl(request.url)
-          return false
-        }}
-      /> : null}
+            void openExternalUrl(request.url)
+            return false
+          }}
+        /> : null}
+      </SafeAreaView>
 
       <NativeWebViewLoading
         canOpenWardrobe={isSplashHidden}
@@ -311,14 +313,13 @@ export function NativeWebViewScreen({
         error={loadError}
         onRetry={retry}
       />
-    </View>
+    </>
   )
 }
 
 const styles = StyleSheet.create({
-  container: {
+  webArea: {
     flex: 1,
-    backgroundColor: wearroomColors.canvas,
   },
   webView: {
     flex: 1,

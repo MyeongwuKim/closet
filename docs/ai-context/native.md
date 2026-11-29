@@ -4,6 +4,8 @@
 
 [App.tsx](../../apps/native/src/App.tsx)는 Expo·React Native 앱의 권한 안내·인증·연결 오류·메인 화면을 전환한다. 초기 화면 준비와 스플래시 해제를 연결하며, 로그인 후 [NativeWebViewScreen.tsx](../../apps/native/src/components/native-webview/NativeWebViewScreen.tsx)가 웹 번들을 표시한다.
 
+WebView 로딩은 옷장을 첫 프레임부터 iOS 스플래시와 같은 전체 창 중앙에 배치한다. WebView와 로딩 안내·진행률은 세이프 영역을 기준으로 배치한다.
+
 iOS 런치 화면은 옷장 이미지를 창 중앙에 놓는다. 로그인과 WebView 로딩 화면도 안전 영역의 창 좌표를 빼서 같은 중앙에 첫 이미지를 놓고, 좌표와 닫힌 이미지가 준비된 프레임에서 런치 화면을 닫는다.
 
 [sync-web-build.mjs](../../apps/native/scripts/sync-web-build.mjs)는 웹 빌드에서 `apps/native/src/generated/webBundle.ts`를 생성한다. WebView의 기준 주소는 `https://closet.native/`다. 웹 개발 서버와 앱 안의 번들은 별개이며, `pnpm native:web:sync`는 번들 생성 후 실행 앱을 다시 불러온다.

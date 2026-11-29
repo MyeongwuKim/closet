@@ -11,7 +11,6 @@ const baseLayerSlot: OutfitSlot = {
   label: '받쳐 입는 옷',
   iconCategory: 'top',
   matches: (item) => item.category === 'top',
-  position: '',
 }
 
 /** 상의 칸 아래에서 받쳐 입는 옷을 고른다. 이미 다른 칸에 담긴 옷은 중복 선택할 수 없다. */

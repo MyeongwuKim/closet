@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react'
-import type { OutfitPreview, Season, WardrobeItem } from '@closet/types'
+import type { OutfitPreview, Season } from '@closet/types'
 import { getAccessToken } from '../../../lib/auth'
 import { useUiStore } from '../../../stores/useUiStore'
 import { useOutfitsQuery } from '../../lookbook/api/lookbookQueries'
+import type { OutfitWardrobeItem } from '../../lookbook/types'
 import { findDuplicateOutfit } from '../../lookbook/utils/outfitComposition'
 
 export type ApplyRecommendedOutfit = (
-  items: WardrobeItem[],
+  items: OutfitWardrobeItem[],
   preview?: OutfitPreview,
 ) => Promise<false | { previewImageAssetId?: string; successMessage: string }>
 
@@ -14,7 +15,7 @@ export interface RecommendationLookbookDraft {
   name: string
   style?: string | null
   season: Season
-  items: WardrobeItem[]
+  items: OutfitWardrobeItem[]
   preview?: OutfitPreview
   token: string | null
 }

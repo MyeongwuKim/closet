@@ -76,10 +76,13 @@ test('오늘 날씨 추천으로 일정을 바꾼 뒤 코디북 이름·스타�
   expect(recommendationRequests).toBe(1)
 })
 
-test('추천 상세에서 옷을 바꾼 조합을 저장한다', async ({ page, mockApi }) => {
+test('추천 상세의 공통 보드에서 바꾼 옷과 레이어를 날짜 코디와 코디북에 저장한다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   const originalItems = [...mockApi.wardrobeItems]
   const pants = createWardrobeItem({ id: 'another-bottom', name: '추천 코디에 바꿀 바지', category: 'bottom' })
-  mockApi.wardrobeItems.push(pants)
+  const inner = createWardrobeItem({ id: 'base-top', name: '이너 티셔츠' })
+  const jacket = createWardrobeItem({ id: 'dual-layer-jacket', name: '겸용 재킷', category: 'outer', additionalCategories: ['midlayer'] })
+  mockApi.wardrobeItems.push(pants, inner, jacket)
   mockApi.outfits = []
   await page.route('**/graphql', async (route) => {
     const { query, variables } = route.request().postDataJSON()
@@ -103,20 +106,38 @@ test('추천 상세에서 옷을 바꾼 조합을 저장한다', async ({ page, 
   await sheet.getByRole('button', { name: '추천 코디 구성 변경하기' }).click()
 
   const detail = page.getByRole('dialog', { name: '오늘의 추천 코디 상세' })
-  await detail.getByRole('button', { name: '하의 교체하기' }).click()
+  await detail.getByRole('button', { name: /하의 아이템 바꾸기/ }).click()
   const picker = page.getByRole('dialog', { name: '하의 옷 선택' })
   await picker.getByRole('button', { name: /추천 코디에 바꿀 바지/ }).click()
   await picker.getByRole('button', { name: '1개 선택 완료' }).click()
+  await detail.getByRole('button', { name: '받쳐 입는 옷 추가' }).click()
+  const basePicker = page.getByRole('dialog', { name: '받쳐 입는 옷 선택' })
+  await basePicker.getByRole('button', { name: /이너 티셔츠/ }).click()
+  await basePicker.getByRole('button', { name: '1개 선택 완료' }).click()
+  await detail.getByRole('button', { name: '중간 아우터 아이템 고르기', exact: true }).click()
+  const layerPicker = page.getByRole('dialog', { name: '중간 아우터 옷 선택' })
+  await layerPicker.getByRole('button', { name: /겸용 재킷/ }).click()
+  await layerPicker.getByRole('button', { name: '1개 선택 완료' }).click()
+  await detail.getByRole('heading', { name: '편집할 추천 코디', exact: true }).scrollIntoViewIfNeeded()
+  await page.screenshot({ path: testInfo.outputPath('recommendation-edit-board.png'), animations: 'disabled' })
   await expect(detail.getByRole('button', { name: 'AI 룩북 만들기' })).toBeVisible()
   await expect(detail.getByRole('button', { name: '코디북에 저장', exact: true })).toHaveCount(0)
+  const plannerSave = page.waitForRequest((request) => request.postData()?.includes('mutation SetDirectPlannerEntry(') ?? false)
   await detail.getByRole('button', { name: '오늘 일정에 추가', exact: true }).click()
   const offer = page.getByRole('alertdialog', { name: '코디북에도 추가할까요?' })
   await expect(offer).toBeVisible()
-  expect(mockApi.plannerEntries[0].outfit?.items.map((item) => item.wardrobeItemId)).toEqual([originalItems[0].id, pants.id])
+  const layers = [
+    expect.objectContaining({ wardrobeItemId: inner.id, layerOrder: 0, isBaseLayer: true }),
+    expect.objectContaining({ wardrobeItemId: originalItems[0].id, layerOrder: 1 }),
+    expect.objectContaining({ wardrobeItemId: pants.id, layerOrder: 2 }),
+    expect.objectContaining({ wardrobeItemId: jacket.id, layerOrder: 3, slot: 'midlayer' }),
+  ]
+  expect((await plannerSave).postDataJSON().variables.input.items).toEqual(layers)
+  expect(mockApi.plannerEntries[0].outfit?.items.map((item, layerOrder) => ({ ...item, layerOrder }))).toEqual(layers)
   await offer.getByRole('button', { name: '코디북에 추가', exact: true }).click()
   const save = page.getByRole('dialog', { name: '이 코디를 저장할까요?' })
   await expect(save).toBeVisible()
   await save.getByRole('button', { name: '코디북에 저장', exact: true }).click()
   await expect(detail).toHaveCount(0)
-  expect(mockApi.outfits[0].items.map((item) => item.wardrobeItemId)).toEqual([originalItems[0].id, pants.id])
+  expect(mockApi.outfits[0].items).toEqual(layers)
 })

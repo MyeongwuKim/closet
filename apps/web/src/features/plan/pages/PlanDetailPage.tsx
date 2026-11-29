@@ -489,8 +489,6 @@ export function PlanDetailPage() {
             key={entry.date}
             items={activeItems}
             selectedItems={outfitItems}
-            showArchivedStatus
-            variant="lookbook"
             lookName={entryTitle}
             onChange={updateDraft}
             className="h-full w-full"

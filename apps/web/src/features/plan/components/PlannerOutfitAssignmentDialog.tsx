@@ -1,9 +1,8 @@
 import { useEffect, useId, useState } from 'react'
-import type { WardrobeItem } from '@closet/types'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { useUiStore } from '../../../stores/useUiStore'
-import type { SavedOutfit } from '../../lookbook/types'
+import type { OutfitWardrobeItem, SavedOutfit } from '../../lookbook/types'
 import { usePlannerEntriesQuery } from '../api/plannerQueries'
 import { createMonthCalendar, formatMonthKey } from '../data/weeklyPlan'
 import { useKoreaPlannerToday } from '../hooks/useKoreaPlannerToday'
@@ -14,7 +13,7 @@ const monthLabel = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'l
 const dateLabel = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' })
 
 /** 코디북에서 선택한 코디의 배정일을 고르고 플래너의 기존 교체·착용 보호를 적용한다. */
-export function PlannerOutfitAssignmentDialog({ outfit, items, onClose }: { outfit: SavedOutfit; items: WardrobeItem[]; onClose: () => void }) {
+export function PlannerOutfitAssignmentDialog({ outfit, items, onClose }: { outfit: SavedOutfit; items: OutfitWardrobeItem[]; onClose: () => void }) {
   const today = useKoreaPlannerToday()
   const [date, setDate] = useState(today)
   const [month, setMonth] = useState(today.slice(0, 7))

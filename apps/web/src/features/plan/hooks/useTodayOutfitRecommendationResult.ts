@@ -17,6 +17,8 @@ import type {
 } from '@closet/types'
 import { getAccessToken } from '../../../lib/auth'
 import { useUiStore } from '../../../stores/useUiStore'
+import type { OutfitWardrobeItem } from '../../lookbook/types'
+import { createOutfitItemInputs } from '../../lookbook/utils/createOutfitLayer'
 import { usePlannerWeekQuery, useSetDirectPlannerEntryMutation } from '../api/plannerQueries'
 import {
   readAllRecentTodayRecommendationHistory,
@@ -205,7 +207,7 @@ export function useTodayOutfitRecommendationResult({
 
   /** 화면을 열 때 선택한 날짜에 추천을 저장하고, 성공한 경우에만 플래너에 적용 완료를 알린다. */
   const applyRecommendation = async (
-    selectedItems: WardrobeItem[] = recommendation?.items ?? [],
+    selectedItems: OutfitWardrobeItem[] = recommendation?.items ?? [],
     previewImage?: OutfitPreview,
   ) => {
     if (!recommendation?.ready) return false
@@ -224,6 +226,7 @@ export function useTodayOutfitRecommendationResult({
         weekStartsOn: getCurrentWeekStart(new Date(`${date}T00:00:00`)),
         date,
         itemIds: selectedItems.map((item) => item.id),
+        items: createOutfitItemInputs(selectedItems),
         previewImage,
         recommendationName: formatRecommendationHeadline(
           recommendation.headline,

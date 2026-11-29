@@ -105,6 +105,64 @@ test('기준 코트에서 바로 추천받고 다시 열어도 본 코디와 최
   expect(requests.map(({ recentShoeItemIds }) => recentShoeItemIds)).toEqual([undefined, ['shoe-0'], ['shoe-1', 'shoe-0']])
 })
 
+test('여러 계절이 등록된 기준 옷은 고른 계절로 추천하고 결과에서 계절을 바꿀 수 있다', async ({ page, context, mockApi }, testInfo) => {
+  const date = '2026-03-02'
+  await page.clock.setFixedTime(new Date(`${date}T03:00:00Z`))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({ latitude: 37.57, longitude: 126.98 })
+
+  const coat = createWardrobeItem({ id: 'multi-season-coat', name: '간절기 코트', category: 'outer', seasons: ['autumn', 'winter', 'spring'] })
+  const autumnTop = createWardrobeItem({ id: 'autumn-shirt', name: '가을 셔츠', seasons: ['autumn'] })
+  const winterTop = createWardrobeItem({ id: 'winter-knit', name: '겨울 니트', seasons: ['winter'] })
+  const pants = createWardrobeItem({ id: 'seasonal-pants', name: '데님', category: 'bottom', seasons: ['autumn', 'winter'] })
+  mockApi.wardrobeItems.push(coat, autumnTop, winterTop, pants)
+  const recommendationInputs: unknown[] = []
+  let forecastRequests = 0
+  await page.route('**/graphql', async (route) => {
+    const { query, variables } = route.request().postDataJSON()
+    if (query.includes('query WeatherForecast')) {
+      forecastRequests += 1
+      await route.fulfill({ json: { errors: [{ message: '예보를 확인하지 못했어요.' }] } })
+    } else if (query.includes('query TodayOutfitRecommendation')) {
+      const input = variables.input
+      recommendationInputs.push(input)
+      await route.fulfill({ json: { data: { todayOutfitRecommendation: {
+        date: input.date, season: input.season, colorScheme: input.colorScheme, weather: null,
+        ready: true, combinationCount: 1, headline: `간절기 코트 추천 ${recommendationInputs.length}`,
+        summary: '선택한 옷에 어울려요.', colorSchemeApplied: true,
+        items: [coat, pants, input.season === 'winter' ? winterTop : autumnTop], reasons: [],
+        profileSummary: [], style: null, source: 'fallback', model: null,
+      } } } })
+    } else {
+      await route.fallback()
+    }
+  })
+
+  await page.goto('/closet')
+  await page.getByRole('button', { name: '간절기 코트 옷 상세 보기' }).click()
+  await page.getByRole('button', { name: '이 옷으로 코디 추천', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: '이 옷으로 AI 코디 추천' })
+  await expect(sheet.getByText('선택한 옷에 등록된 계절을 골라주세요.')).toBeVisible()
+  for (const season of ['봄', '가을', '겨울']) {
+    await expect(sheet.getByRole('button', { name: season, exact: true })).toBeVisible()
+  }
+  await expect(sheet.getByRole('button', { name: /여름|현재 날씨로 받기/ })).toHaveCount(0)
+  expect(recommendationInputs).toEqual([])
+  await page.screenshot({ path: testInfo.outputPath('base-item-season-selection.png'), animations: 'disabled' })
+  await sheet.getByRole('button', { name: '가을', exact: true }).click()
+  await expect(sheet.getByRole('heading', { name: '간절기 코트 추천 1' })).toBeVisible()
+  await sheet.getByRole('button', { name: '뒤로가기', exact: true }).click()
+  await sheet.getByRole('button', { name: '겨울', exact: true }).click()
+  await expect(sheet.getByRole('heading', { name: '간절기 코트 추천 2' })).toBeVisible()
+
+  expect(forecastRequests).toBe(0)
+  expect(recommendationInputs).toEqual(['autumn', 'winter'].map((season) => expect.objectContaining({
+    date, baseItemId: coat.id, season, colorScheme: 'auto',
+  })))
+  for (const input of recommendationInputs) expect(input).not.toHaveProperty('weather')
+})
+
 for (const viewport of [
   { name: 'mobile', width: 390, height: 844 },
   { name: 'desktop', width: 1440, height: 900 },

@@ -31,15 +31,25 @@ export function CatalogCardSkeletonGrid({
             {variant === 'wardrobe' && <WoodCardClip />}
             <div className="aspect-[4/5] rounded-xs bg-line/35" />
           </div>
-          <div className={variant === 'outfit' ? 'lookbook-cover-label' : 'px-0.5 pt-3 pb-1'}>
-            <div className={variant === 'outfit' ? 'h-5' : undefined}>
-              <span className="block h-3.5 w-2/3 rounded-full bg-line/55" />
-            </div>
-            <span className="mt-2 block h-3 w-4/5 rounded-full bg-line/35" />
-            {variant === 'outfit' && (
+          {variant === 'outfit' ? (
+            <div className="lookbook-cover-label">
+              <div className="h-5">
+                <span className="block h-3.5 w-2/3 rounded-full bg-line/55" />
+              </div>
+              <span className="mt-2 block h-3 w-4/5 rounded-full bg-line/35" />
               <span className="mt-2 block h-3 w-1/2 rounded-full bg-line/30" />
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="px-0.5 pt-3 pb-1">
+              <div className="flex h-5 items-center">
+                <span className="h-3.5 w-2/3 rounded-full bg-line/55" />
+              </div>
+              <div className="mt-1.5 flex h-4 items-center gap-1.5">
+                <span className="size-2 shrink-0 rounded-full bg-line/55" />
+                <span className="h-3 w-3/4 rounded-full bg-line/35" />
+              </div>
+            </div>
+          )}
         </div>
       ))}
     </div>

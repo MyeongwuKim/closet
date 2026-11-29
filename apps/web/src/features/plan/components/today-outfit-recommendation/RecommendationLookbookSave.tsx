@@ -10,6 +10,7 @@ import { useCreateOutfitMutation, useOutfitsQuery } from '../../../lookbook/api/
 import { OutfitSaveDialogView } from '../../../lookbook/components/OutfitSaveDialog'
 import { useLookbookStore } from '../../../lookbook/stores/useLookbookStore'
 import type { RecommendationLookbookDraft } from '../../hooks/useRecommendationPlannerOffer'
+import { createOutfitItemInputs } from '../../../lookbook/utils/createOutfitLayer'
 
 /** 날짜에 저장한 추천 조합을 확인한 뒤 코디북에서 사용할 이름·스타일·계절을 입력받는다. */
 export function RecommendationLookbookSave({
@@ -59,7 +60,7 @@ export function RecommendationLookbookSave({
         name,
         style: outfitStyle,
         seasons: outfitSeasons,
-        items: draft.items.map((item, layerOrder) => ({ wardrobeItemId: item.id, layerOrder })),
+        items: createOutfitItemInputs(draft.items),
         previewImage: draft.preview,
       })
       if (draft.token !== getAccessToken()) return

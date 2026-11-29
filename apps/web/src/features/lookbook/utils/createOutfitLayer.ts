@@ -1,5 +1,5 @@
 import type { WardrobeItem } from '@closet/types'
-import type { OutfitLayer } from '../types'
+import type { OutfitLayer, OutfitWardrobeItem } from '../types'
 import { getOutfitLayerSlot } from './outfitSelection'
 
 export function createOutfitLayer(
@@ -10,6 +10,16 @@ export function createOutfitLayer(
     wardrobeItemId: item.id,
     order: (currentLayers.at(-1)?.order ?? -1) + 1,
   }
+}
+
+/** 편집 보드에서 정한 이너 순서와 아우터 위치를 날짜 코디와 코디북의 저장 입력에 옮긴다. */
+export function createOutfitItemInputs(items: readonly OutfitWardrobeItem[]) {
+  return items.map((item, layerOrder) => ({
+    wardrobeItemId: item.id,
+    layerOrder,
+    slot: getOutfitLayerSlot(item, item.category),
+    isBaseLayer: item.isBaseLayer || undefined,
+  }))
 }
 
 /** 옷이 아직 해당 분류에 속하는지 확인한 뒤 저장했던 초안의 위치를 복원한다. */

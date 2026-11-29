@@ -102,7 +102,7 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView style={styles.signedInScreen}>
+    <View style={styles.signedInScreen}>
       <View pointerEvents="none" style={styles.topSafeAreaBackground} />
       <StatusBar style="dark" />
       <NativeWebViewScreen
@@ -113,7 +113,7 @@ export default function App() {
         onNotificationPathHandled={clearNotificationPath}
         onAuthSessionChange={auth.updateSession}
       />
-    </SafeAreaView>
+    </View>
   )
 }
 

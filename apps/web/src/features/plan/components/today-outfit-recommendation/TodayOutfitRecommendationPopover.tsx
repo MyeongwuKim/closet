@@ -74,6 +74,9 @@ export function TodayOutfitRecommendationPopover({
 
   let stepContent
   const usesWeather = seasonChoice === 'current-weather'
+  const onResultBack = baseItem
+    ? (baseItem.seasons.length > 1 ? actions.showSeasons : undefined)
+    : (usesWeather ? actions.showIntro : actions.showSeasons)
 
   if (step === 'intro') {
     stepContent = (
@@ -87,7 +90,8 @@ export function TodayOutfitRecommendationPopover({
     stepContent = (
       <RecommendationSeasonStep
         mode={mode}
-        onBack={actions.showIntro}
+        registeredSeasons={baseItem?.seasons}
+        onBack={baseItem ? onClose : actions.showIntro}
         onSelect={actions.selectSeason}
       />
     )
@@ -130,7 +134,7 @@ export function TodayOutfitRecommendationPopover({
         weather={usesWeather ? weather : null}
         onOpenCloset={openCloset}
         onOpenLookbook={onClose}
-        onBack={baseItem ? undefined : usesWeather ? actions.showIntro : actions.showSeasons}
+        onBack={onResultBack}
         onApplied={onApplied ?? onClose}
       />
     )

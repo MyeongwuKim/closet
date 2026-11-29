@@ -2,6 +2,7 @@ import { AiCreditActionButton } from '../../lookbook/components/AiCreditActionBu
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { OutfitPreview, Season, WardrobeItem } from '@closet/types'
 import type { OutfitStyle } from '../../../constants/styleOptions'
+import type { OutfitWardrobeItem } from '../../lookbook/types'
 import {
   CalendarPlus,
   ChevronLeft,
@@ -96,7 +97,7 @@ export function TodayOutfitRecommendationDialog({
     ? `${dayLabel} 코디 바꾸기`
     : mode === 'tomorrow' ? '내일 일정에 담기' : '오늘 일정에 추가'
   const detailDialogRef = useRef<HTMLElement>(null)
-  const [selectedItems, setSelectedItems] = useState(initialItems)
+  const [selectedItems, setSelectedItems] = useState<OutfitWardrobeItem[]>(initialItems)
   const initialPreviewKey = getRecommendationPreviewKey(
     viewerId,
     style,
@@ -301,11 +302,12 @@ export function TodayOutfitRecommendationDialog({
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 px-3 py-3">
+        <div className="min-h-0 flex-1 px-3 py-3 sm:px-6 sm:py-6">
           <div className="mx-auto h-full max-w-3xl">
             <OutfitSlotEditor
               items={availableItems}
               selectedItems={selectedItems}
+              lookName={dialogTitle}
               onChange={(nextItems) => {
                 setSelectedItems(nextItems)
                 const nextPreviewKey = getRecommendationPreviewKey(

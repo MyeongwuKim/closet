@@ -2,11 +2,10 @@ import type { WebBundleProgressStage } from '../../webBundle/webBundleTypes'
 import { getWebBundleLoadingPresentation, WEB_BUNDLE_LOADING_STEPS } from '../../webBundle/webBundleLoadingPresentation'
 import { wearroomColors } from '../../theme/wearroomTheme'
 import { useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { AccessibilityInfo, Animated, Easing, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native'
 import { WearroomWordmark } from '../branding/WearroomWordmark'
 import { WardrobeLoadingAnimation } from '../wardrobe/WardrobeLoadingAnimation'
-import { WARDROBE_HERO_SIZE, WardrobeProgressHero } from '../wardrobe/WardrobeProgressHero'
-import { getWardrobeSplashOffset } from '../wardrobe/wardrobeSplashLayout'
+import { WardrobeProgressHero } from '../wardrobe/WardrobeProgressHero'
 
 const SLOW_LOADING_MESSAGE_DELAY_MS = 5_000
 
@@ -33,9 +32,7 @@ export function NativeWebViewLoading({
   error,
   onRetry,
 }: NativeWebViewLoadingProps) {
-  const { height: screenHeight } = useWindowDimensions()
-  const viewportRef = useRef<View>(null)
-  const [viewportTop, setViewportTop] = useState<number | null>(null)
+  const [isViewportReady, setIsViewportReady] = useState(false)
   const [isClosedImageLoaded, setIsClosedImageLoaded] = useState(false)
   const progress = useRef(new Animated.Value(0)).current
   const opacity = useRef(new Animated.Value(1)).current
@@ -56,15 +53,15 @@ export function NativeWebViewLoading({
     return () => { active = false; subscription.remove() }
   }, [])
 
-  // 로그인 직후에도 화면 좌표와 닫힌 이미지가 그려진 프레임까지 런치 화면을 유지한다.
+  // 전체 창 중앙에 닫힌 옷장이 그려질 때까지 런치 화면을 유지한다.
   useEffect(() => {
-    if (canOpenWardrobe || viewportTop === null || (!isClosedImageLoaded && !error)) return
+    if (canOpenWardrobe || !isViewportReady || (!isClosedImageLoaded && !error)) return
     const frame = requestAnimationFrame(onInitialFrameReady)
     return () => cancelAnimationFrame(frame)
-  }, [canOpenWardrobe, error, isClosedImageLoaded, onInitialFrameReady, viewportTop])
+  }, [canOpenWardrobe, error, isClosedImageLoaded, isViewportReady, onInitialFrameReady])
 
   useEffect(() => {
-    if (!canOpenWardrobe || reduceMotion === null || viewportTop === null) return
+    if (!canOpenWardrobe || reduceMotion === null || !isViewportReady) return
     if (reduceMotion || error) { progress.setValue(1); return }
     const animation = Animated.timing(progress, {
       toValue: 1,
@@ -74,7 +71,7 @@ export function NativeWebViewLoading({
     })
     animation.start()
     return () => animation.stop()
-  }, [canOpenWardrobe, error, progress, reduceMotion, viewportTop])
+  }, [canOpenWardrobe, error, isViewportReady, progress, reduceMotion])
 
   useEffect(() => {
     if (visible) {
@@ -102,50 +99,50 @@ export function NativeWebViewLoading({
   const message = isTakingLonger && stage !== 'rollback' ? '옷장을 정리하고 있어요. 잠시만요!' : presentation.message
   const hasSteps = !error && showUpdateSteps && presentation.step !== null
   return (
-    <Animated.View accessibilityViewIsModal={visible} style={[styles.container, { opacity }]}>
-      <View
-        ref={viewportRef}
-        collapsable={false}
-        onLayout={() => viewportRef.current?.measureInWindow((_x, y) => setViewportTop(y))}
-        style={styles.viewport}
-      >
-        <View style={!error && [styles.hero, viewportTop !== null && {
-          top: getWardrobeSplashOffset(screenHeight, viewportTop, WARDROBE_HERO_SIZE / 2),
-        }]}>
-          {error
-            ? <WardrobeLoadingAnimation isAnimating={false} />
-            : <WardrobeProgressHero progress={progress} onClosedImageLoad={() => setIsClosedImageLoaded(true)} />}
+    <Animated.View
+      accessibilityViewIsModal={visible}
+      onLayout={() => setIsViewportReady(true)}
+      style={[styles.container, { opacity }]}
+    >
+      {!error ? (
+        <View pointerEvents="none" style={styles.hero}>
+          <WardrobeProgressHero progress={progress} onClosedImageLoad={() => setIsClosedImageLoaded(true)} />
         </View>
-        <View style={error ? styles.errorStatus : styles.status}>
-          <WearroomWordmark width={236} />
-          <Text accessibilityRole={error ? 'alert' : 'text'} accessibilityLiveRegion="polite" style={styles.title}>
-            {error ? '화면을 불러오지 못했어요' : message}
-          </Text>
-          {!error ? (
-            <View
-              accessibilityRole="progressbar"
-              accessibilityLabel="옷장 업데이트"
-              accessibilityValue={{ text: message }}
-              accessibilityElementsHidden={!hasSteps}
-              importantForAccessibility={hasSteps ? 'auto' : 'no-hide-descendants'}
-              style={[styles.steps, !hasSteps && styles.hiddenSteps]}
-            >
-              {WEB_BUNDLE_LOADING_STEPS.map((label, index) => (
-                <View key={label} style={styles.step} accessible={false}>
-                  <View style={[styles.stepBar, index <= (presentation.step ?? -1) && styles.stepBarActive]} />
-                  <Text style={[styles.stepLabel, index === presentation.step && styles.stepLabelActive]}>{label}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-          {error ? <Text style={styles.description}>{error}</Text> : null}
-          {error && onRetry ? (
-            <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}>
-              <Text style={styles.retryText}>다시 시도</Text>
-            </Pressable>
-          ) : null}
+      ) : null}
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.viewport}>
+          {error ? <WardrobeLoadingAnimation isAnimating={false} /> : null}
+          <View style={error ? styles.errorStatus : styles.status}>
+            <WearroomWordmark width={236} />
+            <Text accessibilityRole={error ? 'alert' : 'text'} accessibilityLiveRegion="polite" style={styles.title}>
+              {error ? '화면을 불러오지 못했어요' : message}
+            </Text>
+            {!error ? (
+              <View
+                accessibilityRole="progressbar"
+                accessibilityLabel="옷장 업데이트"
+                accessibilityValue={{ text: message }}
+                accessibilityElementsHidden={!hasSteps}
+                importantForAccessibility={hasSteps ? 'auto' : 'no-hide-descendants'}
+                style={[styles.steps, !hasSteps && styles.hiddenSteps]}
+              >
+                {WEB_BUNDLE_LOADING_STEPS.map((label, index) => (
+                  <View key={label} style={styles.step} accessible={false}>
+                    <View style={[styles.stepBar, index <= (presentation.step ?? -1) && styles.stepBarActive]} />
+                    <Text style={[styles.stepLabel, index === presentation.step && styles.stepLabelActive]}>{label}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            {error ? <Text style={styles.description}>{error}</Text> : null}
+            {error && onRetry ? (
+              <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}>
+                <Text style={styles.retryText}>다시 시도</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
-      </View>
+      </SafeAreaView>
     </Animated.View>
   )
 }
@@ -159,8 +156,9 @@ const styles = StyleSheet.create({
     left: 0,
     backgroundColor: wearroomColors.canvas,
   },
+  hero: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center' },
+  safeArea: { flex: 1 },
   viewport: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  hero: { position: 'absolute' },
   status: { position: 'absolute', right: 24, bottom: 64, left: 24, alignItems: 'center' },
   errorStatus: { marginTop: 24, paddingHorizontal: 24, alignItems: 'center' },
   hiddenSteps: { opacity: 0 },

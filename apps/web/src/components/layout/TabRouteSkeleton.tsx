@@ -10,7 +10,6 @@ import { seasonLabels } from '../../constants/seasons'
 import { outfitStyleOptions } from '../../constants/styleOptions'
 import { OutfitFilterControls } from '../../features/lookbook/components/OutfitFilterControls'
 import { ClosetFilterSelection } from '../../features/closet/components/ClosetFilterSelection'
-import { closetCategoryLabels } from '../../features/closet/constants'
 import { readWardrobeFilterSelection } from '../../features/closet/utils/wardrobeFilters'
 import { PlanPeriodSkeleton } from '../../features/plan/components/PlanPeriodSkeleton'
 import { WearHistoryLink } from '../../features/wear-history/components/WearHistoryLink'
@@ -62,15 +61,10 @@ function CatalogRouteSkeleton({ variant }: { variant: 'wardrobe' | 'outfit' }) {
   const activeSeason = isWardrobe && requestedSeason && requestedSeason in seasonLabels ? requestedSeason as Season : null
   const searchQuery = isWardrobe ? searchParams.get('q') ?? '' : ''
   const filterSelection = readWardrobeFilterSelection(searchParams)
-  const requestedCategory = searchParams.get('category')
-  const hasWardrobeFilters = Boolean((requestedCategory && requestedCategory in closetCategoryLabels) || activeSeason || filterSelection.length || searchQuery.trim())
   const ignoreChange = () => undefined
   const catalog = (
     <CatalogScrollRegion label={isWardrobe ? '옷장 화면 로딩 중' : '코디북 화면 로딩 중'} resetKey="loading">
       {!isWardrobe && <WearHistoryLink from={`/lookbook${location.search}`} />}
-      {isWardrobe && location.pathname === '/closet' && !hasWardrobeFilters && (
-        <div className="mb-4" aria-hidden="true"><span className="block h-11 w-52 max-w-full animate-pulse rounded-full bg-line/40" /></div>
-      )}
       <WardrobeCabinet
         label={isWardrobe ? (activeSeason ? `${seasonLabels[activeSeason]}에 입는 옷` : '전체 옷장') : '모아둔 코디'}
         countLabel="불러오는 중"
@@ -124,7 +118,7 @@ function CatalogRouteSkeleton({ variant }: { variant: 'wardrobe' | 'outfit' }) {
   )
 }
 
-/** 옷장 코드 로딩 중에도 URL의 검색·계절과 카테고리 행·접힌 하이라이트 공간을 확보해 사진 카드가 내려가지 않게 한다. */
+/** 옷장 코드 로딩 중에도 URL의 검색·계절과 카테고리 행에 맞춰 사진 카드의 시작 위치를 유지한다. */
 export function ClosetRouteSkeleton() {
   return <CatalogRouteSkeleton variant="wardrobe" />
 }

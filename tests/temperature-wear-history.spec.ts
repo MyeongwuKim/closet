@@ -119,7 +119,7 @@ for (const edit of [false, true]) {
     const detail = page.getByRole('dialog', { name: '셔츠와 데님 코디 상세', exact: true })
     if (edit) {
       await detail.getByRole('button', { name: '옷 바꿔서 담기', exact: true }).click()
-      await detail.getByRole('button', { name: '상의 교체하기', exact: true }).click()
+      await detail.getByRole('button', { name: /상의 아이템 바꾸기/ }).click()
       const picker = page.getByRole('dialog', { name: '상의 옷 선택', exact: true })
       await picker.getByRole('button', { name: /오늘 입은 새 셔츠/ }).click()
       await picker.getByRole('button', { name: '1개 선택 완료', exact: true }).click()
@@ -138,6 +138,39 @@ for (const edit of [false, true]) {
     expect(mockApi.plannerEntries.filter(entry => entry.date < '2026-11-13')).toEqual(original)
   })
 }
+
+test('착용 기록과 같은 옷의 이너 순서만 바꾸면 새 날짜에 편집한 순서로 저장한다', async ({ page, mockApi }) => {
+  seed(mockApi)
+  const inner = createWardrobeItem({ id: 'inner', name: '안쪽 이너' })
+  const outerInner = createWardrobeItem({ id: 'outer-inner', name: '바깥쪽 이너' })
+  mockApi.wardrobeItems.push(inner, outerInner)
+  const source = mockApi.plannerEntries[0].outfit!
+  source.items = [
+    { wardrobeItemId: inner.id, isBaseLayer: true },
+    { wardrobeItemId: outerInner.id, isBaseLayer: true },
+    ...source.items,
+  ]
+  const original = structuredClone(source.items)
+  const { requests } = await installHistory(page, mockApi)
+
+  await page.goto('/wear-history?date=2026-11-14&from=%2Fplan')
+  await page.getByRole('button', { name: '셔츠와 데님 착용 기록 보기', exact: true }).click()
+  const detail = page.getByRole('dialog', { name: '셔츠와 데님 코디 상세', exact: true })
+  await detail.getByRole('button', { name: '옷 바꿔서 담기', exact: true }).click()
+  await detail.getByRole('button', { name: '받쳐 입는 옷 2개', exact: true }).click()
+  const picker = page.getByRole('dialog', { name: '받쳐 입는 옷 선택', exact: true })
+  await picker.getByRole('button', { name: '바깥쪽 이너 안쪽으로 이동', exact: true }).click()
+  await picker.getByRole('button', { name: '2개 선택 완료', exact: true }).click()
+  await detail.getByRole('button', { name: '이 날짜에 담기', exact: true }).click()
+  await expect(page).toHaveURL(/\/plan\?view=today&date=2026-11-14$/)
+
+  const saved = requests.find(request => request.query.includes('mutation SetDirectPlannerEntry('))
+  expect(saved?.variables.input.items.slice(0, 2)).toEqual([
+    { wardrobeItemId: outerInner.id, layerOrder: 0, isBaseLayer: true },
+    { wardrobeItemId: inner.id, layerOrder: 1, isBaseLayer: true },
+  ])
+  expect(mockApi.plannerEntries.find(entry => entry.date === '2026-11-11')?.outfit?.items).toEqual(original)
+})
 
 for (const width of [390, 1440]) {
   test(`${width}px: 두 입구가 같은 기록을 열고 기온·체감 필터와 날짜별 기록에서 독립 복사한다`, async ({ page, mockApi }, testInfo) => {
@@ -206,7 +239,7 @@ for (const width of [390, 1440]) {
     await expect(detail.getByText('삭제된 옷은 교체한 뒤 담을 수 있어요.')).toBeVisible()
     await expect(detail.getByRole('button', { name: '이 날짜에 담기' })).toBeDisabled()
     await detail.getByRole('button', { name: '옷 바꿔서 담기', exact: true }).click()
-    await detail.getByRole('button', { name: '상의 교체하기', exact: true }).click()
+    await detail.getByRole('button', { name: /상의 아이템 바꾸기/ }).click()
     const picker = page.getByRole('dialog', { name: '상의 옷 선택', exact: true })
     await picker.getByRole('button', { name: /새 셔츠/ }).click()
     await picker.getByRole('button', { name: '1개 선택 완료', exact: true }).click()

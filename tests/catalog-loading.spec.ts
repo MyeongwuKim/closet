@@ -1,4 +1,4 @@
-import { test, expect } from './support/fixture'
+import { createWardrobeItem, test, expect } from './support/fixture'
 import { mkdirSync, writeFileSync } from 'node:fs'
 
 test.use({ reducedMotion: 'reduce' })
@@ -12,7 +12,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   ]) {
     for (const optionsFirst of [true, false]) {
       test(`${viewport.width}px ${catalog.path}: ${optionsFirst ? '필터' : '목록'} 응답이 먼저 와도 코드 로딩부터 카드 위치를 유지한다`, async ({ page, mockApi }, testInfo) => {
-        void mockApi
+        const checkSecondRow = catalog.path === '/closet'
+        if (checkSecondRow) {
+          for (let index = 0; index < 6; index += 1) {
+            mockApi.wardrobeItems.push(createWardrobeItem({ id: `layout-item-${index}`, name: `검증용 옷 ${index + 1}` }))
+          }
+        }
         await page.setViewportSize(viewport)
         let releaseModule!: () => void
         let releaseOptions!: () => void
@@ -32,19 +37,23 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         })
         const loading = page.getByRole('status', { name: catalog.loading, exact: true })
         const top = () => page.locator(catalog.card).first().evaluate((element) => element.getBoundingClientRect().top)
-        const proofDirectory = '.playwright-mcp/catalog-ui-review'
+        const secondRowTop = () => page.locator(catalog.card).nth(viewport.width >= 1024 ? 4 : 2)
+          .evaluate((element) => element.getBoundingClientRect().top)
+        const proofDirectory = testInfo.outputPath('proof')
         const proofName = `${viewport.width}-${catalog.page === 'WardrobePage' ? 'closet' : 'lookbook'}${catalog.path.includes('?') ? '-search' : ''}-${optionsFirst ? 'options-first' : 'items-first'}`
         mkdirSync(proofDirectory, { recursive: true })
         try {
           await page.goto(catalog.path, { waitUntil: 'domcontentloaded' })
           await expect(loading).toBeVisible()
           const moduleTop = await top()
+          const moduleSecondRowTop = checkSecondRow ? await secondRowTop() : null
           if (optionsFirst && !catalog.path.includes('?')) await page.screenshot({ path: `${proofDirectory}/${proofName}-route-loading.png`, animations: 'disabled' })
           const itemsRequested = page.waitForRequest((request) => request.postData()?.includes(`query ${catalog.page}(`) ?? false)
           releaseModule()
           await itemsRequested
           await expect(page.getByLabel(catalog.routeLoading, { exact: true })).toHaveCount(0)
           const pendingTop = await top()
+          const pendingSecondRowTop = checkSecondRow ? await secondRowTop() : null
           if (optionsFirst && !catalog.path.includes('?')) await page.screenshot({ path: `${proofDirectory}/${proofName}-data-loading.png`, animations: 'disabled' })
           const optionsReceived = page.waitForResponse((response) => response.request().postData()?.includes(`query ${catalog.options}`) ?? false)
           await expect(page.getByRole('radiogroup', { name: '계절 필터' })).toBeVisible()
@@ -71,6 +80,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
           await testInfo.attach('catalog-loaded', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
           for (const [stage, value] of Object.entries(positions)) {
             expect(Math.abs(value - loadedTop), `${stage}: ${JSON.stringify(positions)}`).toBeLessThanOrEqual(4)
+          }
+          if (moduleSecondRowTop !== null && pendingSecondRowTop !== null) {
+            const loadedSecondRowTop = await secondRowTop()
+            expect(Math.abs(moduleSecondRowTop - loadedSecondRowTop), '코드 로딩 둘째 줄').toBeLessThanOrEqual(4)
+            expect(Math.abs(pendingSecondRowTop - loadedSecondRowTop), '목록 로딩 둘째 줄').toBeLessThanOrEqual(4)
           }
         } finally {
           releaseModule()

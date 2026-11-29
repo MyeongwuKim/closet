@@ -426,8 +426,6 @@ export function OutfitDetailModal({
           {isEditing ? <OutfitSlotEditor
             items={activeItems}
             selectedItems={draftItems}
-            showArchivedStatus
-            variant="lookbook"
             lookName={draftName}
             onChange={setDraftItems}
             className="h-full w-full"

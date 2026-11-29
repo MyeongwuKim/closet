@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import type { OutfitPreview, WardrobeItem } from '@closet/types'
+import type { OutfitPreview } from '@closet/types'
 import { GraphqlRequestError } from '../../../lib/graphql'
 import { getAccessToken } from '../../../lib/auth'
 import { useUiStore } from '../../../stores/useUiStore'
 import { useWardrobeItemsQuery } from '../../closet/api/wardrobeQueries'
+import type { OutfitWardrobeItem } from '../../lookbook/types'
+import { createOutfitItemInputs } from '../../lookbook/utils/createOutfitLayer'
 import { useMeQuery } from '../../settings/api/profileQueries'
 import {
   usePlannerWeekQuery,
@@ -77,7 +79,7 @@ export function useRecommendationHistory({
       : null
 
   const applyRecommendation = async (
-    selectedItems: WardrobeItem[],
+    selectedItems: OutfitWardrobeItem[],
     previewImage?: OutfitPreview,
   ) => {
     if (
@@ -103,6 +105,7 @@ export function useRecommendationHistory({
         weekStartsOn,
         date,
         itemIds: selectedItems.map((item) => item.id),
+        items: createOutfitItemInputs(selectedItems),
         previewImage,
         recommendationName: selectedEntry.recommendation.headline,
         recommendationStyle: selectedEntry.style ?? '옷장 추천',
