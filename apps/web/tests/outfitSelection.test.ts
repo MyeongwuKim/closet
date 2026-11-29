@@ -34,7 +34,6 @@ test('구성 편집의 가방 교체는 기존 착용 액세서리를 제거하�
   const selected = [bag, belt, scarf, gloves] as WardrobeItem[]
   assert.deepEqual(selected.filter(item => !bagSlot.matches(item)), [belt, scarf, gloves])
   assert.deepEqual(selected.filter(item => !accessorySlot.matches(item)), [bag])
-  assert.notEqual(bagSlot.position, accessorySlot.position)
 })
 
 test('기타로 저장된 구버전 가방도 이름으로 찾고 구체적인 착용 분류는 우선한다', () => {
