@@ -11,7 +11,7 @@ import type {
   TodayOutfitColorScheme,
   ThermalRecommendationContext,
 } from '@closet/types'
-import { getColorHarmonyScore, getColorSchemeFitScore } from './outfit-color-rules.js'
+import { getColorHarmonyScore, getColorPaletteKey, getColorSchemeFitScore } from './outfit-color-rules.js'
 
 export { getColorHarmonyScore, getColorSchemeFitScore } from './outfit-color-rules.js'
 
@@ -402,6 +402,7 @@ function scoreCombination<T extends StyleRuleItem>(
  * 각 역할의 후보를 색 궁합·최근 착용과 개인 체감 보정으로 정렬해 최대 8개 남긴다.
  * 기준 옷이 있으면 그 옷과의 색 궁합을, 없으면 다른 종류 옷과의 평균 궁합을 비교한다.
  * 기준 옷은 점수와 무관하게 맨 앞에 두어 후보 제한으로 빠지지 않게 한다.
+ * 자동 추천은 상위 6개를 유지하고 남은 후보의 최고 점수와 비슷한 다른 색 계열을 최대 두 벌 남긴다.
  * 색감을 선택했다면 기본 순위 4개와 다른 역할의 옷과 색 조합을 이루는 후보 최대 4개를 함께 남긴다.
  * 기준 옷이 있으면 제한된 후보 안에 그 옷과 색감이 맞는 옷을 먼저 포함한다.
  * 재추천에서는 기존 색 후보에 최근 덜 나온 옷을 최대 네 벌 추가한다.
@@ -415,6 +416,7 @@ function sortPool<T extends StyleRuleItem>(
   repeatRanks?: ReadonlyMap<string, number>,
 ) {
   const baseItem = wardrobeItems.find((item) => item.id === baseItemId)
+  const colorScores = new Map<string, number>()
   const scores = new Map(items.map((item) => {
     const partners = baseItem && baseItem.id !== item.id
       ? [baseItem]
@@ -422,6 +424,7 @@ function sortPool<T extends StyleRuleItem>(
     const colorScore = partners.length > 0
       ? partners.reduce((sum, partner) => sum + getColorHarmonyScore(item, partner), 0) / partners.length
       : 0
+    colorScores.set(item.id, colorScore)
     return [item.id, colorScore + getRotationScore(item) + getThermalPreferenceScore([item], thermalContext)]
   }))
   const sorted = [...items]
@@ -433,7 +436,23 @@ function sortPool<T extends StyleRuleItem>(
   const freshItems = repeatRanks?.size
     ? [...sorted].sort((left, right) => (repeatRanks.get(left.id) ?? 0) - (repeatRanks.get(right.id) ?? 0)).slice(0, 4)
     : []
-  if (colorScheme === 'auto') return [...new Set([...sorted.slice(0, 8), ...freshItems])]
+  if (colorScheme === 'auto') {
+    const baseline = sorted.slice(0, 6)
+    const families = new Set(baseline.map((item) => getColorPaletteKey([item])))
+    const remaining = sorted.slice(6)
+    while (baseline.length < 8 && remaining.length) {
+      const best = remaining[0]
+      const diverseIndex = remaining.findIndex((item) => {
+        const family = getColorPaletteKey([item])
+        return scores.get(item.id)! >= scores.get(best.id)! - 0.35 &&
+          colorScores.get(item.id)! >= colorScores.get(best.id)! - 0.35 && family !== null && !families.has(family)
+      })
+      const [item] = remaining.splice(Math.max(0, diverseIndex), 1)
+      baseline.push(item)
+      families.add(getColorPaletteKey([item]))
+    }
+    return [...new Set([...baseline, ...freshItems])]
+  }
 
   // 색감에 맞는 옷이 일반 색 궁합 순위에서 밀려도 역할별 후보 8개 안에 남긴다.
   const baseline = sorted.slice(0, 4)
@@ -450,12 +469,18 @@ function sortPool<T extends StyleRuleItem>(
   return [...new Set([...balanced, ...freshItems])]
 }
 
+/** 기존 겉옷·아이템 순환을 유지하고 자동 추천에서 비슷한 점수의 다른 주요 옷 색 구성을 우선한다. */
 function selectDiverseCombinations<T extends StyleRuleItem>(
   combinations: OutfitCombination<T>[],
   limit: number,
+  diversifyColors: boolean,
 ) {
   const groups = new Map<string, OutfitCombination<T>[]>()
   const itemUsage = new Map<string, number>()
+  const usedPalettes = new Set<string>()
+  const palettes = new Map(combinations.map((combination) => [combination, diversifyColors
+    ? getColorPaletteKey(combination.items.filter((item) => item.category !== 'shoes' && item.category !== 'accessory'))
+    : null]))
 
   combinations.forEach((combination) => {
     const outerIds = combination.items
@@ -496,7 +521,10 @@ function selectDiverseCombinations<T extends StyleRuleItem>(
     let bestAdjustedScore = Number.NEGATIVE_INFINITY
 
     group.forEach((combination, index) => {
-      const adjustedScore = combination.score - getReusePenalty(combination)
+      const palette = palettes.get(combination)
+      // 색 구성 차이는 아이템 순환을 반영한 점수의 0.5 이내 차이만 보완한다. 미확인 색에는 적용하지 않는다.
+      const colorBonus = usedPalettes.size && palette && !usedPalettes.has(palette) ? 0.5 : 0
+      const adjustedScore = combination.score - getReusePenalty(combination) + colorBonus
       if (adjustedScore > bestAdjustedScore) {
         bestIndex = index
         bestAdjustedScore = adjustedScore
@@ -514,6 +542,8 @@ function selectDiverseCombinations<T extends StyleRuleItem>(
       const combination = takeBestAvailable(group)
       if (!combination) continue
       selected.push(combination)
+      const palette = palettes.get(combination)
+      if (palette) usedPalettes.add(palette)
       combination.items.forEach((item) => {
         itemUsage.set(item.id, (itemUsage.get(item.id) ?? 0) + 1)
       })
@@ -718,11 +748,11 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
       Math.min(best, getOutfitReuseRank(items, repeats)), Number.POSITIVE_INFINITY)
     preferred = matchingCombinations.filter(({ items }) => getOutfitReuseRank(items, repeats) === leastUsedRank)
   }
-  const rankedCombinations = selectDiverseCombinations(preferred, 18)
+  const rankedCombinations = selectDiverseCombinations(preferred, 18, colorScheme === 'auto')
   if (preferred !== matchingCombinations && rankedCombinations.length < 18) {
     const preferredSet = new Set(preferred)
     const remaining = matchingCombinations.filter((combination) => !preferredSet.has(combination))
-    rankedCombinations.push(...selectDiverseCombinations(remaining, 18 - rankedCombinations.length))
+    rankedCombinations.push(...selectDiverseCombinations(remaining, 18 - rankedCombinations.length, colorScheme === 'auto'))
   }
   return rankedCombinations
     .map((combination, index) => ({

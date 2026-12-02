@@ -214,6 +214,26 @@ test('색감 후보가 일반 순위 8개 밖에 있어도 조합에 남긴다',
   assert.ok(combinations.every(({ items }) => getColorSchemeFitScore(items, 'tone-on-tone') === 1))
 })
 
+test('자동 추천은 무채색 후보가 많아도 궁합 점수가 비슷한 유채색을 남긴다', () => {
+  const blackTops = Array.from({ length: 9 }, (_, index) => createItem(`black-${index}`, 'top', '상의'))
+  const blueTop = createItem('blue-top', 'top', '상의', { colorHex: '#4F78A1' })
+  const whiteBottom = createItem('white-bottom', 'bottom', '하의', { colorHex: '#F2F1EC' })
+  assert.equal(getColorHarmonyScore(blackTops[0], whiteBottom), getColorHarmonyScore(blueTop, whiteBottom))
+
+  const combinations = buildOutfitCombinations([...blackTops, blueTop, whiteBottom], 'summer')
+  assert.ok(combinations[1].items.some(({ id }) => id === blueTop.id))
+  assert.ok(combinations.some(({ items }) => items.some(({ id }) => id === blackTops[0].id)))
+})
+
+test('자동 추천의 다양성 때문에 궁합이 낮은 유채색을 역할별 후보에 억지로 넣지 않는다', () => {
+  const blackTops = Array.from({ length: 9 }, (_, index) => createItem(`black-${index}`, 'top', '상의'))
+  const clashingTop = createItem('clashing-top', 'top', '상의', { colorHex: '#0055FF' })
+  const redBottom = createItem('red-bottom', 'bottom', '하의', { colorHex: '#DF2B34' })
+  const combinations = buildOutfitCombinations([...blackTops, clashingTop, redBottom], 'summer', redBottom.id)
+  assert.ok(combinations.length > 0)
+  assert.ok(combinations.every(({ items }) => items.every(({ id }) => id !== clashingTop.id)))
+})
+
 test('아우터와 하의만으로는 완성 코디 후보를 만들지 않는다', () => {
   const combinations = buildOutfitCombinations(
     [

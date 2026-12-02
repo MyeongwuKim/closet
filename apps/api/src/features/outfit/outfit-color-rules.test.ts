@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getColorMatchEvidence, getColorSchemeFitScore, recommendOutfitColors, type ColorRuleItem } from './outfit-color-rules.js'
+import { getColorHarmonyScore, getColorMatchEvidence, getColorPaletteKey, getColorSchemeFitScore, recommendOutfitColors, type ColorRuleItem } from './outfit-color-rules.js'
 
 function item(hex: string | null, category: ColorRuleItem['category'] = 'top', name = '블루'): ColorRuleItem {
   return { name, category, colorName: name, colorHex: hex, colorMode: 'solid' }
@@ -12,6 +12,30 @@ test('선택 화면의 파스텔 톤온톤·톤인톤 예시를 실제 조합으
   assert.equal(getColorSchemeFitScore(toneOnTone, 'tone-on-tone'), 1)
   assert.equal(getColorSchemeFitScore(toneInTone, 'tone-in-tone'), 1)
   assert.equal(getColorSchemeFitScore(toneInTone, 'achromatic'), 0)
+})
+
+test('자연스러운 유채색 배색은 무채색 대비에 밀리지 않고 충돌하는 선명색에는 가산하지 않는다', () => {
+  const black = item('#242424')
+  const white = item('#F2F1EC', 'bottom')
+  const neutralScore = getColorHarmonyScore(black, white)
+  for (const [left, right] of [
+    [item('#254F82'), item('#82ACE0', 'bottom')],
+    [item('#A8B3C5'), item('#B5A4BB', 'bottom')],
+    [item('#E43C45'), white],
+  ]) assert.ok(getColorHarmonyScore(left, right) >= neutralScore)
+  assert.ok(getColorHarmonyScore(item('#0055FF'), item('#DF2B34', 'bottom')) < neutralScore)
+})
+
+test('후보 다양성의 색 계열은 실제 단색 HEX만 사용하고 신뢰하기 어려운 색은 제외한다', () => {
+  const black = item('#242424')
+  const white = item('#F2F1EC', 'bottom')
+  const blue = item('#254F82')
+  assert.equal(getColorPaletteKey([black, white]), getColorPaletteKey([black]))
+  assert.equal(getColorPaletteKey([item('#2B3531')]), getColorPaletteKey([black]))
+  assert.notEqual(getColorPaletteKey([black, blue]), getColorPaletteKey([black, white]))
+  assert.equal(getColorPaletteKey([black, blue]), getColorPaletteKey([blue, black]))
+  assert.equal(getColorPaletteKey([black, item(null)]), null)
+  assert.equal(getColorPaletteKey([{ ...blue, colorMode: 'patterned' }]), null)
 })
 
 test('무채색과 같은 색·밝기 단일 조합을 톤온톤이나 톤인톤으로 과장하지 않는다', () => {

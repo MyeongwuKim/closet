@@ -126,6 +126,20 @@ test('추천 색상 밖의 후보에 디자인 근거가 없으면 포인트 색
   assert.doesNotMatch(ranked[0].reason, /조화를 이뤄요/)
 })
 
+test('옷 매칭은 궁합이 비슷한 다른 색 후보를 먼저 보여주되 어색한 배색은 올리지 않는다', () => {
+  const blackBottoms = Array.from({ length: 6 }, (_, index) => createItem(`black-${index}`, 'bottom'))
+  const blue = createItem('blue', 'bottom', { colorHex: '#4F78A1', colorName: '블루' })
+  const white = createItem('white', 'top', { colorHex: '#F2F1EC', colorName: '화이트' })
+  const ranked = rankOutfitMatchCandidates([white], [...blackBottoms, blue], [])
+  assert.equal(ranked[0].item.id, blackBottoms[0].id)
+  assert.equal(ranked[1].item.id, blue.id)
+
+  const red = createItem('red', 'top', { colorHex: '#DF2B34', colorName: '레드' })
+  const vividBlue = createItem('vivid-blue', 'bottom', { colorHex: '#0055FF', colorName: '블루' })
+  assert.ok(rankOutfitMatchCandidates([red], [...blackBottoms, vividBlue], [])
+    .every(({ item }) => item.id !== vividBlue.id))
+})
+
 test('선택한 ID를 제외하고 기본 5개와 지정한 개수만 반환하며 동점 순서를 지킨다', () => {
   const selected = createItem('selected-top', 'top')
   const candidates = [

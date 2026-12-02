@@ -1,5 +1,5 @@
 import type { OutfitMatchRelation } from '@closet/types'
-import { getColorMatchEvidence } from './outfit-color-rules.js'
+import { getColorMatchEvidence, getColorPaletteKey } from './outfit-color-rules.js'
 import {
   getColorHarmonyScore,
   getFashionAttributes,
@@ -72,7 +72,8 @@ function getDesignCompatibility(selected: StyleRuleItem, candidate: StyleRuleIte
 
 /**
  * 선택한 옷과 후보의 대표색 및 신뢰할 수 있는 디자인 속성을 비교해 추천 순서를 정한다.
- * 선택한 ID는 제외하고 최대 limit개(기본 5개)를 반환하며 동점이면 원래 후보 순서를 유지한다.
+ * 선택한 ID는 제외하고 최대 limit개(기본 5개)를 반환한다. 최고 점수 후보를 먼저 고르고 이후에는 색 궁합과 전체 점수가 비슷한 다른 색 계열을 우선한다.
+ * 같은 색 계열 및 점수라면 원래 후보 순서를 유지한다.
  * 속성이 없거나 확신도가 낮으면 색 비교만 사용한다. 이전 호출의 추천 색상명 순서는 점수·관계에 사용하지 않는다.
  */
 export function rankOutfitMatchCandidates<
@@ -108,6 +109,8 @@ export function rankOutfitMatchCandidates<
         item,
         index,
         score: colorHarmony + designScore,
+        colorHarmony,
+        palette: getColorPaletteKey([item]),
         relation: hasDesignReason
           ? 'design-balance' as const
           : colorEvidence.relation,
@@ -115,8 +118,20 @@ export function rankOutfitMatchCandidates<
       }
     })
 
-  return ranked
-    .sort((left, right) => right.score - left.score || left.index - right.index)
-    .slice(0, Math.max(0, Math.floor(limit)))
-    .map(({ item, relation, reason }) => ({ item, relation, reason }))
+  const remaining = ranked.sort((left, right) => right.score - left.score || left.index - right.index)
+  const usedPalettes = new Set<string>()
+  const result: Array<{ item: Candidate; relation: OutfitMatchRelation; reason: string }> = []
+  const maxResults = Math.max(0, Math.floor(limit))
+  while (remaining.length && result.length < maxResults) {
+    const best = remaining[0]
+    // 최상위 옷을 먼저 추천하고, 이후에는 색 궁합과 전체 점수가 모두 비슷한 다른 색 계열을 우선한다.
+    const diverseIndex = usedPalettes.size ? remaining.findIndex((entry) =>
+      entry.score >= best.score - 0.25 && entry.colorHarmony >= best.colorHarmony - 0.25 &&
+      entry.palette !== null && !usedPalettes.has(entry.palette),
+    ) : 0
+    const [{ item, relation, reason, palette }] = remaining.splice(Math.max(0, diverseIndex), 1)
+    if (palette !== null) usedPalettes.add(palette)
+    result.push({ item, relation, reason })
+  }
+  return result
 }

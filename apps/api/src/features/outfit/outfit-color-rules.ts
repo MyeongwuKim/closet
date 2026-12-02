@@ -166,6 +166,17 @@ function resolveColor(item: ColorRuleItem) {
   return color ? { color, measured: false } : null
 }
 
+/** 실제 단색 HEX의 색상 계열을 비교용으로 묶는다. 회색에 가까운 미세한 색 차이와 색 미확인·다색은 다양성으로 세지 않는다. */
+export function getColorPaletteKey(items: ColorRuleItem[]): string | null {
+  if (!items.length || items.some(isComplex)) return null
+  const colors = items.map((item) => toOklch(item.colorHex))
+  if (!colors.every((color) => color !== null)) return null
+  const groups = colors.map((color) => color.chroma <= rules.toneInToneChroma
+    ? 'neutral'
+    : String(Math.floor((color.hue + 30) / 60) % 6))
+  return [...new Set(groups)].sort().join(':')
+}
+
 /** 두 옷의 명도·채도·색상 관계를 1~6의 후보 정렬 점수로 바꾼다. 색상명 대체값과 패턴은 확신을 낮춘다. */
 export function getColorHarmonyScore(left: ColorRuleItem, right: ColorRuleItem) {
   const first = resolveColor(left)
@@ -175,9 +186,9 @@ export function getColorHarmonyScore(left: ColorRuleItem, right: ColorRuleItem) 
   const [pair] = colorPairs(colors)
   const neutralCount = colors.filter((color) => color.chroma <= rules.neutralChroma).length
   let score = 3
-  if (neutralCount > 0) score = 5 + Math.min(pair.lightness / 0.24, 1) * 0.65
-  else if (matchesScheme(colors, 'tone-on-tone')) score = 5.7
-  else if (matchesScheme(colors, 'tone-in-tone')) score = 5.4
+  // 성립한 톤과 포인트 조합은 무채색 받침과 동등하게 높은 궁합으로 평가한다.
+  if (matchesScheme(colors, 'tone-on-tone') || matchesScheme(colors, 'tone-in-tone') || matchesScheme(colors, 'accent')) score = 5.7
+  else if (neutralCount > 0) score = 5 + Math.min(pair.lightness / 0.24, 1) * 0.65
   else if (pair.hue <= 55) score = 5
   else if (pair.hue >= 145) score = 4.85
   else if (pair.hue >= 105 && pair.hue <= 135) score = 4.4
