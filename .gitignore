@@ -18,6 +18,7 @@ coverage
 apps/web/public/og.png
 
 .playwright-mcp/
+.app-storyboard/
 playwright-report/
 test-results/
 
