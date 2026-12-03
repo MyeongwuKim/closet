@@ -7,3 +7,8 @@ export function getPlanEntryItems(entry: Pick<PlanEntry, 'itemIds' | 'outfitItem
   const layers = entry.outfitLayers ?? entry.itemIds.map((wardrobeItemId, order) => ({ wardrobeItemId, order }))
   return getSavedOutfitItems({ layers, outfitItems: entry.outfitItems }, activeItems)
 }
+
+/** 이미지 표지나 저장된 구성 중 하나라도 있으면 날짜에 배정된 코디로 표시한다. */
+export function hasPlanEntryOutfit(entry: Pick<PlanEntry, 'outfitId' | 'itemIds' | 'previewImageUrl'>) {
+  return Boolean(entry.outfitId || entry.itemIds.length || entry.previewImageUrl)
+}

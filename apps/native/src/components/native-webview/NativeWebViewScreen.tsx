@@ -36,6 +36,7 @@ const WEB_ACCESS_TOKEN_KEY = 'closet-test-access-token'
 
 interface NativeWebViewScreenProps {
   isSplashHidden: boolean
+  startupBottomInset: number | null
   onInitialFrameReady: () => void
   accessToken: string
   notificationPath?: string | null
@@ -45,6 +46,7 @@ interface NativeWebViewScreenProps {
 
 export function NativeWebViewScreen({
   isSplashHidden,
+  startupBottomInset,
   onInitialFrameReady,
   accessToken,
   notificationPath,
@@ -306,6 +308,7 @@ export function NativeWebViewScreen({
 
       <NativeWebViewLoading
         canOpenWardrobe={isSplashHidden}
+        startupBottomInset={startupBottomInset}
         onInitialFrameReady={onInitialFrameReady}
         visible={!isSplashHidden || isLoading || Boolean(loadError) || firstFrameKey !== loadKey}
         stage={firstFrameKey !== loadKey && bundleProgress.stage === 'ready' ? 'loading' : bundleProgress.stage}

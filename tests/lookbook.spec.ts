@@ -19,6 +19,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await assign.click()
     const assignment = page.getByRole('dialog', { name: '플래너에 담기', exact: true })
     const calendar = assignment.getByRole('region', { name: '담을 날짜' })
+    await expect(calendar.getByRole('group', { name: '이달의 코디 현황' })).toHaveCount(0)
     const empty = calendar.getByRole('button', { name: '2026-11-23, 비어 있음' })
     const occupied = calendar.getByRole('button', { name: '2026-11-24, 코디 있음' })
     await expect(empty).toHaveAttribute('aria-pressed', 'true')

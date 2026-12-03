@@ -1,5 +1,8 @@
+import { useRef } from 'react'
 import type { Ref } from 'react'
-import { LoaderCircle, Plus } from 'lucide-react'
+import { LoaderCircle } from 'lucide-react'
+import type { IconHandle } from '@animateicons/react'
+import { PlusIcon } from '@animateicons/react/lucide/plus-icon'
 
 interface CollectionAddButtonProps {
   label: string
@@ -17,12 +20,14 @@ export function CollectionAddButton({
   isLoading = false,
   buttonRef,
 }: CollectionAddButtonProps) {
+  const iconRef = useRef<IconHandle>(null)
   return (
     <button
       ref={buttonRef}
       type="button"
+      onMouseEnter={() => iconRef.current?.startAnimation()} onMouseLeave={() => iconRef.current?.stopAnimation()}
       onClick={() => {
-        if (!isLoading) onClick()
+        if (!isLoading) { iconRef.current?.startAnimation(); onClick() }
       }}
       data-primary
       className={`collection-action ${isLoading ? 'cursor-wait' : ''}`}
@@ -34,7 +39,7 @@ export function CollectionAddButton({
       {isLoading ? (
         <LoaderCircle className="animate-spin" size={20} />
       ) : (
-        <Plus size={22} />
+        <PlusIcon ref={iconRef} size={22} duration={0.7} aria-hidden="true" />
       )}
     </button>
   )

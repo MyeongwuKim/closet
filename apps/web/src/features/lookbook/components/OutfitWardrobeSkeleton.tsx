@@ -1,4 +1,3 @@
-import { WoodCardClip } from '../../../components/WoodCardClip'
 
 interface OutfitWardrobeSkeletonProps {
   count: number
@@ -12,7 +11,6 @@ export function OutfitWardrobeSkeleton({ count }: OutfitWardrobeSkeletonProps) {
       {Array.from({ length: count }, (_, index) => (
         <div className="collection-clipped-card motion-safe:animate-pulse" aria-hidden="true" key={index}>
           <span className="collection-photo block">
-            <WoodCardClip />
             <span className="block aspect-[4/5] rounded-xs bg-line/35" />
           </span>
           <span className="block px-0.5 pt-3 pb-1">

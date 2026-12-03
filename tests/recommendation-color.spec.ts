@@ -189,9 +189,17 @@ for (const viewport of [
     await page.goto('/plan')
     await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
     const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+    await expect(sheet).toHaveAttribute('data-stage', 'intro')
+    const introHeight = (await sheet.boundingBox())!.height
+    expect(introHeight).toBeLessThanOrEqual(400)
     await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
+    await expect(sheet).toHaveAttribute('data-stage', 'season')
+    expect((await sheet.boundingBox())!.height).toBeLessThanOrEqual(400)
     await sheet.getByRole('button', { name: '봄', exact: true }).click()
     await expect(sheet.getByRole('heading', { name: '니트 중심 코디' })).toBeVisible()
+    const resultHeight = (await sheet.boundingBox())!.height
+    expect(resultHeight).toBeGreaterThan(introHeight)
+    expect(resultHeight).toBeLessThanOrEqual(560)
     await expect(sheet.getByRole('button', { name: /톤온톤|톤인톤|무채색/ })).toHaveCount(0)
     expect(requests.map(({ variables }) => [variables!.input!.season, variables!.input!.colorScheme])).toEqual([['spring', 'auto']])
     await expect(sheet.getByRole('button', { name: '다른 추천' })).toBeInViewport({ ratio: 0.95 })

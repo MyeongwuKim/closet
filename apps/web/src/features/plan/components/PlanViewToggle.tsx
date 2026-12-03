@@ -14,7 +14,7 @@ const planViewOptions = [
   { value: 'month', label: '월간' },
 ] as const
 
-/** 플래너의 일간·주간·월간 보기를 전환한다. 선택된 보기는 밝은 배경으로 표시한다. */
+/** 플래너의 일간·주간·월간 보기를 전환한다. 선택된 보기는 이동하는 밑줄로 표시한다. */
 export function PlanViewToggle({ value, onChange }: PlanViewToggleProps) {
   return (
     <SegmentedControl

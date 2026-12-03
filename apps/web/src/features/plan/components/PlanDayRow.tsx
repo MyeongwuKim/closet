@@ -55,6 +55,7 @@ interface PlanDayRowContentProps {
   isToday: boolean
 }
 
+/** 날짜 표지와 착장 필름, 상태 캡션을 실제 행과 드래그 미리보기에서 같은 순서로 표시한다. */
 export function PlanDayRowContent({
   entry,
   items,
@@ -62,39 +63,28 @@ export function PlanDayRowContent({
 }: PlanDayRowContentProps) {
   return (
     <>
-      <span className="text-center">
-        <strong className="block font-editorial text-[22px] leading-none tracking-[-.04em] sm:text-[26px]">
+      <span className="plan-week-date" data-current={isToday || undefined}>
+        <span className="plan-week-day-label">{entry.dayLabel}{isToday && <span className="plan-week-today-label">오늘</span>}</span>
+        <strong className="plan-week-date-number">
           {entry.dayNumber}
         </strong>
-        <span className="mt-0.5 flex items-center justify-center gap-1">
-          <span
-            className={`text-[11px] leading-none sm:text-xs sm:leading-normal ${
-              isToday ? 'font-bold text-accent' : 'text-muted'
-            }`}
-          >
-            {entry.dayLabel}
-            <span className="hidden sm:inline">{isToday ? ' · 오늘' : ''}</span>
-          </span>
-          {entry.wornAt && (
-            <span className="inline-flex items-center rounded-full bg-sage px-1 py-0.5 text-[9px] font-bold text-accent sm:px-1.5" role="img" aria-label="착용 완료">
-              <Check size={10} aria-hidden="true" />
-            </span>
+      </span>
+
+      <span className="plan-week-entry-caption min-w-0">
+        <strong className="block truncate text-sm">
+          {entry.title || '코디 미정'}
+        </strong>
+        <span className="plan-week-caption-status">
+          {entry.wornAt && <Check className="shrink-0 text-accent" size={12} aria-hidden="true" />}
+          <span className="truncate">{entry.wornAt ? '착용 완료' : entry.outfitId ? '착용 확인 전' : '저장된 코디 없음'}</span>
+          {entry.outfitId && (entry.occasion || entry.weather) && (
+            <span className="plan-week-caption-context truncate"> · {[entry.occasion, entry.weather].filter(Boolean).join(' · ')}</span>
           )}
         </span>
       </span>
-
-      <span className="hidden min-w-0 sm:block">
-        <strong className="block truncate text-sm">
-          {entry.title || '코디를 설정해주세요'}
-        </strong>
-        <span className="mt-0.5 block truncate text-xs text-muted">
-          {[entry.occasion, entry.weather].filter(Boolean).join(' · ') ||
-            (entry.outfitId ? entry.wornAt ? '착용 완료' : '착용 확인 전' : '저장된 코디 없음')}
-        </span>
-      </span>
-
       <PlanOutfitThumbnails items={getPlanEntryItems(entry, items)} />
-      <ChevronRight className="size-4 text-muted sm:size-[18px]" />
+
+      <ChevronRight className="plan-week-row-chevron size-4 text-muted sm:size-[18px]" aria-hidden="true" />
     </>
   )
 }
@@ -211,17 +201,19 @@ export function PlanDayRow({
   return (
     <div
       ref={connectRow}
-      className={`relative h-full min-h-0 rounded-2xl border ${
+      className={`plan-week-day relative h-full min-h-0 ${
         isDragging ? 'opacity-0 transition-none' : 'opacity-100 transition'
       } ${
         isOver && !isDragging
-          ? 'border-accent bg-sage/45'
+          ? 'bg-sage/45'
           : isToday
-            ? 'border-accent/40 bg-sage/65'
-            : 'border-line bg-surface max-sm:data-[has-outfit]:border-accent/40'
+            ? 'plan-week-day-today'
+            : ''
       }`}
       data-plan-date={entry.date}
+      data-today={isToday || undefined}
       data-has-outfit={entry.outfitId ? '' : undefined}
+      data-drop-target={isOver && !isDragging || undefined}
     >
       <Link
         to={`/plan/${entry.date}?from=${encodeURIComponent(backPath)}`}

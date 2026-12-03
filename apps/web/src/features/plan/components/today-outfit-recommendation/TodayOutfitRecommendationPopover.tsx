@@ -73,12 +73,14 @@ export function TodayOutfitRecommendationPopover({
   }
 
   let stepContent
+  let sheetStage: 'intro' | 'season' | 'waiting' | 'result'
   const usesWeather = seasonChoice === 'current-weather'
   const onResultBack = baseItem
     ? (baseItem.seasons.length > 1 ? actions.showSeasons : undefined)
     : (usesWeather ? actions.showIntro : actions.showSeasons)
 
   if (step === 'intro') {
+    sheetStage = 'intro'
     stepContent = (
       <RecommendationIntroStep
         dayLabel={dayLabel}
@@ -87,6 +89,7 @@ export function TodayOutfitRecommendationPopover({
       />
     )
   } else if (step === 'season' || !seasonChoice || !selectedSeason) {
+    sheetStage = 'season'
     stepContent = (
       <RecommendationSeasonStep
         mode={mode}
@@ -99,6 +102,7 @@ export function TodayOutfitRecommendationPopover({
     !meQuery.data || meQuery.isError ||
     (usesWeather && (!weather || locationWeather.isLoading))
   ) {
+    sheetStage = 'waiting'
     const weatherError = usesWeather ? locationWeather.errorMessage : null
     stepContent = (
       <RecommendationReadinessStatus
@@ -114,6 +118,7 @@ export function TodayOutfitRecommendationPopover({
       />
     )
   } else if (plannerWeekQuery.isError || !plannerWeekQuery.data) {
+    sheetStage = 'waiting'
     stepContent = (
       <RecommendationPlannerStatus
         dayLabel={dayLabel}
@@ -123,6 +128,7 @@ export function TodayOutfitRecommendationPopover({
       />
     )
   } else {
+    sheetStage = 'result'
     stepContent = (
       <RecommendationResultStep
         viewerId={meQuery.data.id}
@@ -150,6 +156,8 @@ export function TodayOutfitRecommendationPopover({
       <section
         ref={popoverRef}
         className="ai-recommendation-sheet ai-recommendation-sheet--flow relative flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-[0_-12px_48px_rgba(27,27,24,0.16)]"
+        data-stage={sheetStage}
+        data-base-item={baseItem ? 'true' : undefined}
         role="dialog"
         aria-modal="true"
         aria-label={baseItem ? '이 옷으로 AI 코디 추천' : `${dayLabel}의 AI 코디 추천`}

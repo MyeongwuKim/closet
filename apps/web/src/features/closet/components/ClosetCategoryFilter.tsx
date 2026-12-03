@@ -66,14 +66,15 @@ export function ClosetCategoryFilter({
       inert={isLoading}
     >
       {isLoading ? (
-        Array.from({ length: 4 }, (_, index) => <span className="h-9 w-16 shrink-0 animate-pulse rounded-full bg-line/40" aria-hidden="true" key={index} />)
+        Array.from({ length: 4 }, (_, index) => <span className="h-11 w-16 shrink-0 motion-safe:animate-pulse rounded-full bg-line/40" aria-hidden="true" key={index} />)
       ) : category === null ? (
         <>
           <button
             ref={activeButtonRef}
             type="button"
             onClick={() => selectCategory(null)}
-            className="flex h-9 shrink-0 items-center rounded-full bg-ink px-4 text-sm font-medium text-white"
+            aria-pressed={true}
+            className="flex h-11 shrink-0 items-center rounded-full bg-ink px-4 text-sm font-medium text-white"
           >
             전체
           </button>
@@ -81,7 +82,8 @@ export function ClosetCategoryFilter({
             <button
               type="button"
               onClick={() => selectCategory(availableCategory)}
-              className="flex h-9 shrink-0 items-center rounded-full border border-line bg-surface px-4 text-sm font-medium text-muted hover:text-ink"
+              aria-pressed={false}
+              className="flex h-11 shrink-0 items-center rounded-full border border-line bg-surface px-4 text-sm font-medium text-muted hover:text-ink"
               key={availableCategory}
             >
               {closetCategoryLabels[availableCategory]}
@@ -93,7 +95,7 @@ export function ClosetCategoryFilter({
           <button
             type="button"
             onClick={() => selectCategory(null)}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-muted hover:border-ink hover:text-ink"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-muted hover:border-ink hover:text-ink"
             aria-label="큰 카테고리로 돌아가기"
           >
             <ChevronLeft size={17} />
@@ -102,7 +104,8 @@ export function ClosetCategoryFilter({
             ref={subcategory === null ? activeButtonRef : undefined}
             type="button"
             onClick={() => onSubcategoryChange(null)}
-            className={`flex h-9 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
+            aria-pressed={subcategory === null}
+            className={`flex h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
               subcategory === null
                 ? 'bg-accent text-surface'
                 : 'border border-line bg-surface text-muted hover:text-ink'
@@ -119,7 +122,8 @@ export function ClosetCategoryFilter({
               }
               type="button"
               onClick={() => onSubcategoryChange(availableSubcategory)}
-              className={`flex h-9 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
+              aria-pressed={subcategory === availableSubcategory}
+              className={`flex h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
                 subcategory === availableSubcategory
                   ? 'bg-accent text-surface'
                   : 'border border-line bg-surface text-muted hover:text-ink'

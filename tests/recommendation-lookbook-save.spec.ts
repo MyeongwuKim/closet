@@ -43,7 +43,7 @@ test('오늘 날씨 추천으로 일정을 바꾼 뒤 코디북 이름·스타�
   })
 
   await page.goto('/#/plan')
-  await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+  await page.getByRole('button', { name: 'AI 코디 변경', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   await sheet.getByRole('button', { name: '오늘 날씨로 바로 추천', exact: true }).click()
   await expect(sheet.getByRole('heading', { name: '맑은 날의 추천 코디' })).toBeVisible()

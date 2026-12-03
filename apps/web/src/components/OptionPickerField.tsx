@@ -17,6 +17,8 @@ interface OptionPickerFieldProps {
   required?: boolean
   /** 한 줄 필터에서는 라벨을 접근성 이름으로 유지하고 조작부만 작게 표시한다. 선택창은 기본 필드와 공유한다. */
   compact?: boolean
+  /** 좁은 목록 필터에서도 항목 이름과 현재 선택값을 함께 보여준다. */
+  showCompactLabel?: boolean
   /** 서랍 안의 선택창은 잘림을 피하도록 서랍 위에 연다. 배경 스크롤은 서랍이 관리한다. */
   inDrawer?: boolean
   onOpenChange?: (isOpen: boolean) => void
@@ -32,6 +34,7 @@ export function OptionPickerField({
   disabled = false,
   required = false,
   compact = false,
+  showCompactLabel = false,
   inDrawer = false,
   onOpenChange,
 }: OptionPickerFieldProps) {
@@ -165,9 +168,18 @@ export function OptionPickerField({
           aria-expanded={isOpen}
           aria-required={required}
         >
-          <span id={valueId} className={selectedOption ? 'font-bold text-ink' : 'text-muted'}>
-            {selectedOption?.label ?? placeholder}
-          </span>
+          {compact && showCompactLabel ? (
+            <span className="flex min-w-0 items-center gap-2">
+              <span aria-hidden="true" className="shrink-0 font-medium text-muted">{label}</span>
+              <span id={valueId} className={selectedOption ? 'min-w-0 truncate font-bold text-ink' : 'min-w-0 truncate text-muted'}>
+                {selectedOption?.label ?? placeholder}
+              </span>
+            </span>
+          ) : (
+            <span id={valueId} className={selectedOption ? 'font-bold text-ink' : 'text-muted'}>
+              {selectedOption?.label ?? placeholder}
+            </span>
+          )}
           <ChevronDown size={18} className="shrink-0 text-muted" />
         </button>
       </div>

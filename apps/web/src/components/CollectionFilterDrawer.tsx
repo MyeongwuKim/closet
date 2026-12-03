@@ -1,5 +1,8 @@
+import { useRef } from 'react'
 import type { ReactNode, Ref } from 'react'
-import { SlidersHorizontal, X } from 'lucide-react'
+import { X } from 'lucide-react'
+import type { IconHandle } from '@animateicons/react'
+import { SlidersHorizontalIcon } from '@animateicons/react/lucide/sliders-horizontal-icon'
 import type { DateSortOrder } from './DateSortButton'
 
 interface CollectionFilterButtonProps {
@@ -13,10 +16,11 @@ interface CollectionFilterButtonProps {
 
 /** 목록의 필터를 열고 적용된 조건 수를 표시한다. */
 export function CollectionFilterButton({ label, count, isOpen, panelId, buttonRef, onOpen }: CollectionFilterButtonProps) {
+  const iconRef = useRef<IconHandle>(null)
   return (
     <button ref={buttonRef} type="button" aria-label={label} aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={panelId}
-      onClick={onOpen} title={count ? `필터 ${count}개 적용` : label} className="collection-action relative">
-      <SlidersHorizontal size={19} aria-hidden="true" />
+      onMouseEnter={() => iconRef.current?.startAnimation()} onMouseLeave={() => iconRef.current?.stopAnimation()} onClick={() => { iconRef.current?.startAnimation(); onOpen() }} title={count ? `필터 ${count}개 적용` : label} className="collection-action relative">
+      <SlidersHorizontalIcon ref={iconRef} size={19} duration={0.7} aria-hidden="true" />
       {count > 0 && <span className="absolute -top-1 -right-1 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] leading-4 text-surface" aria-label={`${count}개 조건 적용`}>{count}</span>}
     </button>
   )

@@ -4,7 +4,7 @@
 
 [App.tsx](../../apps/native/src/App.tsx)는 Expo·React Native 앱의 권한 안내·인증·연결 오류·메인 화면을 전환한다. 초기 화면 준비와 스플래시 해제를 연결하며, 로그인 후 [NativeWebViewScreen.tsx](../../apps/native/src/components/native-webview/NativeWebViewScreen.tsx)가 웹 번들을 표시한다.
 
-WebView 로딩은 옷장을 첫 프레임부터 iOS 스플래시와 같은 전체 창 중앙에 배치한다. WebView와 로딩 안내·진행률은 세이프 영역을 기준으로 배치한다.
+WebView 로딩은 옷장을 첫 프레임부터 iOS 스플래시와 같은 전체 창 중앙에 배치한다. WebView와 로딩 안내·진행률은 세이프 영역을 기준으로 배치한다. 로그인 확인에서 측정한 하단 안전 영역 여백을 WebView 로딩 안내에 전달해, 새 Safe Area의 여백이 늦게 적용되어도 워드마크와 안내의 위치가 바뀌지 않게 한다. 이전 측정값이 없거나 창 높이가 달라졌거나 오류 화면이면 해당 화면의 Safe Area를 사용한다.
 
 iOS 런치 화면은 옷장 이미지를 창 중앙에 놓는다. 로그인과 WebView 로딩 화면도 안전 영역의 창 좌표를 빼서 같은 중앙에 첫 이미지를 놓고, 좌표와 닫힌 이미지가 준비된 프레임에서 런치 화면을 닫는다.
 

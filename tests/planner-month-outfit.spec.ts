@@ -2,7 +2,7 @@ import { createOutfit, expect, test } from './support/fixture'
 
 test.use({ timezoneId: 'Asia/Seoul' })
 
-for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`${viewport.width}px: 월간 날짜 상세에서 코디북의 코디를 검색해 배정한다`, async ({ page, mockApi }, testInfo) => {
     await page.setViewportSize(viewport)
     await page.clock.setFixedTime(new Date('2026-11-06T12:00:00+09:00'))
@@ -18,8 +18,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const initialOverflow = await getBodyOverflow()
     await emptyDay.click()
     const detail = page.getByRole('dialog', { name: '코디를 설정해주세요 상세' })
-    const choose = detail.getByRole('button', { name: '코디북에서 고르기', exact: true })
+    const emptyState = detail.getByRole('region', { name: '아직 코디가 비어 있어요' })
+    await expect(emptyState).toBeVisible()
+    const choose = emptyState.getByRole('button', { name: '코디북에서 고르기', exact: true })
     await expect(choose).toBeInViewport({ ratio: 1 })
+    await expect(emptyState.getByRole('button', { name: '옷 직접 고르기', exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(detail.getByRole('button', { name: '코디북에서 고르기', exact: true })).toHaveCount(1)
     const detailUrl = page.url()
     await page.screenshot({ path: testInfo.outputPath('month-date-detail.png'), animations: 'disabled' })
 
@@ -39,6 +43,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(picker.getByRole('button', { name: /주말 코디/ })).toHaveCount(0)
     await page.screenshot({ path: testInfo.outputPath('month-outfit-picker.png'), animations: 'disabled' })
     await picker.getByRole('button', { name: /출근 코디/ }).click()
+    await picker.getByRole('button', { name: /에 담기|착용 기록 저장/ }).click()
     await expect(picker).toHaveCount(0)
     const assignedDetail = page.getByRole('dialog', { name: '출근 코디 상세' })
     await expect(assignedDetail.getByRole('heading', { name: '출근 코디', exact: true })).toBeVisible()

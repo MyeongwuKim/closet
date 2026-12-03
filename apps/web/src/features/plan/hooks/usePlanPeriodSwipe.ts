@@ -22,7 +22,7 @@ export function usePlanPeriodSwipe(onMovePeriod: (offset: -1 | 1) => void) {
 
     const target = event.target
     if (event.pointerType !== 'touch' || !event.isPrimary || !(target instanceof Element)) return
-    if (!target.closest('[data-plan-period-body]') || target.closest('button, input, select, textarea, [contenteditable]')) return
+    if (!target.closest('[data-plan-period-body]') || target.closest('button, input, select, textarea, [contenteditable], [data-plan-gallery]')) return
 
     startRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
   }

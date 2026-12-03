@@ -97,7 +97,8 @@ for (const [action, operation] of [
     } else if (operation === 'SetPlannerEntry') {
       await page.getByRole('button', { name: '코디북에서 고르기' }).click()
       const picker = page.getByRole('dialog', { name: '코디 고르기' })
-      submit = picker.getByRole('button', { name: /교체용 코디/ })
+      await picker.getByRole('button', { name: /교체용 코디/ }).click()
+      submit = picker.getByRole('button', { name: /에 담기/ })
       dismiss = picker.getByRole('button', { name: '코디 고르기 닫기' })
     } else {
       await page.getByRole('button', { name: '이 날짜에서 코디 빼기' }).click()

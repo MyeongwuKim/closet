@@ -37,11 +37,20 @@ export function PlanMonthCalendar({
 }: PlanMonthCalendarProps) {
   const entryByDate = new Map(entries.map((entry) => [entry.date, entry]))
   const backPath = `/plan?view=month&month=${monthKey}`
+  const todayEntry = !selection && today.startsWith(monthKey) && days.length <= 35 ? entryByDate.get(today) : undefined
+  const todayItems = todayEntry ? getPlanEntryItems(todayEntry, items) : []
+  // 월 경계에 함께 보이는 전후 달 날짜는 이달의 배정·실제 착용 집계에 포함하지 않는다.
+  const monthOutfits = selection ? [] : entries.filter((entry) => entry.date.startsWith(monthKey) && entry.outfitId)
+  const wornCount = monthOutfits.filter((entry) => entry.date <= today && entry.wornAt).length
 
   return (
     <section aria-label={selection ? '담을 날짜' : undefined}
-      className={selection ? 'mt-3 overflow-hidden rounded-xl border border-line bg-surface' : 'plan-month-calendar overflow-hidden rounded-3xl border border-line bg-surface'}>
-      <div className="grid shrink-0 grid-cols-7 border-b border-line bg-canvas/70">
+      className={selection ? 'mt-3 overflow-hidden rounded-xl border border-line bg-surface' : 'plan-month-calendar overflow-hidden'}>
+      {!selection && <div className="plan-month-index-summary" role="group" aria-label="이달의 코디 현황">
+        <span>코디 배정 <strong>{monthOutfits.length}일</strong></span>
+        <span>착용 완료 <strong>{wornCount}일</strong></span>
+      </div>}
+      <div className={selection ? 'grid shrink-0 grid-cols-7 border-b border-line bg-canvas/70' : 'plan-month-weekdays grid shrink-0 grid-cols-7'}>
         {weekdayLabels.map((label, index) => (
           <span
             className={`${selection ? 'py-2.5' : 'py-1.5'} text-center text-xs font-semibold ${
@@ -86,33 +95,33 @@ export function PlanMonthCalendar({
             <Link
               to={`/plan/${day.date}?from=${encodeURIComponent(backPath)}`}
               className={`plan-month-calendar-day relative transition hover:bg-canvas focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${
-                index % 7 !== 6 ? 'border-r border-line' : ''
-              } ${index >= 7 ? 'border-t border-line' : ''} ${
-                day.isCurrentMonth ? 'bg-surface' : 'bg-canvas/45 text-muted'
+                day.isCurrentMonth ? 'plan-month-current' : 'plan-month-other text-muted'
               }`}
+              data-has-outfit={Boolean(entry?.outfitId || firstItem) || undefined}
+              data-worn={Boolean(entry?.wornAt) || undefined}
               aria-label={`${day.date}${entry?.title ? `, ${entry.title}` : ', 저장된 코디 없음'}${entry?.wornAt ? ', 착용 완료' : ''}${hasArchivedItems ? ', 삭제된 옷 포함' : ''}`}
               title={entry?.title ?? undefined}
+              aria-current={isToday ? 'date' : undefined}
               key={day.date}
             >
               <span
-                className={`plan-month-calendar-date flex shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                  isToday ? 'bg-accent text-white' : ''
+                className={`plan-month-calendar-date flex shrink-0 items-center justify-center text-xs font-semibold ${
+                  isToday ? 'bg-ink text-white' : ''
                 }`}
               >
                 {day.dayNumber}
               </span>
-              {entry?.wornAt && <span className="absolute top-1 right-1 inline-flex size-4 items-center justify-center rounded-full bg-sage text-accent sm:right-2" role="img" aria-label="착용 완료"><Check size={11} aria-hidden="true" /></span>}
+              {entry?.wornAt && <span className="plan-month-worn-mark" role="img" aria-label="착용 완료"><Check size={11} aria-hidden="true" /></span>}
 
               {firstItem ? (
                 <>
-                  <span className="plan-month-calendar-preview relative flex overflow-hidden rounded-md bg-canvas sm:rounded-lg">
-                    <span className="relative min-w-0 flex-1">
-                      <span className="absolute inset-0 flex items-center justify-center [&>img]:p-0.5 [&>span]:max-h-full [&>svg]:size-full [&>svg]:max-w-9">
-                        <ClosetItemVisual item={firstItem} compact />
-                      </span>
+                  <span className="plan-month-calendar-preview relative flex overflow-hidden" data-count={Math.min(outfitItems.length, 2)}>
+                    {outfitItems.slice(0, 2).map((item) => <span className="month-outfit-item" key={item.id}>
+                      <ClosetItemVisual item={item} compact />
+                    </span>)}
+                    <span className="month-outfit-count" aria-label={`${entry?.itemIds.length ?? 0}개 아이템`}>
+                      {hasArchivedItems && <span>삭제 · </span>}{entry?.itemIds.length ?? 0}개
                     </span>
-                    {firstItem.archivedAt ? <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-ink/85 px-0.5 text-[10px] leading-3 text-white"><span>삭제</span><span aria-label={`${entry?.itemIds.length ?? 0}개 아이템`}>{entry?.itemIds.length ?? 0}</span></span>
-                      : <span className="shrink-0 self-start rounded-bl-md bg-ink px-0.5 text-[10px] leading-3 font-semibold text-white sm:px-1" aria-label={`${entry?.itemIds.length ?? 0}개 아이템`}>{entry?.itemIds.length ?? 0}개</span>}
                   </span>
                   <strong className="plan-month-calendar-caption shrink-0 truncate text-xs leading-4 font-medium" title={entry?.title ?? undefined}>
                     {entry?.title}
@@ -123,6 +132,11 @@ export function PlanMonthCalendar({
           )
         })}
       </div>
+      {todayEntry?.outfitId && <Link to={`/plan/${today}?from=${encodeURIComponent(backPath)}`} className="month-today-preview" aria-label="오늘 코디 자세히 보기">
+        <span className="month-today-preview-date"><small>오늘</small><strong>{Number(today.slice(-2))}<span>일</span></strong></span>
+        <span className="month-today-preview-photos" aria-hidden="true">{todayItems.slice(0, 3).map((item) => <span key={item.id}><ClosetItemVisual item={item} compact /></span>)}</span>
+        <span className="month-today-preview-copy"><strong>{todayEntry.title || '저장한 코디'}</strong><small>{todayEntry.wornAt ? '착용 완료 · ' : ''}코디 보기 →</small></span>
+      </Link>}
       {selection && <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 border-t border-line px-2 py-2 text-xs text-muted">
         <span className="inline-flex items-center gap-1.5"><CalendarStatusMark />빈 날짜</span>
         <span className="inline-flex items-center gap-1.5"><CalendarStatusMark occupied />코디 있음</span>

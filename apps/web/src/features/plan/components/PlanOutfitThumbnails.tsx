@@ -8,19 +8,21 @@ interface PlanOutfitThumbnailsProps {
 }
 
 export function PlanOutfitThumbnails({ items }: PlanOutfitThumbnailsProps) {
-  const slots = Array.from({ length: 4 }, (_, index) => items[index] ?? null)
+  const slots = items.length ? items.slice(0, 4) : [null]
 
   return (
     <span
       className="plan-week-thumbnails"
-      aria-label="아우터, 상의, 하의, 신발"
+      data-empty={!items.length || undefined}
+      data-count={slots.length}
+      aria-label={items.length ? items.map(({ name }) => name).join(', ') : '코디 미정'}
     >
       {slots.map((item, index) => (
         <span
-          className={`relative flex aspect-square min-w-0 items-center justify-center overflow-hidden rounded-lg sm:rounded-xl ${
+          className={`plan-week-photo relative flex min-w-0 items-center justify-center overflow-hidden ${
             item
-              ? 'bg-canvas [&>img]:p-1 [&>svg]:size-3/4'
-              : 'border border-dashed border-line bg-transparent text-muted'
+              ? '[&>img]:p-0.5 [&>svg]:size-3/4'
+              : 'plan-week-photo-empty text-muted'
           }`}
           key={item?.id ?? `empty-${index}`}
           title={item ? `${item.name}${item.archivedAt ? ' · 삭제된 옷' : ''}` : undefined}
@@ -29,6 +31,9 @@ export function PlanOutfitThumbnails({ items }: PlanOutfitThumbnailsProps) {
           {item?.archivedAt && <ArchivedWardrobeItemBadge compact className="absolute inset-x-0 bottom-0 rounded-t-none" />}
         </span>
       ))}
+      {items.length > slots.length && (
+        <span className="plan-week-more-items" aria-hidden="true">+{items.length - slots.length}</span>
+      )}
     </span>
   )
 }

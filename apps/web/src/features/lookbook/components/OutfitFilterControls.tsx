@@ -10,6 +10,7 @@ import { SeasonFilter } from '../../../components/SeasonFilter'
 import type { WardrobeColorOption } from '../../closet/utils/color'
 
 interface OutfitFilterControlsProps {
+  showFacets?: boolean
   activeSeason: Season | null
   activeStyle: string
   activeColor?: string | null
@@ -29,6 +30,7 @@ interface OutfitFilterControlsProps {
 
 /** 코디 검색·계절·정렬·색상·스타일 선택을 부모에 전달한다. viewControl이 있으면 정렬·색상과 같은 줄 오른쪽에 표시한다. */
 export function OutfitFilterControls({
+  showFacets = true,
   activeSeason,
   activeStyle,
   activeColor = null,
@@ -70,7 +72,7 @@ export function OutfitFilterControls({
     })
 
     return () => window.cancelAnimationFrame(animationFrame)
-  }, [activeStyle])
+  }, [activeStyle, showFacets])
 
   return (
     <>
@@ -82,11 +84,11 @@ export function OutfitFilterControls({
         placeholder="코디 이름, 옷 이름, 색상으로 검색"
       />
 
-      <SeasonFilter
+      {showFacets && <SeasonFilter
         className="mt-6"
         value={activeSeason}
         onChange={onSeasonChange}
-      />
+      />}
 
       {(viewControl || (sortOrder && onSortOrderChange) || (onColorChange && colorOptions.length > 1)) && <div className="mt-2 flex min-h-9 items-center gap-2">
         <div className="scrollbar-hidden flex min-w-0 items-center gap-2 overflow-x-auto">
@@ -104,7 +106,7 @@ export function OutfitFilterControls({
         {viewControl && <div className="ml-auto shrink-0">{viewControl}</div>}
       </div>}
 
-      <div
+      {showFacets && <div
         ref={styleScrollContainerRef}
         className="scrollbar-hidden mt-2 flex gap-2 overflow-x-auto pb-1"
         aria-label="코디 스타일 필터"
@@ -113,7 +115,8 @@ export function OutfitFilterControls({
           ref={activeStyle === 'all' ? activeStyleButtonRef : undefined}
           type="button"
           onClick={() => onStyleChange('all')}
-          className={`flex h-9 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
+          aria-pressed={activeStyle === 'all'}
+          className={`flex h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
             activeStyle === 'all'
               ? 'bg-ink text-white'
               : 'border border-line bg-surface text-muted'
@@ -128,7 +131,8 @@ export function OutfitFilterControls({
             }
             type="button"
             onClick={() => onStyleChange(option.value)}
-            className={`flex h-9 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
+            aria-pressed={activeStyle === option.value}
+            className={`flex h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
               activeStyle === option.value
                 ? 'bg-ink text-white'
                 : 'border border-line bg-surface text-muted'
@@ -138,7 +142,7 @@ export function OutfitFilterControls({
             {option.label}
           </button>
         ))}
-      </div>
+      </div>}
     </>
   )
 }

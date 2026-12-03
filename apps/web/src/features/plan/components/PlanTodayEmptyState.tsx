@@ -2,7 +2,6 @@ import { ImagePlus, Images, Shirt } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useWardrobeItemsQuery } from '../../closet/api/wardrobeQueries'
 import { useOutfitsQuery } from '../../lookbook/api/lookbookQueries'
-import { PlanTodayEmptyIllustration } from './PlanTodayEmptyIllustration'
 
 interface PlanTodayEmptyStateProps {
   isToday: boolean
@@ -10,68 +9,34 @@ interface PlanTodayEmptyStateProps {
   onChooseOutfit: () => void
 }
 
-const primaryActionClass = 'plan-today-empty-action mt-5 inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-accent px-5 text-sm font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2'
-const secondaryActionClass = 'inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-xs font-medium text-accent underline decoration-line underline-offset-4 hover:decoration-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2'
-
-/** 비어 있는 날짜에서는 옷장·코디북 조회 결과에 따라 사진 추가, 직접 구성, 코디북 배정 중 다음 행동을 안내한다. */
+/** 선택 날짜에 착장이 없을 때만 코디 선택 방법을 제공한다. 다른 날짜와 코디북 사진은 여기에 중복해서 배치하지 않는다. */
 export function PlanTodayEmptyState({ isToday, editPath, onChooseOutfit }: PlanTodayEmptyStateProps) {
   const wardrobe = useWardrobeItemsQuery()
   const lookbook = useOutfitsQuery()
   const isLoading = wardrobe.isPending || lookbook.isPending
   const isError = wardrobe.isError || lookbook.isError
-  const hasClothes = wardrobe.data?.some((item) => !item.archivedAt) ?? false
-  const hasSavedOutfits = Boolean(lookbook.data?.length)
-  const description = isError
-    ? '옷장과 코디북을 확인하지 못했어요.'
-    : isLoading
-      ? '옷장과 코디북을 확인하고 있어요.'
-      : !hasClothes
-        ? '옷 사진을 추가하면 내 옷으로 코디를 만들 수 있어요.'
-        : hasSavedOutfits
-          ? '코디북에서 고르거나 내 옷을 직접 조합해보세요.'
-          : '옷장에 등록한 옷을 골라 이날의 코디를 만들어보세요.'
+  const hasClothes = (wardrobe.data ?? []).some((item) => !item.archivedAt)
+  const hasSavedOutfits = (lookbook.data ?? []).length > 0
 
   return (
-    <div className="plan-today-empty flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-y-auto px-5 py-6 text-center">
-      <PlanTodayEmptyIllustration />
-      <strong className="shrink-0 text-base font-medium tracking-[-.04em]">{isToday ? '오늘 입을 옷을 골라보세요' : '이날 입을 옷을 골라보세요'}</strong>
-      <p role="status" className="plan-today-empty-description mt-2 shrink-0 text-xs leading-5 text-muted">{description}</p>
-      {isError ? (
-        <button
-          type="button"
-          onClick={() => {
-            if (wardrobe.isError) void wardrobe.refetch()
-            if (lookbook.isError) void lookbook.refetch()
-          }}
-          className={primaryActionClass}
-          disabled={wardrobe.isFetching || lookbook.isFetching}
-        >
-          다시 불러오기
-        </button>
-      ) : !isLoading && (
-        <>
-          {!hasClothes && (
-            <Link to="/closet" state={{ openWardrobePhotoPicker: true }} className={primaryActionClass}>
-              <ImagePlus size={16} aria-hidden="true" />첫 옷 사진 추가
-            </Link>
-          )}
-          {hasSavedOutfits && (
-            <button
-              type="button"
-              onClick={onChooseOutfit}
-              className={hasClothes ? primaryActionClass : secondaryActionClass}
-            >
-              {hasClothes && <Images size={16} aria-hidden="true" />}코디북에서 고르기
-            </button>
-          )}
-          {hasClothes && (
-            <Link to={editPath} className={hasSavedOutfits ? secondaryActionClass : primaryActionClass}>
-              {!hasSavedOutfits && <Shirt size={16} aria-hidden="true" />}
-              {hasSavedOutfits ? '옷 직접 고르기' : '내 옷으로 코디 만들기'}
-            </Link>
-          )}
-        </>
-      )}
+    <div className="plan-today-empty decision-workspace">
+      <h2 className="sr-only">{isToday ? '오늘 입을 옷을 골라보세요' : '이날 입을 옷을 골라보세요'}</h2>
+      {isLoading ? <p role="status" className="plan-decision-status">옷장과 코디북을 확인하고 있어요.</p>
+        : isError ? <button type="button" onClick={() => {
+          if (wardrobe.isError) void wardrobe.refetch()
+          if (lookbook.isError) void lookbook.refetch()
+        }} className="today-choice-button today-choice-primary" disabled={wardrobe.isFetching || lookbook.isFetching}>다시 불러오기</button>
+          : <div className="decision-options" aria-label="코디 결정 방법">
+            {!hasClothes && <Link to="/closet" state={{ openWardrobePhotoPicker: true }} className="decision-option" aria-label="첫 옷 사진 추가">
+              <ImagePlus size={18} aria-hidden="true" /><span>첫 옷 사진 추가</span>
+            </Link>}
+            {hasSavedOutfits && <button type="button" onClick={onChooseOutfit} className="decision-option" aria-label="코디북에서 고르기">
+              <Images size={18} aria-hidden="true" /><span>코디북에서 고르기</span>
+            </button>}
+            {hasClothes && <Link to={editPath} className="decision-option" aria-label={hasSavedOutfits ? '옷 직접 고르기' : '내 옷으로 코디 만들기'}>
+              <Shirt size={18} aria-hidden="true" /><span>{hasSavedOutfits ? '옷 직접 고르기' : '내 옷으로 코디 만들기'}</span>
+            </Link>}
+          </div>}
     </div>
   )
 }

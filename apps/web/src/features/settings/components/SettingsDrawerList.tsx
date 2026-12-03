@@ -9,9 +9,10 @@ interface SettingsMenuItem {
   icon: LucideIcon
 }
 
-const menuGroups: Array<{ title: string; items: SettingsMenuItem[] }> = [
+const menuGroups: Array<{ kind: 'wardrobe' | 'app'; title: string; items: SettingsMenuItem[] }> = [
   {
     title: '옷장 관리',
+    kind: 'wardrobe',
     items: [
       { path: '/settings/wear-reminder', title: '최근 착용 알림', icon: History },
       { path: '/settings/statistics', title: '옷장 통계', icon: BarChart3 },
@@ -19,6 +20,7 @@ const menuGroups: Array<{ title: string; items: SettingsMenuItem[] }> = [
   },
   {
     title: '앱 설정',
+    kind: 'app',
     items: [
       { path: '/settings/notifications', title: '알림', icon: Bell },
       { path: '/settings/weather-location', title: '날씨 및 위치', icon: CloudSun },
@@ -50,7 +52,7 @@ export function SettingsDrawerList() {
       </Link>
 
       {menuGroups.map((group) => (
-        <section className="settings-menu-group" aria-label={group.title} key={group.title}>
+        <section className="settings-menu-group" data-group={group.kind} aria-label={group.title} key={group.title}>
           <h2 className="settings-menu-heading">{group.title}</h2>
           <div className="settings-menu-card">
             {group.items.map(({ path, title, icon: Icon }) => (

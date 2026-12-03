@@ -12,10 +12,11 @@ import { PlannerWearFeeling, PlannerWearFeelingDialog } from './PlannerWearFeeli
 interface PlannerWearActionProps {
   entry: PlanEntry
   showFeelingEditor?: boolean
+  compact?: boolean
 }
 
 /** 실제 착용 저장 직후 체감을 묻는다. 날짜 상세에서는 저장된 체감의 변경과 삭제도 제공한다. */
-export function PlannerWearAction({ entry, showFeelingEditor = false }: PlannerWearActionProps) {
+export function PlannerWearAction({ entry, showFeelingEditor = false, compact = false }: PlannerWearActionProps) {
   const mutation = useSetPlannerEntryWornMutation()
   const feelingMutation = useSetPlannerEntryWearFeelingMutation()
   const pushToast = useUiStore((state) => state.pushToast)
@@ -64,14 +65,14 @@ export function PlannerWearAction({ entry, showFeelingEditor = false }: PlannerW
   }
 
   return (
-    <div className="shrink-0 border-t border-line bg-surface px-4 py-3" role="group" aria-label="실제 착용 확인" aria-busy={isSaving}>
+    <div className={`shrink-0 border-t border-line bg-surface ${compact ? 'px-0 py-2' : 'px-4 py-3'}`} role="group" aria-label="실제 착용 확인" aria-busy={isSaving}>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className={`flex items-center gap-1 text-xs font-bold ${isWorn ? 'text-accent' : 'text-ink'}`}>
             {isWorn && <Check size={14} aria-hidden="true" />}
-            {isWorn ? '착용 완료' : '이 코디를 실제로 입었나요?'}
+            {isWorn ? '착용 완료' : compact ? '착용 확인' : '이 코디를 실제로 입었나요?'}
           </p>
-          <p className="mt-1 text-[10px] leading-4 text-muted">{isWorn ? '착용 횟수와 통계에 반영돼요.' : '입었어요를 눌러야 착용 기록에 반영돼요.'}</p>
+          <p className={compact ? "sr-only" : "mt-1 text-[10px] leading-4 text-muted"}>{isWorn ? '착용 횟수와 통계에 반영돼요.' : '입었어요를 눌러야 착용 기록에 반영돼요.'}</p>
         </div>
         <button
           type="button"

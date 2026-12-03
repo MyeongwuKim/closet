@@ -1,4 +1,8 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useRef } from 'react'
+import type { IconHandle } from '@animateicons/react'
+import { ChevronLeftIcon } from '@animateicons/react/lucide/chevron-left-icon'
+import { ChevronRightIcon } from '@animateicons/react/lucide/chevron-right-icon'
+import { RotateCcw } from 'lucide-react'
 import { formatPlanPeriodLabel } from '../utils/formatPlanPeriodLabel'
 import type { PlanViewMode } from './PlanViewToggle'
 
@@ -11,7 +15,7 @@ interface PlanPeriodHeaderProps {
   onCurrentPeriod: () => void
 }
 
-/** 이전·다음 기간과 현재 기간으로 이동한다. 일간 보기에서 오늘은 날짜 숫자 대신 ‘오늘’을 표시한다. */
+/** 이전·다음 기간과 현재 기간으로 이동한다. 일간에서는 선택 날짜 표지의 현재 날짜 표시나 오늘 복귀 버튼을 제공한다. */
 export function PlanPeriodHeader({
   viewMode,
   anchorDate,
@@ -20,12 +24,23 @@ export function PlanPeriodHeader({
   onNext,
   onCurrentPeriod,
 }: PlanPeriodHeaderProps) {
+  const previousIconRef = useRef<IconHandle>(null)
+  const nextIconRef = useRef<IconHandle>(null)
   const start = new Date(`${anchorDate}T00:00:00`)
   const period = formatPlanPeriodLabel(viewMode, start)
-  const unitLabel =
-    viewMode === 'today' ? '날짜' : viewMode === 'week' ? '주' : '달'
-  const currentPeriodLabel = viewMode === 'today' ? '오늘' : viewMode === 'week' ? '이번 주' : '이번 달'
-  const isToday = viewMode === 'today' && isCurrentPeriod
+  if (viewMode === 'today') {
+    return (
+      <div className="plan-period-header plan-gallery-return" data-view-mode="today">
+        <h2 className="sr-only" aria-label={isCurrentPeriod ? '오늘' : period.accessibleLabel}>{isCurrentPeriod ? '오늘' : period.startNumber}</h2>
+        {isCurrentPeriod ? <span className="plan-gallery-today-tag" aria-hidden="true">오늘</span> :
+          <button type="button" className="plan-gallery-today-button" title="오늘로 이동" aria-description="오늘 날짜로 이동" onClick={onCurrentPeriod}>
+            <span><RotateCcw size={14} aria-hidden="true" />오늘</span>
+          </button>}
+      </div>
+    )
+  }
+  const unitLabel = viewMode === 'week' ? '주' : '달'
+  const currentPeriodLabel = viewMode === 'week' ? '이번 주' : '이번 달'
 
   return (
     <div className="plan-period-header mt-4 flex items-center justify-between gap-2 pb-1 sm:mt-6 sm:gap-4" data-view-mode={viewMode}>
@@ -35,10 +50,10 @@ export function PlanPeriodHeader({
         </p>
         <div className="w-fit max-w-full">
           <h2
-            aria-label={isToday ? '오늘' : period.accessibleLabel}
+            aria-label={period.accessibleLabel}
             className={`plan-period-title mt-0.5 flex items-baseline whitespace-nowrap font-editorial text-[27px] leading-8 tracking-[-0.05em] sm:text-3xl sm:leading-9 ${period.endNumber ? 'gap-1.5' : 'gap-0'}`}
           >
-            <span className={isToday ? 'font-sans font-semibold' : undefined}>{isToday ? '오늘' : period.startNumber}</span>
+            <span>{period.startNumber}</span>
             {period.endNumber && (
               <>
                 <span aria-hidden="true" className="font-sans text-xl font-normal tracking-normal text-accent">—</span>
@@ -76,19 +91,21 @@ export function PlanPeriodHeader({
         </button>
         <button
           type="button"
-          onClick={onPrevious}
+          onMouseEnter={() => previousIconRef.current?.startAnimation()} onMouseLeave={() => previousIconRef.current?.stopAnimation()}
+          onClick={() => { previousIconRef.current?.startAnimation(); onPrevious() }}
           className="flex size-11 items-center justify-center rounded-full border border-line bg-surface hover:border-accent"
           aria-label={`이전 ${unitLabel}`}
         >
-          <ChevronLeft size={18} />
+          <ChevronLeftIcon ref={previousIconRef} size={18} duration={0.7} aria-hidden="true" />
         </button>
         <button
           type="button"
-          onClick={onNext}
+          onMouseEnter={() => nextIconRef.current?.startAnimation()} onMouseLeave={() => nextIconRef.current?.stopAnimation()}
+          onClick={() => { nextIconRef.current?.startAnimation(); onNext() }}
           className="flex size-11 items-center justify-center rounded-full border border-line bg-surface hover:border-accent"
           aria-label={`다음 ${unitLabel}`}
         >
-          <ChevronRight size={18} />
+          <ChevronRightIcon ref={nextIconRef} size={18} duration={0.7} aria-hidden="true" />
         </button>
       </div>
     </div>

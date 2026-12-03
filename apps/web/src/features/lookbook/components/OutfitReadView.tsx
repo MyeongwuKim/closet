@@ -2,6 +2,7 @@ import type { OutfitWardrobeItem } from '../types'
 import { ArchivedWardrobeItemBadge } from '../../closet/components/ArchivedWardrobeItemBadge'
 import { ClosetItemVisual } from '../../closet/components/ClosetItemVisual'
 import { outfitSlots } from './outfitSlots'
+import { OutfitEmptyState } from './OutfitEmptyState'
 
 function categoryLabel(item: OutfitWardrobeItem) {
   if (item.isBaseLayer) return '받쳐 입는 옷'
@@ -11,7 +12,7 @@ function categoryLabel(item: OutfitWardrobeItem) {
 
 /** 저장된 구성만 보여준다. 주된 옷을 먼저 표시하고 받쳐 입는 옷은 저장된 순서대로 뒤에 둔다. */
 export function OutfitReadView({ items }: { items: OutfitWardrobeItem[] }) {
-  if (!items.length) return <p className="py-12 text-center text-sm text-muted">담긴 옷이 없어요.</p>
+  if (!items.length) return <OutfitEmptyState title="담긴 옷이 없어요" />
   const displayItems = [...items.filter((item) => !item.isBaseLayer), ...items.filter((item) => item.isBaseLayer)]
   return (
     <div className="mx-auto w-full max-w-xl">

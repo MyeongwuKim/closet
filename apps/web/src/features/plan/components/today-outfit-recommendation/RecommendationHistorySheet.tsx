@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { History, LoaderCircle, RefreshCw, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { History, Layers, List, LoaderCircle, RefreshCw, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import {
   getOutfitStyleLabel,
@@ -10,6 +10,8 @@ import { getColorSchemeLabel } from '../../data/colorSchemes'
 import { ClosetItemVisual } from '../../../closet/components/ClosetItemVisual'
 import type { TodayRecommendationHistoryEntry } from '../../api/todayOutfitQueries'
 import { formatRecommendationHeadline } from '../../utils/todayOutfitRecommendation'
+
+const RecommendationHistoryDeck = lazy(() => import('./RecommendationHistoryDeck'))
 
 interface RecommendationHistorySheetProps {
   entries: TodayRecommendationHistoryEntry[]
@@ -99,6 +101,7 @@ export function RecommendationHistorySheet({
   onSelect,
   onClose,
 }: RecommendationHistorySheetProps) {
+  const [view, setView] = useState<'list' | 'cards'>('list')
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -126,7 +129,7 @@ export function RecommendationHistorySheet({
       }}
     >
       <section
-        className="ai-recommendation-sheet flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-2xl"
+        className={`ai-recommendation-sheet ${view === 'cards' ? 'ai-recommendation-sheet--history-deck' : ''} flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-2xl`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="recommendation-history-title"
@@ -156,6 +159,10 @@ export function RecommendationHistorySheet({
           </button>
         </header>
 
+        {!isLoading && !errorMessage && entries.length > 1 && <div className="history-view-toggle" role="group" aria-label="추천 기록 보기 방식">
+          <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={17} aria-hidden="true" /> 목록 보기</button>
+          <button type="button" aria-pressed={view === 'cards'} onClick={() => setView('cards')}><Layers size={17} aria-hidden="true" /> 카드로 보기</button>
+        </div>}
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-4">
           {errorMessage ? (
             <div className="rounded-2xl border border-line bg-canvas px-5 py-8 text-center">
@@ -198,6 +205,10 @@ export function RecommendationHistorySheet({
                 코디를 추천받으면 최근 10개까지 여기에 보관해요.
               </p>
             </div>
+          ) : view === 'cards' && entries.length > 1 ? (
+            <Suspense fallback={<p role="status" className="p-4 text-sm text-muted">카드 모음을 준비하고 있어요</p>}>
+              <RecommendationHistoryDeck key={entries.map(({ id }) => id).join(':')} entries={entries} onSelect={onSelect} />
+            </Suspense>
           ) : (
             entries.map((entry) => (
               <RecommendationHistoryCard

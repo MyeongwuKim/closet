@@ -4,12 +4,12 @@
 @theme {
   --color-canvas: #f8f5ef;
   --color-surface: #fffdf9;
-  --color-ink: #43392f;
-  --color-muted: #706255;
-  --color-line: #e3dace;
-  --color-accent: #805e42;
-  --color-sage: #eee3d3;
-  --color-wood: #c0a88d;
+  --color-ink: #25352b;
+  --color-muted: #556259;
+  --color-line: #d4dcd1;
+  --color-accent: #365d46;
+  --color-sage: #e2ebdf;
+  --color-wood: #bca990;
   --color-danger: #a54235;
   --color-danger-soft: #faeee9;
   --font-editorial: Georgia, 'Times New Roman', serif;
@@ -18,6 +18,13 @@
 
 /* 헤더·화면 시작 여백·하단 탭의 예약 공간을 목록과 플래너 높이 계산에도 함께 사용한다. */
 :root {
+  --studio-ease: cubic-bezier(.2,.8,.2,1);
+  --studio-motion: 210ms;
+  --studio-photo: #f0f1eb;
+  --studio-signal: #d9f578;
+  --studio-lavender: #e7e3f7;
+  --studio-sky: #e2eaf4;
+  --studio-peach: #f6e0cc;
   --app-header-height: 3.5rem;
   --app-shell-offset: 4px;
   --app-bottom-space: calc(4.5rem + env(safe-area-inset-bottom));
@@ -30,6 +37,16 @@
 .app-header-content {
   height: var(--app-header-height);
 }
+
+/* 공통 네비게이션: 현재 경로만 편집숍의 인덱스 선으로 표시한다. */
+.studio-app-header { box-shadow: inset 0 -1px 0 var(--color-line); }
+.studio-brand { display: inline-flex; min-height: 44px; align-items: center; font-size: 30px; line-height: 1; letter-spacing: -.04em; font-weight: 700; }
+.studio-desktop-nav-link { position: relative; display: inline-flex; min-height: 44px; align-items: center; padding-inline: 14px; color: var(--color-muted); }
+.studio-desktop-nav-link::after { position: absolute; inset-inline: 14px; bottom: 3px; height: 2px; background: var(--color-accent); content: ''; transform: scaleX(0); transition: transform var(--studio-motion) var(--studio-ease); }
+.studio-desktop-nav-link[aria-current='page'] { color: var(--color-ink); font-weight: 700; }
+.studio-desktop-nav-link[aria-current='page']::after { transform: scaleX(1); }
+.studio-desktop-nav-link:hover { color: var(--color-ink); }
+@media (prefers-reduced-motion: reduce) { .studio-desktop-nav-link::after { transition: none; } }
 
 @media (min-width: 768px) {
   :root {
@@ -47,7 +64,11 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  accent-color: var(--color-accent);
+  caret-color: var(--color-accent);
 }
+
+::selection { background: var(--color-sage); color: var(--color-ink); }
 
 button {
   cursor: pointer;
@@ -55,15 +76,12 @@ button {
 }
 
 button:focus-visible,
-a:focus-visible {
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 4px;
-}
-
-/* 팝업의 자동 포커스로 뒤로가기 등 상단 버튼에 외곽선이 생기지 않게 한다. */
-header button:focus-visible {
-  outline: none;
-  outline-offset: 0;
 }
 
 .collection-heading {
@@ -118,10 +136,10 @@ header button:focus-visible {
 @media (prefers-reduced-motion: reduce) { .catalog-entry-action { transition: none; } }
 
 .collection-title {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: 26px;
+  font-weight: 700;
   line-height: 1.15;
-  letter-spacing: -.04em;
+  letter-spacing: -.035em;
 }
 
 .collection-action {
@@ -132,15 +150,16 @@ header button:focus-visible {
   justify-content: center;
   gap: .4rem;
   border: 1px solid var(--color-line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--color-surface);
   color: var(--color-ink);
-  transition: background-color .2s, border-color .2s;
+  transition: background-color var(--studio-motion), border-color var(--studio-motion), transform var(--studio-motion) var(--studio-ease);
 }
 
 .collection-action:hover { border-color: var(--color-ink); }
+.collection-action:active:not(:disabled) { transform: scale(.96); }
 .collection-action > svg { stroke-width: 1.8; }
-.collection-action[data-primary] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-surface); }
+.collection-action[data-primary] { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-surface); }
 .collection-action[aria-expanded='true'] { background: var(--color-sage); border-color: var(--color-ink); }
 
 .archive-image {
@@ -155,13 +174,39 @@ header button:focus-visible {
 }
 .group:hover .wardrobe-image { background: color-mix(in srgb, var(--color-sage) 40%, var(--color-surface)); }
 
-.plan-view-tabs { gap: 4px; border: 0; border-radius: 14px; padding: 3px; background: var(--color-sage); }
-.plan-view-tabs > button { min-height: 36px; border: 0; border-radius: 11px; padding: .375rem .75rem; color: var(--color-muted); background: transparent; }
-.plan-view-tabs > button[aria-checked='true'] { color: var(--color-ink); background: var(--color-surface); box-shadow: 0 2px 6px rgb(41 59 49 / 6%); }
+.studio-segmented {
+  position: relative;
+  isolation: isolate;
+  padding: 3px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--studio-photo);
+}
+.studio-segmented::before {
+  position: absolute;
+  z-index: -1;
+  inset-block: 3px;
+  inset-inline-start: 3px;
+  width: calc((100% - 6px) / var(--segment-count));
+  border-radius: 8px;
+  background: var(--color-ink);
+  content: '';
+  transform: translateX(calc(var(--segment-index) * 100%));
+  transition: transform var(--studio-motion) var(--studio-ease);
+  pointer-events: none;
+}
+.studio-segmented[data-selected='false']::before { visibility: hidden; }
+.studio-segmented > button { min-width: 0; min-height: 44px; border: 0; border-radius: 8px; padding: 6px 8px; background: transparent; color: var(--color-muted); }
+.studio-segmented > button[aria-checked='false']:hover { color: var(--color-ink); }
+.studio-segmented > button[aria-checked='true'] { color: var(--color-surface); font-weight: 650; }
+.studio-segmented > button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.studio-segmented > button[aria-checked='true']:focus-visible { outline-color: var(--color-surface); }
+.archive-season-tabs > button { padding-inline: 3px; font-size: 13px; }
 
-.archive-season-tabs { gap: 4px; border: 0; border-radius: 14px; padding: 3px; background: var(--color-sage); }
-.archive-season-tabs > button { min-height: 36px; border: 0; border-radius: 11px; padding: .375rem .25rem; font-size: 12px; font-weight: 500; background: transparent; }
-.archive-season-tabs > button[aria-checked='true'] { color: var(--color-accent); background: var(--color-surface); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .studio-segmented::before, .collection-action { transition: none; }
+  .collection-action:active:not(:disabled) { transform: none; }
+}
 
 /* 플래너의 실제 옷 사진은 같은 크기의 칸으로 정리해 작은 신발 사진도 확인할 수 있게 한다. */
 .dressing-board {
@@ -201,7 +246,6 @@ header button:focus-visible {
   .plan-today-card { margin-top: 4px; }
   .plan-today-empty { padding-block: 10px; }
   .plan-today-empty-illustration { width: 104px; margin-bottom: 8px; }
-  .plan-today-empty-description { display: none; }
   .plan-today-empty-action { margin-top: 8px; }
   .plan-today-skeleton { padding-block: 10px; gap: 8px; }
 }
@@ -665,7 +709,7 @@ header button:focus-visible {
   animation: ai-recommendation-sheet-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* 소개·계절·색감·결과 단계는 한 높이를 사용하고 넘치는 내용만 시트 안에서 스크롤한다. */
+/* 추천 시트는 화면 단계에 맞춘 높이를 사용하고 넘치는 내용만 내부에서 스크롤한다. */
 .ai-recommendation-sheet--flow {
   height: min(calc(30rem + env(safe-area-inset-bottom)), 80dvh);
 }

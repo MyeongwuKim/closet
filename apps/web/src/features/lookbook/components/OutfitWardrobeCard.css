@@ -1,36 +1,17 @@
-/* 옷장 화면의 사진 집게와 행별 봉을 좁은 편집 시트에도 두 열로 유지한다. */
+/* 옷장과 같은 카탈로그 형태를 좁은 편집 시트에서도 유지한다. */
 .outfit-wardrobe-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 16px;
-  row-gap: 42px;
-  padding: 30px 2px 12px;
-}
-
-.outfit-wardrobe-grid > .collection-clipped-card::before {
-  position: absolute;
-  z-index: 1;
-  top: -24px;
-  left: -1px;
-  display: none;
-  width: calc(200% + 20px);
-  height: 3px;
-  content: '';
-  border-radius: 2px;
-  background: linear-gradient(180deg, #b8afa1, #918778);
-  box-shadow: 0 2px 2px rgb(67 57 47 / 10%);
-  pointer-events: none;
-}
-
-.outfit-wardrobe-grid > .collection-clipped-card:nth-of-type(2n + 1)::before {
-  display: block;
+  row-gap: 22px;
+  padding: 2px 2px 12px;
 }
 
 .outfit-wardrobe-card__add {
   position: absolute;
   z-index: 2;
-  top: 17px;
-  right: 17px;
+  top: 9px;
+  right: 9px;
   display: flex;
   width: 28px;
   height: 28px;

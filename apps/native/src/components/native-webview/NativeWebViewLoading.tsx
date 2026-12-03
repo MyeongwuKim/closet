@@ -6,12 +6,15 @@ import { AccessibilityInfo, Animated, Easing, Pressable, SafeAreaView, StyleShee
 import { WearroomWordmark } from '../branding/WearroomWordmark'
 import { WardrobeLoadingAnimation } from '../wardrobe/WardrobeLoadingAnimation'
 import { WardrobeProgressHero } from '../wardrobe/WardrobeProgressHero'
+import { WARDROBE_LOADING_STATUS_BOTTOM } from '../wardrobe/wardrobeSplashLayout'
 
 const SLOW_LOADING_MESSAGE_DELAY_MS = 5_000
 
 interface NativeWebViewLoadingProps {
   visible: boolean
   canOpenWardrobe: boolean
+  /** 로그인 확인에서 이미 측정한 하단 안전 영역. 준비 화면을 거치지 않았으면 null이다. */
+  startupBottomInset: number | null
   onInitialFrameReady: () => void
   stage?: WebBundleProgressStage
   showUpdateSteps?: boolean
@@ -26,6 +29,7 @@ interface NativeWebViewLoadingProps {
 export function NativeWebViewLoading({
   visible,
   canOpenWardrobe,
+  startupBottomInset,
   onInitialFrameReady,
   stage = 'preparing',
   showUpdateSteps = false,
@@ -98,6 +102,9 @@ export function NativeWebViewLoading({
   const presentation = getWebBundleLoadingPresentation(stage)
   const message = isTakingLonger && stage !== 'rollback' ? '옷장을 정리하고 있어요. 잠시만요!' : presentation.message
   const hasSteps = !error && showUpdateSteps && presentation.step !== null
+  // 전환 직후 새 SafeAreaView의 여백이 한 프레임 늦게 적용될 수 있어 기존 화면의 측정값으로 안내를 고정한다.
+  const hasStartupInset = !error && startupBottomInset !== null
+  const StatusArea = hasStartupInset ? View : SafeAreaView
   return (
     <Animated.View
       accessibilityViewIsModal={visible}
@@ -109,10 +116,10 @@ export function NativeWebViewLoading({
           <WardrobeProgressHero progress={progress} onClosedImageLoad={() => setIsClosedImageLoaded(true)} />
         </View>
       ) : null}
-      <SafeAreaView style={styles.safeArea}>
+      <StatusArea style={styles.safeArea}>
         <View style={styles.viewport}>
           {error ? <WardrobeLoadingAnimation isAnimating={false} /> : null}
-          <View style={error ? styles.errorStatus : styles.status}>
+          <View style={error ? styles.errorStatus : [styles.status, hasStartupInset && { bottom: WARDROBE_LOADING_STATUS_BOTTOM + startupBottomInset }]}>
             <WearroomWordmark width={236} />
             <Text accessibilityRole={error ? 'alert' : 'text'} accessibilityLiveRegion="polite" style={styles.title}>
               {error ? '화면을 불러오지 못했어요' : message}
@@ -142,7 +149,7 @@ export function NativeWebViewLoading({
             ) : null}
           </View>
         </View>
-      </SafeAreaView>
+      </StatusArea>
     </Animated.View>
   )
 }
@@ -159,7 +166,7 @@ const styles = StyleSheet.create({
   hero: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center' },
   safeArea: { flex: 1 },
   viewport: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  status: { position: 'absolute', right: 24, bottom: 64, left: 24, alignItems: 'center' },
+  status: { position: 'absolute', right: 24, bottom: WARDROBE_LOADING_STATUS_BOTTOM, left: 24, alignItems: 'center' },
   errorStatus: { marginTop: 24, paddingHorizontal: 24, alignItems: 'center' },
   hiddenSteps: { opacity: 0 },
   steps: { position: 'absolute', top: '100%', flexDirection: 'row', width: '100%', maxWidth: 280, gap: 8, marginTop: 14 },

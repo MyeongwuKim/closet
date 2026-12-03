@@ -3,6 +3,7 @@ import type { WardrobeItem } from '@closet/types'
 import type { OutfitSelectionCategory } from '../utils/outfitSelection'
 import type { OutfitWardrobeItem } from '../types'
 import { ComposerLookCanvas } from './ComposerLookCanvas'
+import { OutfitMiniLook } from './OutfitMiniLook'
 import { OutfitWardrobeSheet } from './OutfitWardrobeSheet'
 import './OutfitStylingLayout.css'
 
@@ -18,6 +19,7 @@ interface OutfitStylingLayoutProps {
   onItemRemove: (item: WardrobeItem) => void
   /** 옷장 시트 상단에서 닫기와 나란히 보여줄 동작. 추천 화면의 상태는 전달한 컴포넌트가 관리한다. */
   wardrobeAction?: ReactNode
+  compactWardrobe?: ReactNode
   children: ReactNode
 }
 
@@ -36,11 +38,16 @@ export function OutfitStylingLayout({
   onSlotSelect,
   onItemRemove,
   wardrobeAction,
+  compactWardrobe,
   children,
 }: OutfitStylingLayoutProps) {
   return (
-    <section className={`outfit-styling-layout${isWardrobeExpanded ? ' outfit-styling-layout--expanded' : ''}`}>
+    <section className={`outfit-styling-layout${isWardrobeExpanded ? ' outfit-styling-layout--expanded' : ''}${compactWardrobe ? ' outfit-styling-layout--studio' : ''}`}>
       <div className="outfit-styling-layout__stage scrollbar-hidden">
+        {compactWardrobe && isWardrobeExpanded && <div className="outfit-styling-layout__mini">
+          <OutfitMiniLook items={selectedItems} />
+          <button type="button" onClick={() => onWardrobeExpandedChange(false)} className="outfit-mini-look__restore">전체 착장 보기</button>
+        </div>}
         <div className="outfit-styling-layout__stage-inner">
           <ComposerLookCanvas
             selectedItems={selectedItems}
@@ -53,6 +60,7 @@ export function OutfitStylingLayout({
         </div>
       </div>
       <div className="outfit-styling-layout__sheet-space" aria-hidden="true" />
+      {compactWardrobe && !isWardrobeExpanded && <div className="outfit-styling-layout__compact">{compactWardrobe}</div>}
       <OutfitWardrobeSheet
         isOpen={isWardrobeExpanded}
         onClose={() => onWardrobeExpandedChange(false)}

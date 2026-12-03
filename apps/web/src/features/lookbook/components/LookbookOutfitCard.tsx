@@ -16,6 +16,7 @@ interface LookbookOutfitCardProps {
   viewMode?: LookbookViewMode
   /** 현재 목록에서의 순서. 정렬·필터 결과의 표지 번호이며 저장된 코디 ID나 생성 순번은 아니다. */
   order?: number
+  featured?: boolean
 }
 
 /** 저장한 코디를 룩북 표지로 표시한다. viewMode에 따라 착장 사진 또는 아이템 콜라주를 담고, 한 줄 제목과 스타일·착용 기록을 표시한다. 선택 시 부모에 코디 ID를 전달한다. */
@@ -26,11 +27,13 @@ export function LookbookOutfitCard({
   onSelect,
   viewMode = 'ai',
   order,
+  featured = false,
 }: LookbookOutfitCardProps) {
   const hasArchivedItems = getSavedOutfitItems(outfit, items).some((item) => item.archivedAt)
   return (
     <button
       data-catalog-item
+      data-featured={featured ? 'true' : undefined}
       type="button"
       onClick={() => onSelect(outfit.id)}
       className="lookbook-cover-card group flex h-full min-w-0 w-full flex-col text-left"

@@ -7,7 +7,7 @@
   margin-top: 22px;
 }
 
-/* 스타일 프로필은 단일 카드로 강조하고 얇은 나무색 선만 옷장 분위기로 남긴다. */
+/* 개인화 입구만 세이지 면으로 구분하고 일반 설정은 행 중심으로 유지한다. */
 .settings-profile-card {
   display: flex;
   min-height: 116px;
@@ -15,10 +15,8 @@
   gap: 17px;
   padding: 20px 22px;
   border: 1px solid var(--color-line);
-  border-top: 5px solid color-mix(in srgb, var(--color-wood) 70%, var(--color-line));
-  border-radius: 16px;
-  background: linear-gradient(145deg, var(--color-surface), #faf6ef);
-  box-shadow: 0 9px 24px -18px rgb(67 57 47 / 24%);
+  border-radius: 14px;
+  background: var(--color-sage);
   transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
 }
 
@@ -28,9 +26,9 @@
   height: 46px;
   flex-shrink: 0;
   place-items: center;
-  border-radius: 50%;
-  background: var(--color-sage);
-  color: var(--color-accent);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-ink);
 }
 
 .settings-profile-copy {
@@ -67,9 +65,8 @@
 .settings-menu-card {
   overflow: hidden;
   border: 1px solid var(--color-line);
-  border-radius: 15px;
+  border-radius: 12px;
   background: var(--color-surface);
-  box-shadow: 0 8px 22px -20px rgb(67 57 47 / 20%);
 }
 
 .settings-menu-row {
@@ -126,4 +123,24 @@
 @media (prefers-reduced-motion: reduce) {
   .settings-profile-card,
   .settings-menu-row { transition: none; }
+}
+
+/* Color Lab: 개인화는 큰 진입 카드, 자주 쓰는 옷장 관리는 바로 선택하는 타일로 구분한다. */
+.settings-menu { width: min(100%, 880px); gap: 22px; }
+.settings-profile-card { border: 0; border-radius: 18px; background: var(--color-ink); color: var(--color-surface); }
+.settings-profile-icon { background: var(--studio-signal); }
+.settings-profile-copy span, .settings-profile-card .settings-menu-arrow { color: #d4dcd1; }
+.settings-profile-card[data-opening='true'] { background: var(--color-accent); }
+.settings-menu-group[data-group='wardrobe'] .settings-menu-card { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; overflow: visible; border: 0; background: transparent; }
+.settings-menu-group[data-group='wardrobe'] .settings-menu-row { display: grid; grid-template-columns: 1fr auto; min-height: 116px; gap: 12px; align-content: space-between; padding: 15px; border: 0; border-radius: 15px; background: var(--studio-lavender); }
+.settings-menu-group[data-group='wardrobe'] .settings-menu-row:first-child { background: var(--studio-sky); }
+.settings-menu-group[data-group='wardrobe'] .settings-menu-row > span:not(.settings-menu-icon):not(.settings-menu-arrow) { grid-row: 2; grid-column: 1 / -1; }
+.settings-menu-group[data-group='wardrobe'] .settings-menu-arrow { grid-row: 1; grid-column: 2; }
+@media (hover: hover) {
+  .settings-profile-card:hover { background: var(--color-accent); }
+  .settings-menu-group[data-group='wardrobe'] .settings-menu-row:hover { outline: 1px solid var(--color-accent); }
+}
+@media (min-width: 1024px) {
+  .settings-menu { grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: start; }
+  .settings-profile-card { grid-column: 1 / -1; }
 }

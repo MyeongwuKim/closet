@@ -29,15 +29,15 @@ import type {
 } from '../../auth/nativeAuthTypes'
 import { WearroomWordmark } from '../branding/WearroomWordmark'
 import { WardrobeProgressHero } from '../wardrobe/WardrobeProgressHero'
-import { getWardrobeSplashOffset } from '../wardrobe/wardrobeSplashLayout'
+import { getWardrobeSplashBottomInset, getWardrobeSplashOffset, WARDROBE_LOADING_STATUS_BOTTOM } from '../wardrobe/wardrobeSplashLayout'
 
 const LOGIN_CONTENT_TOP = 16
 const LOGIN_WARDROBE_HEIGHT = 220
 
 interface NativeLoginScreenProps {
   isPreparing: boolean
-  /** 닫힌 옷장을 화면 중앙에 배치한 첫 프레임이 준비되면 호출한다. */
-  onInitialFrameReady?: () => void
+  /** 닫힌 옷장이 그려진 첫 프레임에서 측정한 창 높이와 하단 안전 영역 여백을 전달한다. */
+  onInitialFrameReady?: (bottomInset: number, windowHeight: number) => void
   onTestLogin: (input: NativeTestLoginInput) => Promise<void>
 }
 
@@ -48,8 +48,8 @@ export function NativeLoginScreen({
 }: NativeLoginScreenProps) {
   const { height: screenHeight } = useWindowDimensions()
   const viewportRef = useRef<View>(null)
-  /** 화면 창 기준 ScrollView의 시작 y좌표. 첫 측정 전에는 정적 스플래시를 유지한다. */
-  const [viewportTop, setViewportTop] = useState<number | null>(null)
+  /** 화면 창 기준 로그인 영역의 위치와 높이. 첫 측정 전에는 정적 스플래시를 유지한다. */
+  const [viewport, setViewport] = useState<{ top: number; height: number } | null>(null)
   /** 첫 닫힌 이미지가 실제로 로드됐는지 확인해 빈 프레임에서 스플래시를 닫지 않는다. */
   const [isClosedImageLoaded, setIsClosedImageLoaded] = useState(false)
   const entrance = useRef(new Animated.Value(0)).current
@@ -61,18 +61,19 @@ export function NativeLoginScreen({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  /** SafeAreaView 내부 상대 좌표 대신 화면 창의 실제 y좌표를 측정해 옷장 중심을 맞춘다. */
+  /** 창 기준 위치와 높이를 측정해 옷장 중심과 다음 로딩 화면의 하단 안내 위치를 맞춘다. */
   const handleViewportLayout = () => {
-    viewportRef.current?.measureInWindow((_x, y) => setViewportTop(y))
+    viewportRef.current?.measureInWindow((_x, y, _width, height) => setViewport({ top: y, height }))
   }
 
   useEffect(() => {
-    if (viewportTop === null || !isClosedImageLoaded) return
+    if (viewport === null || !isClosedImageLoaded) return
 
     // 이미지와 측정값이 렌더링된 다음 프레임에 정적 스플래시를 닫는다.
-    const frame = requestAnimationFrame(() => onInitialFrameReady?.())
+    const bottomInset = getWardrobeSplashBottomInset(screenHeight, viewport.top, viewport.height)
+    const frame = requestAnimationFrame(() => onInitialFrameReady?.(bottomInset, screenHeight))
     return () => cancelAnimationFrame(frame)
-  }, [isClosedImageLoaded, onInitialFrameReady, viewportTop])
+  }, [isClosedImageLoaded, onInitialFrameReady, screenHeight, viewport])
 
   useEffect(() => {
     if (isPreparing) {
@@ -153,7 +154,7 @@ export function NativeLoginScreen({
                   {
                     translateY: entrance.interpolate({
                       inputRange: [0, 1],
-                      outputRange: [getWardrobeSplashOffset(screenHeight, viewportTop ?? 0, LOGIN_CONTENT_TOP + LOGIN_WARDROBE_HEIGHT / 2), 0],
+                      outputRange: [getWardrobeSplashOffset(screenHeight, viewport?.top ?? 0, LOGIN_CONTENT_TOP + LOGIN_WARDROBE_HEIGHT / 2), 0],
                     }),
                   },
                   {
@@ -341,7 +342,7 @@ const styles = StyleSheet.create({
   loadingStatus: {
     position: 'absolute',
     right: 0,
-    bottom: 64,
+    bottom: WARDROBE_LOADING_STATUS_BOTTOM,
     left: 0,
     alignItems: 'center',
   },

@@ -6,7 +6,7 @@
  * 기온 요약 배지와 Open-Meteo 출처 링크로 구성되어 있다.
  */
 import type { WeatherSnapshot } from '@closet/types'
-import { CloudSun } from 'lucide-react'
+import { WeatherMotionIcon } from './WeatherMotionIcon'
 import { openNativeExternalUrl } from '../../../native-bridge'
 
 interface WeatherSnapshotSummaryProps {
@@ -21,7 +21,7 @@ export function WeatherSnapshotSummary({
   return (
     <div className={compact ? 'mt-1.5' : 'mt-2'}>
       <span className="inline-flex items-center gap-1 rounded-full bg-sage px-2 py-1 text-[10px] font-medium text-accent">
-        <CloudSun size={11} />
+        <WeatherMotionIcon weatherCode={weather.weatherCode} size={12} />
         {weather.temperatureC}° · {weather.summary} · 체감{' '}
         {weather.apparentTemperatureC}°
       </span>

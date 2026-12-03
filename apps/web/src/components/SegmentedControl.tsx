@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 
 export interface SegmentedControlOption<TValue extends string> {
   label: ReactNode
@@ -36,6 +36,7 @@ export function SegmentedControl<TValue extends string>({
   options,
   value,
 }: SegmentedControlProps<TValue>) {
+  const selectedIndex = options.findIndex((option) => option.value === value)
   const handleKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
     currentIndex: number,
@@ -54,10 +55,13 @@ export function SegmentedControl<TValue extends string>({
 
   return (
     <div
-      className={`grid overflow-hidden rounded-xl border border-line bg-canvas ${className}`}
+      className={`studio-segmented grid ${className}`}
+      data-selected={selectedIndex >= 0}
       style={{
         gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`,
-      }}
+        '--segment-count': Math.max(1, options.length),
+        '--segment-index': Math.max(0, selectedIndex),
+      } as CSSProperties}
       role="radiogroup"
       aria-label={ariaLabel}
     >
@@ -72,13 +76,7 @@ export function SegmentedControl<TValue extends string>({
             tabIndex={isSelected || (value === null && index === 0) ? 0 : -1}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`min-w-0 px-3 py-3 text-sm font-bold transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
-              index > 0 ? 'border-l border-line' : ''
-            } ${
-              isSelected
-                ? 'bg-ink text-white'
-                : 'text-muted hover:bg-surface hover:text-ink'
-            }`}
+            className="relative text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:z-10"
             key={option.value}
           >
             {option.label}

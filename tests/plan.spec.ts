@@ -1,5 +1,59 @@
 import { test, expect, createOutfit } from './support/fixture'
 
+test.describe('주간 플래너 터치 이동', () => {
+  test.use({ hasTouch: true })
+  test('높이가 큰 오늘 행의 코디를 다음 날짜로 드래그해도 날짜와 저장 대상을 맞춘다', async ({ page, mockApi }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.setFixedTime(new Date('2026-12-02T03:00:00Z'))
+    const sourceDate = '2026-12-02'
+    const targetDate = '2026-12-03'
+    const weekStartsOn = '2026-11-30'
+    const outfit = createOutfit({ name: '옮길 코디' })
+    const source = { date: sourceDate, title: outfit.name, wornAt: null, occasion: null, weatherSummary: null, temperatureC: null, outfit: { ...outfit, plannerOnly: true } }
+    mockApi.plannerEntries = [source]
+    const moves: unknown[] = []
+    // 빈 다음 날짜로 이동하는 이 사례의 모의 서버 응답만 제공한다.
+    await page.route('**/graphql', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      const request = route.request().postDataJSON() as { query: string; variables: { input: unknown } }
+      if (!request.query.includes('mutation MovePlannerEntry')) return route.fallback()
+      moves.push(request.variables.input)
+      mockApi.plannerEntries = [{ ...source, date: targetDate }]
+      await route.fulfill({ json: { data: { movePlannerEntry: { id: 'week-test', weekStartsOn, entries: mockApi.plannerEntries } } } })
+    })
+    await page.goto('/plan?view=week')
+    const sourceRow = page.locator(`[data-plan-date="${sourceDate}"]`)
+    const targetRow = page.locator(`[data-plan-date="${targetDate}"]`)
+    const handle = sourceRow.getByRole('button', { name: '수요일 코디 위치 옮기기' })
+    await expect(handle).toBeEnabled()
+    const start = (await handle.boundingBox())!
+    const target = (await targetRow.boundingBox())!
+    expect((await sourceRow.boundingBox())!.height).toBeGreaterThan(target.height)
+    const x = start.x + start.width / 2
+    const y = start.y + start.height / 2
+    const session = await page.context().newCDPSession(page)
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    // 주간 행의 TouchBackend가 긴 누름 뒤 드래그를 시작하도록 기다린다.
+    await page.waitForTimeout(180)
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 16, y }] })
+    await expect(page.locator('.plan-week-drag-preview')).toBeVisible()
+    for (const progress of [.25, .5, .75, 1]) {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
+        x: x - 16 + (target.x + target.width / 2 - x + 16) * progress,
+        y: y + (target.y + target.height * .78 - y) * progress,
+      }] })
+    }
+    await expect(targetRow).toHaveAttribute('data-drop-target', 'true')
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: target.x + target.width / 2, y: target.y + target.height * .9 }] })
+    await expect(targetRow.getByText(outfit.name)).toBeVisible()
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(() => moves).toEqual([{ weekStartsOn, sourceDate, targetDate }])
+    await expect(targetRow.getByText(outfit.name)).toBeVisible()
+    await expect(sourceRow.getByText('코디 미정')).toBeVisible()
+  })
+})
+
 test('주간 날짜 상세에서 뒤로 가면 열었던 주를 유지한다', async ({ page, mockApi }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'))
@@ -61,9 +115,18 @@ test('주간 플래너에 코디를 배치하고 비운 상태가 새로고침 �
   await expect(editor).toBeVisible()
   let firstDay = editor.getByLabel('설정할 요일').getByRole('button').first()
   await expect(firstDay).toHaveAttribute('aria-label', /저장된 코디 없음/)
-  await editor.getByRole('button', { name: /주간 테스트 코디/ }).click()
+  await expect(editor.getByRole('region', { name: '선택 날짜 착장' })).toContainText('착장 미리보기')
+  await expect(editor.getByRole('group', { name: '주간 코디 카드 스택' }).locator('[data-top]')).toContainText('주간 테스트 코디')
+  await expect(firstDay).toHaveAttribute('aria-label', /저장된 코디 없음/)
+  expect(mockApi.operations).not.toContain('SetPlannerEntry')
+  await editor.getByRole('button', { name: '월요일에 담기', exact: true }).click()
   await expect(firstDay).toHaveAttribute('aria-label', /주간 테스트 코디, 설정됨/)
   expect(mockApi.operations).toContain('SetPlannerEntry')
+  await expect(editor.getByRole('button', { name: '다음 미정일', exact: true })).toBeEnabled()
+  await editor.getByRole('button', { name: '다음 미정일', exact: true }).click()
+  await expect(editor.getByLabel('설정할 요일').getByRole('button').nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(editor.getByRole('button', { name: '화요일에 담기', exact: true })).toBeEnabled()
+  expect(mockApi.operations.filter((operation) => operation === 'SetPlannerEntry')).toHaveLength(1)
 
   await editor.getByRole('button', { name: '주간 옷 설정 닫기' }).click()
   await page.reload()
@@ -73,27 +136,34 @@ test('주간 플래너에 코디를 배치하고 비운 상태가 새로고침 �
   firstDay = editor.getByLabel('설정할 요일').getByRole('button').first()
   await expect(firstDay).toHaveAttribute('aria-label', /주간 테스트 코디, 설정됨/)
 
-  const outfitCard = editor.getByRole('button').filter({ has: page.getByText('주간 테스트 코디', { exact: true }) })
-  await expect(outfitCard).toHaveAttribute('aria-pressed', 'true')
-  await outfitCard.click()
-  await expect(firstDay).toHaveAttribute('aria-label', /저장된 코디 없음/)
-  expect(mockApi.operations.filter((operation) => operation === 'SetPlannerEntry')).toHaveLength(1)
-
-  await expect(outfitCard).toHaveAttribute('aria-pressed', 'false')
-  await outfitCard.click()
+  const currentStage = editor.getByRole('region', { name: '선택 날짜 착장' })
+  await expect(currentStage).toContainText('이 날짜의 착장')
+  await editor.getByRole('button', { name: '전체 목록', exact: true }).click()
+  const list = editor.getByRole('group', { name: '배정할 코디 목록' })
+  await expect(list.getByRole('button', { name: '현재 배정된 주간 테스트 코디', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await list.getByRole('button', { name: '주간 테스트 코디', exact: true }).click()
   await expect(firstDay).toHaveAttribute('aria-label', /주간 테스트 코디, 설정됨/)
+  expect(mockApi.operations.filter((operation) => operation === 'SetPlannerEntry')).toHaveLength(1)
+  await editor.getByRole('button', { name: '미리보기 취소', exact: true }).click()
+  await expect(firstDay).toHaveAttribute('aria-label', /주간 테스트 코디, 설정됨/)
+  expect(mockApi.operations).not.toContain('ClearPlannerEntry')
   const clearButton = editor.getByRole('button', { name: '코디 비우기', exact: true })
+  await clearButton.click()
+  await expect(firstDay).toHaveAttribute('aria-label', /저장된 코디 없음/)
+  await expect(currentStage).toContainText('착장 미리보기')
+
+  await editor.getByRole('button', { name: '월요일에 담기', exact: true }).click()
+  await expect(firstDay).toHaveAttribute('aria-label', /주간 테스트 코디, 설정됨/)
   const searchButton = editor.getByRole('button', { name: '코디 검색', exact: true })
   const filterButton = editor.getByRole('button', { name: '코디북 필터', exact: true })
-  await expect(clearButton).toHaveText('')
-  const toolPositions = await Promise.all([clearButton, searchButton, filterButton].map((button) => button.boundingBox()))
-  expect(toolPositions[0]!.x).toBeLessThan(toolPositions[1]!.x)
-  expect(toolPositions[1]!.x).toBeLessThan(toolPositions[2]!.x)
+  await expect(clearButton).toBeEnabled()
+  await expect(searchButton).toBeVisible()
+  await expect(filterButton).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('weekly-outfit-actions.png'), animations: 'disabled' })
 
   await clearButton.click()
   await expect(firstDay).toHaveAttribute('aria-label', /저장된 코디 없음/)
-  await expect(clearButton).toBeDisabled()
+  await expect(clearButton).toHaveCount(0)
   expect(mockApi.operations.filter((operation) => operation === 'ClearPlannerEntry')).toHaveLength(2)
 
   await editor.getByRole('button', { name: '주간 옷 설정 닫기' }).click()
@@ -125,4 +195,77 @@ test('주간 편집에서는 착용 완료 날짜를 옮기거나 빠르게 비�
   expect(mockApi.operations).not.toContain('ClearPlannerEntry')
   expect(mockApi.operations).not.toContain('MovePlannerEntry')
   expect(mockApi.plannerEntries).toEqual([wornEntry])
+})
+
+test('주간 편집에서 미리보기는 날짜에만 연결되고 실제 착용 기록 저장 후 다음 미정일을 선택한다', async ({ page, mockApi }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.setFixedTime(new Date('2026-12-02T12:00:00+09:00'))
+  mockApi.outfits = Array.from({ length: 5 }, (_, index) => createOutfit({
+    id: `week-look-${index}`, name: `편집 코디 ${index + 1}`, seasons: index % 2 === 0 ? ['winter'] : ['spring'],
+    createdAt: `2026-11-${20 - index}T00:00:00Z`,
+  }))
+  await page.goto('/plan?view=week&date=2026-11-30')
+  await page.getByRole('button', { name: '일주일 코디 설정', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: '주간 코디 편집' })
+  const days = editor.getByRole('group', { name: '설정할 요일' }).getByRole('button')
+  const stage = editor.getByRole('region', { name: '선택 날짜 착장' })
+  const stack = editor.getByRole('group', { name: '주간 코디 카드 스택' })
+  const topCard = stack.locator('[data-top]')
+  await expect(topCard).toContainText('편집 코디 1')
+  await editor.getByRole('button', { name: '다음 코디', exact: true }).click()
+  await expect(topCard).toContainText('편집 코디 2')
+  await editor.getByRole('button', { name: '이전 코디', exact: true }).click()
+  await expect(topCard).toContainText('편집 코디 1')
+  await editor.getByRole('button', { name: '전체 목록', exact: true }).click()
+  const list = editor.getByRole('group', { name: '배정할 코디 목록' })
+  await list.getByRole('button', { name: '편집 코디 3', exact: true }).click()
+  await expect(topCard).toContainText('편집 코디 3')
+  await days.nth(1).click()
+  await expect(topCard).toContainText('편집 코디 1')
+  await expect(days.nth(1)).toHaveAttribute('aria-label', /저장된 코디 없음/)
+  await expect(editor.getByRole('button', { name: '화요일에 담기', exact: true })).toBeEnabled()
+  expect(mockApi.operations).not.toContain('SetPlannerEntry')
+  await editor.getByRole('button', { name: '계절 전체', exact: true }).click()
+  await page.getByRole('dialog', { name: '계절 선택', exact: true }).getByRole('button', { name: '겨울', exact: true }).click()
+  await editor.getByRole('button', { name: '전체 목록', exact: true }).click()
+  await expect(list.getByRole('button')).toHaveCount(3)
+  await days.nth(0).click()
+  await expect(topCard).toContainText('편집 코디 1')
+  await editor.getByRole('radio', { name: '입은 코디 기록', exact: true }).click()
+  await editor.getByRole('button', { name: '착용 기록 저장', exact: true }).click()
+  await expect(days.nth(0)).toHaveAttribute('aria-label', /착용 완료/)
+  await expect(stage).toContainText('착용 완료')
+  expect(mockApi.plannerEntries[0]?.wornAt).toBeTruthy()
+  await expect(editor.getByRole('button', { name: '코디 비우기', exact: true })).toHaveCount(0)
+  await editor.getByRole('button', { name: '다음 미정일', exact: true }).click()
+  await expect(days.nth(1)).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('주간 React Bits 카드 덱은 사용자가 밀었을 때만 다음 코디 미리보기로 전환한다', async ({ page, mockApi }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.clock.setFixedTime(new Date('2026-12-02T12:00:00+09:00'))
+  mockApi.outfits = Array.from({ length: 4 }, (_, index) => createOutfit({
+    id: `stack-look-${index}`, name: `스택 코디 ${index + 1}`, createdAt: `2026-11-${20 - index}T00:00:00Z`,
+  }))
+  await page.goto('/plan?view=week&date=2026-11-30')
+  await page.getByRole('button', { name: '일주일 코디 설정', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: '주간 코디 편집' })
+  const days = editor.getByRole('group', { name: '설정할 요일' }).getByRole('button')
+  await days.nth(3).click()
+  const stack = editor.getByRole('group', { name: '주간 코디 카드 스택' })
+  const topCard = stack.locator('[data-top]')
+  await expect(topCard).toContainText('스택 코디 1')
+  await expect(days.nth(3).locator('.planner-week-day-indicator')).toHaveCount(1)
+  await expect(editor.locator('.planner-week-day-indicator')).toHaveCount(1)
+  await topCard.scrollIntoViewIfNeeded()
+  const box = (await topCard.boundingBox())!
+  await page.mouse.move(box.x + box.width * .65, box.y + box.height * .35)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * .15, box.y + box.height * .35, { steps: 10 })
+  await page.mouse.up()
+  await expect(topCard).toContainText('스택 코디 2')
+  await expect(editor.getByRole('contentinfo')).toContainText('스택 코디 2')
+  await expect(days.nth(3)).toHaveAttribute('aria-label', /저장된 코디 없음/)
+  expect(mockApi.operations).not.toContain('SetPlannerEntry')
 })

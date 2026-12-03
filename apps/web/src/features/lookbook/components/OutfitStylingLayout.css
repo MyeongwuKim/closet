@@ -290,3 +290,38 @@
     transition: none;
   }
 }
+
+/* 일간 직접 코디에서 닫힌 시트 대신 사진 레일을 남겨 다음 선택을 이어간다. */
+.outfit-styling-layout__compact { display: none; }
+@media (max-width: 767px) {
+  .outfit-styling-layout--studio .outfit-styling-layout__compact { display: block; flex: none; }
+  .outfit-styling-layout--studio .outfit-styling-layout__stage { padding: 8px 12px; }
+  .outfit-styling-layout--studio .outfit-styling-layout__stage-inner { min-height: 196px; }
+  .outfit-styling-layout--studio.outfit-styling-layout--expanded { --outfit-sheet-height: min(68dvh, calc(100dvh - 215px)); }
+  .outfit-styling-layout--studio .outfit-wardrobe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .outfit-styling-layout--studio .outfit-wardrobe-grid .collection-photo { border-radius: 5px; }
+}
+
+.outfit-styling-layout--detail-studio { grid-template-rows: minmax(0, 1fr) auto; }
+.outfit-picker-mini-look { display: flex; align-items: center; flex: none; min-height: 76px; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--color-line); background: var(--color-surface); }
+.outfit-picker-mini-look__heading { display: grid; gap: 2px; flex: none; }
+.outfit-picker-mini-look__heading span { font: 10px var(--font-editorial); letter-spacing: .08em; color: var(--color-accent); }
+.outfit-picker-mini-look__heading strong { font-size: 13px; }
+.outfit-picker-mini-look__heading small { color: var(--color-muted); font-size: 11px; }
+.outfit-picker-mini-look__rail { display: flex; min-width: 0; gap: 5px; overflow-x: auto; scrollbar-width: thin; }
+.outfit-picker-mini-look__rail > div { display: grid; flex: 0 0 55px; height: 56px; place-items: center; overflow: hidden; background: var(--studio-photo); border-radius: 5px; }
+.outfit-picker-mini-look__rail img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+.outfit-picker-mini-look__rail svg { max-width: 75%; max-height: 75%; }
+.outfit-picker-mini-look__rail p { font-size: 12px; color: var(--color-muted); }
+@media (max-width: 767px) {
+  .outfit-styling-layout--detail-studio .outfit-styling-layout__stage-inner { min-height: 196px; }
+}
+
+.outfit-styling-layout__mini { display: none; }
+@media (max-width: 767px) {
+  .outfit-styling-layout--studio.outfit-styling-layout--expanded .outfit-styling-layout__stage-inner { display: none; }
+  .outfit-styling-layout--studio.outfit-styling-layout--expanded .outfit-styling-layout__stage { display: flex; align-items: center; padding: 8px 12px; }
+  .outfit-styling-layout--studio .outfit-styling-layout__mini { display: grid; width: 100%; gap: 2px; align-content: center; }
+  .outfit-styling-layout__mini .outfit-picker-mini-look { padding: 9px 10px; border: 1px solid var(--color-line); border-radius: 8px; }
+  .outfit-mini-look__restore { min-height: 44px; justify-self: end; padding: 0 10px; font-size: 12px; font-weight: 650; color: var(--color-accent); }
+}

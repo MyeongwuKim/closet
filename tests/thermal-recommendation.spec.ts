@@ -1,6 +1,8 @@
 import { createWardrobeItem, expect, test } from './support/fixture'
 
-test('날씨 추천을 닫았다 다시 요청하면 같은 날짜의 앞선 조합을 제외한다', async ({ page, mockApi }) => {
+test('날씨 추천을 닫았다 다시 요청하면 같은 날짜의 앞선 조합을 제외한다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => {
     window.ClosetRuntimeConfig = { isNativeWebView: true }
     window.ClosetNative = {
@@ -49,6 +51,17 @@ test('날씨 추천을 닫았다 다시 요청하면 같은 날짜의 앞선 조
   ]])
   await sheet.getByRole('button', { name: '이전 추천 보기', exact: true }).click()
   await expect(page.getByRole('heading', { name: '추천 기록', exact: true })).toBeVisible()
+  const history = page.getByRole('dialog', { name: '추천 기록' })
+  await history.getByRole('button', { name: '카드로 보기' }).click()
+  await expect(history.getByRole('status')).toHaveText('1/2')
+  const first = await history.getByRole('button', { name: /추천 설명 열기/ }).getAttribute('aria-label')
+  await page.screenshot({ path: testInfo.outputPath('mobile-recommendation-stack.png'), animations: 'disabled' })
+  await history.getByRole('button', { name: '다음 카드' }).click()
+  await expect(history.getByRole('status')).toHaveText('2/2')
+  await expect(history.getByRole('button', { name: /추천 설명 열기/ })).not.toHaveAttribute('aria-label', first!)
+  await history.getByRole('button', { name: '목록 보기' }).click()
+  await expect(history.getByRole('button', { name: /날씨 추천 [12] 추천 설명 열기/ })).toHaveCount(2)
+  expect(exclusions).toHaveLength(3)
 })
 
 test('오늘 날씨로 바로 추천하면 자동 색감과 개인 체감 근거를 적용한다', async ({ page, mockApi }, testInfo) => {
@@ -72,7 +85,7 @@ test('오늘 날씨로 바로 추천하면 자동 색감과 개인 체감 근거
       await route.fulfill({ json: { data: { weatherForecast: {
         date: variables.input.date, temperatureC: refreshWeather ? 22 : 21, meanTemperatureC: refreshWeather ? 19 : 18,
         minTemperatureC: 14, maxTemperatureC: 23, apparentTemperatureC: 20,
-        weatherCode: 0, precipitationProbability: 0, recommendedSeason: 'spring', summary: '맑음', source: 'open-meteo',
+        weatherCode: refreshWeather ? 61 : 0, precipitationProbability: refreshWeather ? 80 : 0, recommendedSeason: 'spring', summary: refreshWeather ? '비' : '맑음', source: 'open-meteo',
         expiresAt: new Date(initialTime.getTime() + (refreshWeather ? 1_200_000 : 600_000)).toISOString(),
         attribution: 'Open-Meteo', attributionUrl: 'https://open-meteo.com/',
       } } } })
@@ -104,6 +117,7 @@ test('오늘 날씨로 바로 추천하면 자동 색감과 개인 체감 근거
   await page.clock.fastForward(601_000)
   await page.evaluate(() => window.dispatchEvent(new Event('closet:native-app-active')))
   await expect(page.getByRole('button', { name: /오늘 22도/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /오늘 22도/ }).locator('[data-weather-icon=rain] svg')).toBeVisible()
   await expect(sheet.getByText('체감을 반영한 코디', { exact: true })).toBeVisible()
   await sheet.getByRole('button', { name: '설명 전체 보기', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '이 조합을 추천한 이유' }).getByText('비슷한 평균 기온에서 남긴 체감 기록을 참고해 보온성을 더 고려했어요.', { exact: true })).toBeVisible()

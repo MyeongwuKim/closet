@@ -21,11 +21,11 @@
   background: var(--color-surface);
   transition: border-color 180ms, box-shadow 180ms;
 }
-.catalog-search-field:focus-within { border-color: var(--color-accent); box-shadow: 0 0 0 3px rgb(128 94 66 / 7%); }
+.catalog-search-field:focus-within { border-color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 8%, transparent); }
 .catalog-search-field input { min-width: 0; flex: 1; background: transparent; font-size: 14px; outline: none; }
-.catalog-search-field input::placeholder { color: var(--color-muted); opacity: .65; }
+.catalog-search-field input::placeholder { color: var(--color-muted); opacity: 1; }
 .catalog-search-field input::-webkit-search-cancel-button { display: none; }
-.catalog-search-clear { display: grid; width: 30px; height: 30px; flex-shrink: 0; place-items: center; border-radius: 50%; background: var(--color-canvas); color: var(--color-muted); opacity: 0; transform: scale(.75); transition: opacity 160ms, transform 200ms; }
+.catalog-search-clear { display: grid; width: 36px; height: 36px; flex-shrink: 0; place-items: center; border-radius: 8px; background: var(--color-canvas); color: var(--color-muted); opacity: 0; transform: scale(.75); transition: opacity 160ms, transform 200ms; }
 .catalog-search-clear[data-visible='true'] { opacity: 1; transform: none; }
 .catalog-results { transition: opacity 180ms ease; }
 .catalog-results[data-pending='true'] { opacity: .55; }

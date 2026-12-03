@@ -30,9 +30,10 @@ export function OutfitItemsBox({ outfitName, items, className = '' }: OutfitItem
 
   return (
     <div
-      className={`outfit-items-box ${className}`}
+      className={`outfit-items-box styling-flatlay ${className}`}
+      data-count={visibleItems.length}
       data-single-item={visibleItems.length === 1}
-      style={{ gridTemplateRows: `repeat(${Math.ceil(visibleItems.length / 2)}, minmax(0, 1fr))` }}
+      style={{ gridAutoRows: 'minmax(0, 1fr)' }}
       aria-label={`${outfitName} 코디 아이템`}
     >
       {visibleItems.map((item, index) => (

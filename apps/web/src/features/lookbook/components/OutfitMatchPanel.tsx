@@ -11,6 +11,7 @@ import { OutfitItemBrowser, type OutfitColorFilter } from './OutfitItemBrowser'
 import { OutfitWardrobeCard } from './OutfitWardrobeCard'
 import { OutfitReplacementPicker } from './OutfitReplacementPicker'
 import { OutfitStyleSuggestion } from './OutfitRecommendationSection'
+import { OutfitCompactWardrobe } from './OutfitCompactWardrobe'
 import { OutfitStylingLayout } from './OutfitStylingLayout'
 import {
   getOutfitSelectionCategory,
@@ -30,12 +31,13 @@ const SHEET_FOCUS_DELAY = 360
 type FilterTransitionPhase = 'idle' | 'leaving' | 'entering'
 
 interface OutfitMatchPanelProps {
+  studio?: boolean
   isWardrobeExpanded: boolean
   onWardrobeExpandedChange: (expanded: boolean) => void
 }
 
 /** 편집 중인 Look과 옷장 탐색을 연결한다. 시트 표시 상태는 하단 버튼과 함께 부모가 관리한다. */
-export function OutfitMatchPanel({ isWardrobeExpanded, onWardrobeExpandedChange }: OutfitMatchPanelProps) {
+export function OutfitMatchPanel({ studio = false, isWardrobeExpanded, onWardrobeExpandedChange }: OutfitMatchPanelProps) {
   const navigate = useNavigate()
   const pushToast = useUiStore((state) => state.pushToast)
   const {
@@ -311,6 +313,18 @@ export function OutfitMatchPanel({ isWardrobeExpanded, onWardrobeExpandedChange 
         onWardrobeExpandedChange={changeWardrobeExpanded}
         onSlotSelect={selectCanvasSlot}
         onItemRemove={removeItem}
+        compactWardrobe={studio ? <OutfitCompactWardrobe
+          items={replacementSlotCategory || replacingItem ? [] : step === 'items' ? targetClosetItems : classifiedItems.filter((item) => {
+            const category = getOutfitSelectionCategory(item)
+            return !selectedIds.includes(item.id) && (step === 'start' || (category !== null && targetOptions.includes(category)))
+          })}
+          selectedCount={selectedItems.length}
+          onPick={toggleItem}
+          onExpand={(category) => {
+            if (category) selectCanvasSlot(category)
+            else onWardrobeExpandedChange(true)
+          }}
+        /> : undefined}
         wardrobeAction={!replacementSlotCategory && step === 'items' && recommendationCategory && recommendationCategory !== 'bag' && selectedIds.length > 0 ? (
           <OutfitStyleSuggestion
             key={`${targetCategory}-${wardrobeViewRevision}`}

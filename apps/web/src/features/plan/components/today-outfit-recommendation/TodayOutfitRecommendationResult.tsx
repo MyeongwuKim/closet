@@ -241,31 +241,30 @@ export function TodayOutfitRecommendationResult({
             colorScheme={colorScheme}
           />
         ) : (
-          <div className="flex min-h-0 flex-1 items-start gap-3 overflow-y-auto pb-3">
+          <div className="color-lab-recommendation-result min-h-0 flex-1 overflow-y-auto pb-3">
             <button
               type="button"
               onClick={() => setActiveOverlay('detail-result')}
-              style={{ animationDelay: '140ms' }}
-              className="ai-recommendation-chat-enter group relative my-auto grid size-28 shrink-0 grid-cols-2 grid-rows-2 gap-1 rounded-xl bg-canvas p-1.5 text-left transition hover:ring-2 hover:ring-accent/30 focus-visible:outline-2 focus-visible:outline-accent"
+              className="color-lab-recommendation-photo styling-flatlay group relative grid w-full grid-cols-2 gap-1.5 rounded-2xl p-2 text-left transition focus-visible:outline-2 focus-visible:outline-accent"
+              data-count={recommendation.items.length}
               aria-label="추천 코디 구성 변경하기"
             >
-              {recommendation.items.slice(0, 4).map((item) => (
+              {recommendation.items.map((item) => (
                 <span
-                  className="flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-lg bg-surface"
+                  className="recommendation-photo-item flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-lg bg-surface"
                   key={item.id}
                 >
-                  <ClosetItemVisual item={item} compact />
+                  <ClosetItemVisual item={item} />
                 </span>
               ))}
-              <span className="absolute right-1.5 bottom-1.5 flex size-6 items-center justify-center rounded-full bg-ink text-white shadow-sm transition group-hover:bg-accent">
-                <ChevronRight size={13} />
+              <span className="absolute right-2 bottom-2 inline-flex min-h-9 items-center gap-1 rounded-full bg-ink px-3 text-xs font-semibold text-white transition group-hover:bg-accent">
+                코디 편집 <ChevronRight size={15} aria-hidden="true" />
               </span>
             </button>
-            <div className="my-auto min-w-0 flex-1">
+            <div className="mt-4 min-w-0">
               <div className="flex items-center gap-2">
                 <span
-                  className="ai-recommendation-chat-enter inline-flex min-w-0 items-center gap-1 rounded-full bg-accent/10 px-2 py-1 text-[10px] font-black text-accent"
-                  style={{ animationDelay: '70ms' }}
+                  className="inline-flex min-w-0 items-center gap-1 rounded-full bg-sage px-2.5 py-1 text-xs font-semibold text-accent"
                 >
                   <Sparkles className="shrink-0" size={11} />
                   <span className="truncate">
@@ -274,14 +273,12 @@ export function TodayOutfitRecommendationResult({
                 </span>
               </div>
               <h2
-                className="ai-recommendation-chat-enter mt-2 line-clamp-2 break-keep text-sm leading-5 font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]"
-                style={{ animationDelay: '210ms' }}
+                className="mt-2 break-keep text-xl leading-7 font-bold tracking-[-0.03em] [overflow-wrap:anywhere]"
               >
                 {formatRecommendationHeadline(recommendation.headline)}
               </h2>
               <p
-                className="ai-recommendation-chat-enter mt-1 line-clamp-3 text-[11px] leading-4 text-muted"
-                style={{ animationDelay: '260ms' }}
+                className="mt-2 text-sm leading-6 text-muted"
               >
                 {recommendation.summary}
               </p>
@@ -304,8 +301,7 @@ export function TodayOutfitRecommendationResult({
               <button
                 type="button"
                 onClick={() => setActiveOverlay('explanation')}
-                style={{ animationDelay: '310ms' }}
-                className="ai-recommendation-chat-enter mt-1.5 inline-flex items-center gap-0.5 text-[10px] font-bold text-muted hover:text-ink"
+                className="mt-1.5 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent hover:text-ink"
                 aria-haspopup="dialog"
                 aria-expanded={activeOverlay === 'explanation'}
               >
@@ -317,8 +313,7 @@ export function TodayOutfitRecommendationResult({
 
         <div className="shrink-0 pb-2"><PreviewCreditSummary kind="recommendation" /></div>
         <div
-          className="ai-recommendation-chat-enter grid shrink-0 grid-cols-2 gap-2 border-t border-line/70 pt-3"
-          style={{ animationDelay: '360ms' }}
+          className="grid shrink-0 grid-cols-2 gap-2 border-t border-line/70 pt-3"
         >
           <AiCreditActionButton
             kind="recommendation"
@@ -337,7 +332,7 @@ export function TodayOutfitRecommendationResult({
             type="button"
             onClick={() => void lookbookOffer.apply({ items: recommendation.items, name: formatRecommendationHeadline(recommendation.headline), season })}
             disabled={recommendationQuery.isFetching || isSaving}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-3 text-xs font-bold text-white disabled:opacity-50"
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-[var(--studio-signal)] px-3 py-3 text-sm font-bold text-ink disabled:opacity-50"
           >
             {isSaving ? (
               <LoaderCircle className="animate-spin" size={16} />

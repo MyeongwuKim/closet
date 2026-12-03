@@ -14,7 +14,7 @@ import { wearroomColors } from './theme/wearroomTheme'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useCallback, useRef, useState } from 'react'
-import { SafeAreaView, StyleSheet, View } from 'react-native'
+import { SafeAreaView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useNativeAuth } from './auth/useNativeAuth'
 import { NativeConnectionErrorScreen } from './components/native-auth/NativeConnectionErrorScreen'
 import { NativeLoginScreen } from './components/native-auth/NativeLoginScreen'
@@ -32,6 +32,10 @@ export default function App() {
   const nativeUpdate = useNativeUpdate()
   const splashReleaseStarted = useRef(false)
   const [isSplashHidden, setIsSplashHidden] = useState(false)
+  const { height: windowHeight } = useWindowDimensions()
+  /** 로그인 확인에서 측정한 창 높이와 하단 여백. 창 크기가 달라지면 재사용하지 않는다. */
+  const [startupLayout, setStartupLayout] = useState<{ windowHeight: number; bottomInset: number } | null>(null)
+  const startupBottomInset = startupLayout?.windowHeight === windowHeight ? startupLayout.bottomInset : null
   const [notificationPath, setNotificationPath] = useState<string | null>(null)
   useNotificationNavigation(setNotificationPath)
   usePushRegistration(auth.status === 'signed-in' ? auth.session?.accessToken : undefined)
@@ -56,6 +60,14 @@ export default function App() {
       .finally(() => setTimeout(() => setIsSplashHidden(true), SPLASH_SETTLE_DELAY_MS))
   }, [])
 
+  /** 로그인에서 측정한 여백을 보존한 뒤 기존 스플래시 해제 경로를 사용한다. */
+  const releaseLoginSplash = useCallback((bottomInset: number, measuredWindowHeight: number) => {
+    setStartupLayout((previous) => previous?.bottomInset === bottomInset && previous.windowHeight === measuredWindowHeight
+      ? previous
+      : { bottomInset, windowHeight: measuredWindowHeight })
+    releaseSplash()
+  }, [releaseSplash])
+
   if (nativeUpdate.status === 'required' && nativeUpdate.requirement) {
     return <SafeAreaView onLayout={releaseSplash} style={styles.screen}>
       <StatusBar style="dark" />
@@ -69,7 +81,7 @@ export default function App() {
         <StatusBar style="dark" />
         <NativeLoginScreen
           isPreparing
-          onInitialFrameReady={releaseSplash}
+          onInitialFrameReady={releaseLoginSplash}
           onTestLogin={auth.loginWithTestAccount}
         />
         {!isPermissionFlowComplete && nativeUpdate.status === 'ready' ? (
@@ -94,7 +106,7 @@ export default function App() {
         <StatusBar style="dark" />
         <NativeLoginScreen
           isPreparing={!isSplashHidden}
-          onInitialFrameReady={releaseSplash}
+          onInitialFrameReady={releaseLoginSplash}
           onTestLogin={auth.loginWithTestAccount}
         />
       </SafeAreaView>
@@ -108,6 +120,7 @@ export default function App() {
       <NativeWebViewScreen
         accessToken={auth.session.accessToken}
         isSplashHidden={isSplashHidden}
+        startupBottomInset={startupBottomInset}
         onInitialFrameReady={releaseSplash}
         notificationPath={notificationPath}
         onNotificationPathHandled={clearNotificationPath}

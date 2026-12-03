@@ -15,6 +15,8 @@ export function AppLayout() {
   const location = useLocation()
   useWearWeatherLocationSync(location.pathname)
   const hasHeaderRecommendations = ['/plan', '/closet', '/lookbook'].includes(location.pathname)
+  // 플래너에서는 선택 날짜의 작업 영역에서만 추천을 시작한다.
+  const isPlanner = location.pathname === '/plan'
   const isDetailRoute = [
     '/plan/:date',
     '/plan/:date/item/:itemId',
@@ -57,11 +59,11 @@ export function AppLayout() {
   return (
     <div className="app-layout flow-root min-h-dvh bg-canvas text-ink">
       <GlobalUi />
-      <div className="wearroom-shell" data-room={room}>
+      <div className="wearroom-shell" data-room={room} data-section={location.pathname.split('/')[1]}>
         <AppHeader actions={hasHeaderRecommendations ? (
           <>
             {location.pathname === '/plan' && <TestAiCreditRefillButton />}
-            <OutfitRecommendationActions placement="header" />
+            <OutfitRecommendationActions placement="header" showRecommendation={!isPlanner} />
           </>
         ) : undefined} />
         <main className="app-main mx-auto w-full max-w-6xl px-4 pt-2 pb-6 sm:px-8 sm:pt-4 sm:pb-12">

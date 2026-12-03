@@ -1,14 +1,15 @@
-import { WoodCardClip } from './WoodCardClip'
 
 interface CatalogCardSkeletonGridProps {
   variant: 'wardrobe' | 'outfit'
   count?: number
+  featured?: boolean
 }
 
-/** 목록 조회 중 사진과 제목 자리를 표시한다. 옷장은 집게와 봉, 코디북은 룩북 표지 형태로 실제 카드 배치와 맞춘다. */
+/** 목록 조회 중 사진과 제목 자리를 표시한다. 옷장 사진과 코디북 표지의 실제 배치에 맞춘다. */
 export function CatalogCardSkeletonGrid({
   variant,
   count = 8,
+  featured = false,
 }: CatalogCardSkeletonGridProps) {
   const loadingLabel =
     variant === 'wardrobe' ? '옷장을 불러오는 중' : '코디북을 불러오는 중'
@@ -22,13 +23,13 @@ export function CatalogCardSkeletonGrid({
       <span className="sr-only">{loadingLabel}</span>
       {Array.from({ length: count }, (_, index) => (
         <div
-          className={variant === 'outfit' ? 'lookbook-cover-card' : 'collection-clipped-card'}
+          className={variant === 'outfit' ? 'lookbook-cover-card' : 'collection-clipped-card closet-gallery-card'}
+          data-featured={variant === 'outfit' && featured && index === 0 ? 'true' : undefined}
           aria-hidden="true"
           key={index}
         >
           {variant === 'outfit' && <div className="lookbook-cover-masthead"><span className="h-3 w-1/3 bg-line/35" /></div>}
           <div className={variant === 'outfit' ? 'lookbook-cover-visual' : 'collection-photo'}>
-            {variant === 'wardrobe' && <WoodCardClip />}
             <div className="aspect-[4/5] rounded-xs bg-line/35" />
           </div>
           {variant === 'outfit' ? (
@@ -40,7 +41,7 @@ export function CatalogCardSkeletonGrid({
               <span className="mt-2 block h-3 w-1/2 rounded-full bg-line/30" />
             </div>
           ) : (
-            <div className="px-0.5 pt-3 pb-1">
+            <div className="catalog-card-caption">
               <div className="flex h-5 items-center">
                 <span className="h-3.5 w-2/3 rounded-full bg-line/55" />
               </div>

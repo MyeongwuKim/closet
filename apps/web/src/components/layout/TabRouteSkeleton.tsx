@@ -1,5 +1,5 @@
 import type { Season } from '@closet/types'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { CatalogCardSkeletonGrid } from '../CatalogCardSkeletonGrid'
 import { CatalogScrollRegion } from '../CatalogScrollRegion'
 import { CatalogSearchField } from '../CatalogSearchField'
@@ -12,7 +12,8 @@ import { OutfitFilterControls } from '../../features/lookbook/components/OutfitF
 import { ClosetFilterSelection } from '../../features/closet/components/ClosetFilterSelection'
 import { readWardrobeFilterSelection } from '../../features/closet/utils/wardrobeFilters'
 import { PlanPeriodSkeleton } from '../../features/plan/components/PlanPeriodSkeleton'
-import { WearHistoryLink } from '../../features/wear-history/components/WearHistoryLink'
+import { PlanWeekBoardHeader } from '../../features/plan/components/PlanWeekBoardHeader'
+import '../../features/settings/components/SettingsDrawerList.css'
 
 const block = 'rounded-full bg-line/50'
 
@@ -29,25 +30,28 @@ export function PlanRouteSkeleton() {
       className={`plan-page mx-auto w-full max-w-3xl ${viewMode === 'today' ? 'plan-today-page' : 'plan-overview-page'}`}
       aria-busy="true"
     >
-      <CollectionHeading title="플래너"
-        titleAccessory={viewMode === 'today' && <span className="block h-11 w-24 animate-pulse rounded-full bg-line/40" aria-hidden="true" />}
-        actions={<span className="block h-10 w-21 rounded-xl bg-line/40" aria-hidden="true" />} />
-      <div className="plan-view-tabs mt-3 flex animate-pulse sm:mt-6" aria-hidden="true">
-        {Array.from({ length: 3 }, (_, index) => <span className="h-9 flex-1 rounded-xl bg-surface/65" key={index} />)}
+      <div className="planner-toolbar">
+        <CollectionHeading title="플래너"
+          titleAccessory={<span className="block h-11 w-14 motion-safe:animate-pulse rounded-full bg-line/40" aria-hidden="true" />} />
+        <div className="studio-segmented plan-view-tabs mt-3 flex gap-1 motion-safe:animate-pulse sm:mt-6" data-selected="false" aria-hidden="true">
+          {Array.from({ length: 3 }, (_, index) => <span className="h-11 flex-1 rounded-lg bg-surface/65" key={index} />)}
+        </div>
       </div>
-      <div className="plan-period-header mt-4 flex items-center justify-between gap-3 pb-1 sm:mt-6" aria-hidden="true">
+      {viewMode !== 'today' && <div className="plan-period-header mt-4 flex items-center justify-between gap-3 pb-1 sm:mt-6" data-view-mode={viewMode} aria-hidden="true">
         <span className="min-w-0 animate-pulse">
           <span className={`block h-3 w-30 ${block}`} />
           <span className={`mt-1.5 block h-7 max-w-full ${viewMode === 'week' ? 'w-34' : 'w-24'} ${block}`} />
-          {viewMode !== 'month' && <span className={`mt-1 block h-2.5 w-16 ${block}`} />}
+          {viewMode === 'week' && <span className={`mt-1 block h-2.5 w-16 ${block}`} />}
         </span>
         <span className="flex shrink-0 gap-1 sm:gap-2">
           <span className="h-11 w-13 rounded-full bg-line/40" />
           <span className="size-11 rounded-full bg-line/40" />
           <span className="size-11 rounded-full bg-line/40" />
         </span>
-      </div>
+      </div>}
+      {viewMode === 'week' && <PlanWeekBoardHeader />}
       <PlanPeriodSkeleton viewMode={viewMode} />
+      {viewMode === 'today' && <div className="plan-gallery-toolbar" aria-hidden="true" />}
     </section>
   )
 }
@@ -55,7 +59,6 @@ export function PlanRouteSkeleton() {
 /** 코드 로딩 중에도 실제 계절·필터 행과 목록 컨테이너를 사용한다. URL 조건이 차지하는 검색·결과 안내 공간도 미리 둔다. */
 function CatalogRouteSkeleton({ variant }: { variant: 'wardrobe' | 'outfit' }) {
   const [searchParams] = useSearchParams()
-  const location = useLocation()
   const isWardrobe = variant === 'wardrobe'
   const requestedSeason = searchParams.get('season')
   const activeSeason = isWardrobe && requestedSeason && requestedSeason in seasonLabels ? requestedSeason as Season : null
@@ -64,7 +67,6 @@ function CatalogRouteSkeleton({ variant }: { variant: 'wardrobe' | 'outfit' }) {
   const ignoreChange = () => undefined
   const catalog = (
     <CatalogScrollRegion label={isWardrobe ? '옷장 화면 로딩 중' : '코디북 화면 로딩 중'} resetKey="loading">
-      {!isWardrobe && <WearHistoryLink from={`/lookbook${location.search}`} />}
       <WardrobeCabinet
         label={isWardrobe ? (activeSeason ? `${seasonLabels[activeSeason]}에 입는 옷` : '전체 옷장') : '모아둔 코디'}
         countLabel="불러오는 중"
@@ -72,7 +74,7 @@ function CatalogRouteSkeleton({ variant }: { variant: 'wardrobe' | 'outfit' }) {
         {isWardrobe && (searchQuery.trim() || filterSelection.some((item) => item.kind === 'tag')) && (
           <p className="mt-4 px-1 text-xs font-bold text-muted">검색 결과를 불러오는 중</p>
         )}
-        <CatalogCardSkeletonGrid variant={variant} />
+        <CatalogCardSkeletonGrid variant={variant} featured={variant === 'outfit' && !searchParams.has('wearTemperature')} />
       </WardrobeCabinet>
     </CatalogScrollRegion>
   )
@@ -90,7 +92,7 @@ function CatalogRouteSkeleton({ variant }: { variant: 'wardrobe' | 'outfit' }) {
           <div className="closet-catalog">
             <div className="closet-filter-row mt-2 flex min-h-10 items-center gap-2" aria-hidden="true">
               <div className="flex min-w-0 flex-1 gap-2 overflow-hidden pb-1">
-                {Array.from({ length: 4 }, (_, index) => <span className="h-9 w-16 shrink-0 animate-pulse rounded-full bg-line/40" key={index} />)}
+                {Array.from({ length: 4 }, (_, index) => <span className="h-11 w-16 shrink-0 motion-safe:animate-pulse rounded-full bg-line/40" key={index} />)}
               </div>
             </div>
             <div className="contents" inert><ClosetFilterSelection selection={filterSelection} colors={[]} onToggle={ignoreChange} label="적용한 옷장 필터 준비 중" /></div>
@@ -133,22 +135,22 @@ export function SettingsRouteSkeleton() {
   return (
     <section className="settings-page" aria-busy="true">
       <CollectionHeading title="설정" />
-      <div className="mt-[22px] grid w-full max-w-[680px] gap-7 animate-pulse" role="status" aria-label="설정 화면을 불러오는 중">
+      <div className="settings-menu motion-safe:animate-pulse" role="status" aria-label="설정 화면을 불러오는 중">
         <span className="sr-only">설정 화면을 불러오는 중</span>
-        <div className="flex min-h-[116px] items-center gap-4 rounded-2xl border border-t-[5px] border-line border-t-wood bg-surface p-5" aria-hidden="true">
-          <span className="size-[46px] shrink-0 rounded-full bg-sage" />
+        <div className="settings-profile-card" aria-hidden="true">
+          <span className="settings-profile-icon" />
           <span className="flex-1"><span className={`block h-5 w-28 ${block}`} /><span className={`mt-2 block h-3 w-40 max-w-full ${block}`} /></span>
           <span className="size-5 rounded-full bg-line/40" />
         </div>
-        {[{ label: '옷장 관리', count: 2 }, { label: '앱 설정', count: 4 }].map(({ label, count }) => (
-          <div key={label}>
+        {[{ label: '옷장 관리', kind: 'wardrobe', count: 2 }, { label: '앱 설정', kind: 'app', count: 4 }].map(({ label, kind, count }) => (
+          <div className="settings-menu-group" data-group={kind} key={label}>
             <span className={`mb-2.5 block h-3 w-17 ${block}`} aria-hidden="true" />
-            <div className="overflow-hidden rounded-2xl border border-line bg-surface" aria-hidden="true">
+            <div className="settings-menu-card" aria-hidden="true">
               {Array.from({ length: count }, (_, index) => (
-                <div className={`flex min-h-16 items-center gap-4 px-5 ${index > 0 ? 'border-t border-line' : ''}`} key={index}>
-                  <span className="size-6 shrink-0 rounded-lg bg-sage" />
+                <div className="settings-menu-row" key={index}>
+                  <span className="settings-menu-icon size-6 shrink-0 rounded-lg bg-line/40" />
                   <span className={`block h-4 w-36 max-w-full flex-1 ${block}`} />
-                  <span className="size-4 rounded-full bg-line/40" />
+                  <span className="settings-menu-arrow size-4 rounded-full bg-line/40" />
                 </div>
               ))}
             </div>

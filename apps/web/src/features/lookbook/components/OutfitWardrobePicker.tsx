@@ -15,6 +15,7 @@ import { getCenteredScrollTop } from '../utils/outfitPickerScroll'
 import type { OutfitWardrobeItem } from '../types'
 import type { OutfitSlot } from './outfitSlots'
 import { getOutfitSelectionCapacity } from '../utils/outfitSelection'
+import { OutfitMiniLook } from './OutfitMiniLook'
 import { OutfitSubcategoryChips } from './OutfitSubcategoryChips'
 import { OutfitWardrobeFilters } from './OutfitWardrobeFilters'
 
@@ -24,6 +25,7 @@ interface OutfitWardrobePickerProps {
   selectedItems: OutfitWardrobeItem[]
   allowAdditionalLayers?: boolean
   maxSelections?: number
+  studio?: boolean
   orderSelections?: boolean
   onClose: () => void
   onConfirm: (itemIds: string[]) => void
@@ -36,6 +38,7 @@ export function OutfitWardrobePicker({
   selectedItems,
   allowAdditionalLayers = false,
   maxSelections,
+  studio = false,
   orderSelections = false,
   onClose,
   onConfirm,
@@ -274,6 +277,7 @@ export function OutfitWardrobePicker({
         </div>
       </header>
 
+      {studio && <OutfitMiniLook items={[...selectedItems.filter((item) => item.isBaseLayer || !slot.matches(item)), ...selectedIds.flatMap((id) => items.find((item) => item.id === id) ?? [])]} />}
       <OutfitSubcategoryChips
         label={slot.label}
         options={subcategories}
@@ -288,7 +292,7 @@ export function OutfitWardrobePicker({
       >
         <div className="mx-auto max-w-3xl">
           {visibleItems.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className={studio ? 'grid grid-cols-3 gap-2 sm:gap-3' : 'grid grid-cols-2 gap-3 sm:grid-cols-3'}>
               {visibleItems.map((item) => {
                 const isSelected = selectedIds.includes(item.id)
                 const wearLabel = item.lastWornAt
@@ -303,7 +307,7 @@ export function OutfitWardrobePicker({
                     type="button"
                     disabled={!isSelected && selectionLimit === 0}
                     onClick={() => toggleItem(item.id)}
-                    className={`relative overflow-hidden rounded-3xl bg-surface p-2 text-left transition disabled:opacity-50 ${
+                    className={`relative overflow-hidden  ${studio ? 'rounded-lg p-1.5' : 'rounded-3xl p-2'} bg-surface text-left transition disabled:opacity-50 ${
                       isSelected
                         ? 'ring-2 ring-accent ring-offset-2 ring-offset-canvas'
                         : 'shadow-[inset_0_0_0_1px_#dedad1] hover:shadow-sm'
@@ -311,7 +315,7 @@ export function OutfitWardrobePicker({
                     aria-pressed={isSelected}
                     key={item.id}
                   >
-                    <span className="relative flex aspect-square items-center justify-center overflow-hidden rounded-[1.25rem] bg-canvas">
+                    <span className={`relative flex aspect-square items-center justify-center overflow-hidden bg-canvas ${studio ? 'rounded-md' : 'rounded-[1.25rem]'}`}>
                       <ClosetItemVisual item={item} />
                       {wearLabel && (
                         <span className="pointer-events-none absolute bottom-2 left-2 flex max-w-[calc(100%_-_1rem)] items-center gap-1 rounded-full bg-black/65 px-2 py-1 text-[10px] font-bold text-white shadow-sm backdrop-blur">

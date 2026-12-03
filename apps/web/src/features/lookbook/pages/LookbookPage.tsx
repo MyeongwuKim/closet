@@ -256,7 +256,7 @@ export function LookbookPage() {
             animate={wardrobeTransition.phase === 'idle'}
           >
           {outfitsQuery.isPending ? (
-            <CatalogCardSkeletonGrid variant="outfit" />
+            <CatalogCardSkeletonGrid variant="outfit" featured />
           ) : outfitsQuery.isError && outfits.length === 0 ? (
             <div role="alert" className="mt-6 rounded-3xl border border-line bg-surface p-6 text-center">
               <p>코디북을 불러오지 못했어요.</p>
@@ -298,6 +298,7 @@ export function LookbookPage() {
                   items={items}
                   viewMode={viewMode}
                   order={index + 1}
+                  featured={index === 0}
                   wearSummary={wearSummaries.get(outfit.id)}
                   onSelect={setSelectedOutfitId}
                 />

@@ -1,6 +1,5 @@
 import type { WardrobeItem } from '@closet/types'
 import { Plus } from 'lucide-react'
-import { WoodCardClip } from '../../../components/WoodCardClip'
 import { ClosetItemVisual } from '../../closet/components/ClosetItemVisual'
 import { closetCategoryLabels } from '../../closet/constants'
 import './OutfitWardrobeCard.css'
@@ -13,7 +12,7 @@ interface OutfitWardrobeCardProps {
 }
 
 /**
- * Look 편집 시트에서 보유 옷을 옷장의 집게 사진 카드로 보여준다.
+ * Look 편집 시트에서 보유 옷을 옷장과 동일한 사진 카드로 보여준다.
  * 카드를 누르면 추가 또는 교체할 item을 부모에 전달하며, 옷 상세 화면은 열지 않는다.
  */
 export function OutfitWardrobeCard({ item, onSelect, actionLabel = '추가' }: OutfitWardrobeCardProps) {
@@ -21,11 +20,10 @@ export function OutfitWardrobeCard({ item, onSelect, actionLabel = '추가' }: O
     <button
       type="button"
       onClick={() => onSelect(item)}
-      className="collection-clipped-card group block min-w-0 w-full text-left transition-transform hover:-translate-y-0.5 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+      className="collection-clipped-card group block min-w-0 w-full text-left motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
       aria-label={actionLabel === '바꾸기' ? `${item.name} 아이템으로 바꾸기` : `${item.name} 코디에 추가`}
     >
       <span className="collection-photo block">
-        <WoodCardClip />
         <span className="archive-image wardrobe-image flex aspect-[4/5] items-center justify-center">
           <ClosetItemVisual item={item} />
         </span>

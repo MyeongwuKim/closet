@@ -37,15 +37,20 @@ test('스와이프와 현재 기간 버튼으로 일간·주간·월간을 이�
   const header = page.locator('.plan-period-header')
   const title = header.getByRole('heading', { level: 2 })
   const body = page.locator('[data-plan-period-body]')
-  const left = async () => {
-    const bounds = await body.boundingBox()
+  const swipePositionY = async () => {
+    // 주간 편집은 본문 상단에 있으므로 기간 제스처는 실제 날짜 목록에서 시작한다.
+    const isWeek = await page.getByRole('radio', { name: '주간' }).getAttribute('aria-checked') === 'true'
+    const region = isWeek ? body.locator('[data-plan-date]').first() : body
+    await expect(region).toBeVisible()
+    const bounds = await region.boundingBox()
     if (!bounds) throw new Error('플래너 본문을 찾지 못했어요.')
-    await swipe(session, { x: 245, y: bounds.y + 44 }, { x: -145, y: 3 })
+    return bounds.y + (isWeek ? 20 : 44)
+  }
+  const left = async () => {
+    await swipe(session, { x: 245, y: await swipePositionY() }, { x: -145, y: 3 })
   }
   const right = async () => {
-    const bounds = await body.boundingBox()
-    if (!bounds) throw new Error('플래너 본문을 찾지 못했어요.')
-    await swipe(session, { x: 75, y: bounds.y + 44 }, { x: 145, y: 3 })
+    await swipe(session, { x: 75, y: await swipePositionY() }, { x: 145, y: 3 })
   }
 
   await left()
@@ -54,7 +59,7 @@ test('스와이프와 현재 기간 버튼으로 일간·주간·월간을 이�
   await expect(title).toHaveText('08.01')
   await header.getByRole('button', { name: '오늘' }).tap()
   await expect(title).toHaveText('오늘')
-  await expect(header.getByRole('button', { name: '오늘' })).toBeDisabled()
+  await expect(header.getByRole('button', { name: '오늘' })).toHaveCount(0)
 
   await page.getByRole('radio', { name: '주간' }).tap()
   await expect(title).toHaveText('08.31—09.06')

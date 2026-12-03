@@ -37,13 +37,7 @@ export function PlanDayRowDragLayer() {
           transform: `translate3d(${x}px, ${y}px, 0)`,
         }}
       >
-        <div
-          className={`relative h-full rounded-xl border bg-surface opacity-75 shadow-[0_16px_36px_rgba(27,27,24,0.22)] sm:rounded-2xl ${
-            item.isToday
-              ? 'border-accent shadow-[inset_3px_0_0_var(--color-accent),0_16px_36px_rgba(27,27,24,0.22)]'
-              : 'border-ink'
-          }`}
-        >
+        <div className="plan-week-day plan-week-drag-preview relative h-full" data-today={item.isToday || undefined}>
           <div className="plan-week-row-body rounded-[inherit]">
             <PlanDayRowContent
               entry={item.entry}

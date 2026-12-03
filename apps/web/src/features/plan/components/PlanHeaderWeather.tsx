@@ -6,13 +6,13 @@
  * 오늘의 기온 또는 선택한 미래 날짜의 예보를 짧게 보여준다.
  *
  * 표시:
- * 날씨를 펼치면 선택 날짜의 착용 기록으로 이어진다. 예보가 없을 때는 같은 상단 영역에 전체 기록 입구를 남긴다.
+ * 상세 날씨를 펼칠 수 있고, 선택 날짜의 착용 기록 입구는 카드 아래 별도 버튼으로 항상 제공한다.
  */
-import { CloudSun, LoaderCircle } from 'lucide-react'
+import { LoaderCircle } from 'lucide-react'
+import { WeatherMotionIcon } from '../../weather/components/WeatherMotionIcon'
 import { Link } from 'react-router-dom'
 import type { usePlannerLocationWeather } from '../hooks/usePlannerLocationWeather'
 import { PlanWeatherBadge } from './PlanWeatherBadge'
-import { WearHistoryLink } from '../../wear-history/components/WearHistoryLink'
 
 interface PlanHeaderWeatherProps {
   forecast: ReturnType<typeof usePlannerLocationWeather>
@@ -38,7 +38,7 @@ export function PlanHeaderWeather({ forecast, forecastLabel, historyDate }: Plan
         className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2.5 text-[11px] font-medium text-muted"
         aria-label="위치 기반 날씨 켜기"
       >
-        <CloudSun size={14} aria-hidden="true" /> 날씨
+        <WeatherMotionIcon size={14} /> 날씨
       </Link>
     ) : errorMessage ? (
       <button
@@ -48,7 +48,7 @@ export function PlanHeaderWeather({ forecast, forecastLabel, historyDate }: Plan
         title={errorMessage}
         aria-label={`${errorMessage} 다시 확인`}
       >
-        <CloudSun size={14} aria-hidden="true" /> 재시도
+        <WeatherMotionIcon size={14} /> 재시도
       </button>
     ) : (
       <span className="inline-flex min-h-11 shrink-0 items-center gap-1 text-[11px] font-medium text-muted" role="status" aria-label={`${forecastLabel ?? '오늘 날씨'} 확인 중`}>
@@ -60,7 +60,6 @@ export function PlanHeaderWeather({ forecast, forecastLabel, historyDate }: Plan
   return (
     <div className="flex flex-wrap items-center gap-x-3">
       {status}
-      {historyDate && !forecastLabel && <WearHistoryLink variant="inline" date={historyDate} from={`/plan?view=today&date=${historyDate}`} />}
     </div>
   )
 }

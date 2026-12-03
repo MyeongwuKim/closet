@@ -11,6 +11,9 @@ for (const viewport of [
     await page.clock.install({ time: new Date('2026-09-02T12:00:00+09:00') })
     await page.goto('/plan?view=today')
 
+    const tabs = page.getByRole('radiogroup', { name: '플래너 보기 방식' })
+    const tabBounds = await tabs.boundingBox()
+    expect(tabBounds).not.toBeNull()
     const header = page.locator('.plan-period-header')
     const title = header.getByRole('heading', { level: 2 })
     const checkTitleFits = async (previousLabel: string) => {
@@ -22,20 +25,24 @@ for (const viewport of [
       expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
     }
 
-    await expect(header.getByText('2026년 · 하루 플래너')).toBeVisible()
+    await expect(page.getByRole('region', { name: '날짜별 착장 갤러리' }).locator('[data-position="center"]')).toHaveAttribute('data-date', '2026-09-02')
     await expect(title).toHaveText('오늘')
     await expect(title).toHaveAttribute('aria-label', '오늘')
-    await expect(header.getByText('수요일')).toBeVisible()
-    await checkTitleFits('이전 날짜')
+    await expect(page.getByRole('button', { name: '이전 날짜', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: '다음 날짜', exact: true })).toBeVisible()
     await testInfo.attach(`${viewport.name}-day-period`, {
       body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
     })
 
-    await header.getByRole('button', { name: '다음 날짜' }).click()
+    await page.getByRole('button', { name: '다음 날짜', exact: true }).click()
     await expect(title).toHaveText('09.03')
 
     await page.getByRole('radio', { name: '주간' }).click()
+    await expect.poll(() => tabs.boundingBox()).toEqual(tabBounds)
+    const edit = page.getByRole('group', { name: '주간 코디 관리' }).getByRole('button', { name: '일주일 코디 설정' })
+    await expect(edit).toBeVisible()
+    await expect(page.locator('.planner-toolbar').getByRole('button', { name: '일주일 코디 설정' })).toHaveCount(0)
     await expect(header.getByText('2026년 · 주간 플래너')).toBeVisible()
     await expect(title).toHaveText('08.31—09.06')
     await expect(title).toHaveAttribute('aria-label', '2026년 8월 31일 – 2026년 9월 6일')
@@ -52,6 +59,8 @@ for (const viewport of [
     await expect(title).toHaveText('09.07—09.13')
 
     await page.getByRole('radio', { name: '월간' }).click()
+    await expect.poll(() => tabs.boundingBox()).toEqual(tabBounds)
+    await expect(page.getByRole('group', { name: '주간 코디 관리' })).toHaveCount(0)
     await expect(header.getByText('2026년 · 월간 플래너')).toBeVisible()
     await expect(title).toHaveText('9월')
     await expect(title).toHaveAttribute('aria-label', '2026년 9월')

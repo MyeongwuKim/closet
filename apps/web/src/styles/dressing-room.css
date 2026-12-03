@@ -11,7 +11,7 @@
 }
 
 .room-page-enter {
-  animation: room-page-enter .25s ease-out both;
+  animation: room-page-enter .16s var(--studio-ease) both;
 }
 
 .app-main:has(.plan-today-page) > .room-page-enter {
@@ -33,45 +33,6 @@
   }
 }
 
-.collection-action.plan-week-edit {
-  min-width: 0;
-  height: 40px;
-  padding-inline: 10px;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.season-filter-rail {
-  position: relative;
-  isolation: isolate;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-sage));
-}
-
-.season-filter-rail::before {
-  position: absolute;
-  z-index: -1;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px) / 5);
-  content: '';
-  border-radius: 11px;
-  background: var(--color-surface);
-  box-shadow: 0 1px 4px rgb(67 57 47 / 7%);
-  transform: translateX(calc(var(--season-index) * 100%));
-  transition: transform .25s cubic-bezier(.22,.75,.3,1);
-}
-
-.season-filter-rail .archive-season-tabs {
-  gap: 0;
-  background: transparent;
-}
-
-.season-filter-rail .archive-season-tabs > button[aria-checked='true'] {
-  background: transparent;
-}
-
 .wardrobe-cabinet {
   margin-top: 8px;
 }
@@ -89,7 +50,6 @@
   isolation: isolate;
   min-height: 310px;
   overflow: clip;
-  perspective: 1100px;
 }
 
 .wardrobe-cabinet-contents {
@@ -99,124 +59,41 @@
   padding: 6px 4px 18px;
 }
 
+/* 옷 사진을 중심으로 한 실제 카탈로그. 행마다 동일한 간격을 사용한다. */
 .wardrobe-item-grid {
-  --wardrobe-columns: 2;
-  --wardrobe-column-gap: 16px;
-  padding-top: 30px;
-  row-gap: 42px;
+  padding-top: 2px;
+  row-gap: 22px;
 }
 
-/* 행의 첫 카드에서 봉을 전체 열 너비로 잇는다. 마지막 행의 빈 칸에도 봉을 유지한다. */
-.wardrobe-item-grid > .collection-clipped-card::before {
-  position: absolute;
-  z-index: 1;
-  top: -24px;
-  left: -1px;
-  display: none;
-  width: calc(var(--wardrobe-columns) * (100% + 2px) + (var(--wardrobe-columns) - 1) * var(--wardrobe-column-gap));
-  height: 3px;
-  content: '';
-  border-radius: 2px;
-  background: linear-gradient(180deg, #b8afa1, #918778);
-  box-shadow: 0 2px 2px rgb(67 57 47 / 10%);
-  pointer-events: none;
-}
-
-.wardrobe-item-grid > .collection-clipped-card:nth-of-type(2n + 1)::before {
-  display: block;
-}
-
-@media (min-width: 640px) {
-  .wardrobe-item-grid {
-    --wardrobe-columns: 3;
-    --wardrobe-column-gap: 24px;
-  }
-
-  .wardrobe-item-grid > .collection-clipped-card:nth-of-type(n)::before {
-    display: none;
-  }
-
-  .wardrobe-item-grid > .collection-clipped-card:nth-of-type(3n + 1)::before {
-    display: block;
-  }
-}
-
-@media (min-width: 1024px) {
-  .wardrobe-item-grid {
-    --wardrobe-columns: 4;
-  }
-
-  .wardrobe-item-grid > .collection-clipped-card:nth-of-type(n)::before {
-    display: none;
-  }
-
-  .wardrobe-item-grid > .collection-clipped-card:nth-of-type(4n + 1)::before {
-    display: block;
-  }
-}
-
-/* 앱 옷장 아이콘과 같은 오크 가장자리·크림 문판·브라운 손잡이를 사용한다. */
+/* 계절 전환은 두 패널이 좌우로 짧게 열리는 split reveal을 사용한다. 실제 조작 차단과 로딩 상태는 유지한다. */
 .wardrobe-door {
   position: absolute;
   z-index: 3;
   top: 0;
   bottom: 0;
   width: 50%;
-  border: 1px solid var(--color-ink);
-  border-radius: 4px;
-  background: var(--color-wood);
-  box-shadow: inset 0 0 0 1px rgb(67 57 47 / 12%);
-  backface-visibility: hidden;
+  border: 1px solid var(--color-line);
+  background: var(--studio-photo);
   pointer-events: none;
-  transition: transform .25s cubic-bezier(.22,.75,.3,1), opacity .23s;
+  transition: transform .25s var(--studio-ease), opacity .23s;
 }
 
 .wardrobe-door-left {
   left: 0;
-  transform-origin: left center;
 }
 
 .wardrobe-door-right {
   right: 0;
-  transform-origin: right center;
-}
-
-.wardrobe-door::before {
-  position: absolute;
-  inset: 6px;
-  content: '';
-  border: 1px solid rgb(67 57 47 / 28%);
-  border-radius: 1px;
-  background: var(--color-sage);
-}
-
-.wardrobe-door::after {
-  position: absolute;
-  top: min(46%, 180px);
-  width: 5px;
-  height: 24px;
-  content: '';
-  border-radius: 3px;
-  background: var(--color-accent);
-  box-shadow: 0 1px 2px rgb(67 57 47 / 12%);
-}
-
-.wardrobe-door-left::after {
-  right: 16px;
-}
-
-.wardrobe-door-right::after {
-  left: 16px;
 }
 
 [data-door-state='open'] > .wardrobe-door-left {
   opacity: 0;
-  transform: rotateY(-110deg);
+  transform: translateX(-100%);
 }
 
 [data-door-state='open'] > .wardrobe-door-right {
   opacity: 0;
-  transform: rotateY(110deg);
+  transform: translateX(100%);
 }
 
 .wardrobe-door-loading {
@@ -236,7 +113,7 @@
   animation: room-contents-enter .24s .03s both;
 }
 
-/* 사진만 종이 테두리와 얕은 그림자로 띄우고, 캡션은 수납 공간의 배경 위에 둔다. */
+/* 사진 자체와 캡션을 분리하고, 실제 옷의 색과 형태가 가장 먼저 읽히도록 한다. */
 .collection-clipped-card {
   position: relative;
   padding: 0;
@@ -244,39 +121,27 @@
   background: transparent;
   box-shadow: none;
 }
-
 .collection-photo {
   position: relative;
-  padding: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
-  border-radius: 3px;
-  background: var(--color-surface);
-  box-shadow: 0 2px 4px rgb(67 57 47 / 4%), 0 8px 14px -10px rgb(67 57 47 / 25%);
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--studio-photo);
+  transition: border-color var(--studio-motion), background-color var(--studio-motion);
 }
-
-.collection-card-clip {
-  position: absolute;
-  z-index: 2;
-  top: -30px;
-  left: 50%;
-  width: calc(100% - 12px);
-  max-width: 160px;
-  height: 44px;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 1px 1px rgb(67 57 47 / 10%));
-  pointer-events: none;
-}
-
 .collection-photo .archive-image {
   overflow: hidden;
   border: 0;
-  border-radius: 2px;
-  background: var(--color-canvas);
+  border-radius: 0;
+  background: var(--studio-photo);
   box-shadow: none;
 }
-
 .collection-clipped-card .wardrobe-image > img {
-  filter: drop-shadow(0 3px 3px rgb(67 57 47 / 7%));
+  transition: transform var(--studio-motion) var(--studio-ease);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .collection-clipped-card:hover .collection-photo { border-color: var(--color-muted); }
+  .collection-clipped-card:hover .wardrobe-image > img { transform: scale(1.035); }
 }
 
 /* 작은 룩북 표지를 격자로 모아 여러 코디를 한 화면에서 살펴본다. */
@@ -285,41 +150,30 @@
   padding: 4px 2px 10px;
 }
 
-/* 표지의 직선적인 모서리와 아래쪽 종이 가장자리로 작은 룩북을 표현한다. */
+/* 룩북은 번호·사진·기록을 편집 지면처럼 정리하고 입체 책 모형은 사용하지 않는다. */
 .lookbook-cover-card {
   position: relative;
-  padding: 0 6px 9px;
+  padding: 0 0 10px;
   border: 0;
-  border-radius: 2px;
-  background: var(--color-surface);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-line) 70%, transparent), 0 5px 12px -9px rgb(67 57 47 / 24%);
-  transition: transform .2s ease, box-shadow .2s ease;
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  transition: border-color var(--studio-motion);
 }
-
-.lookbook-cover-card::after {
-  position: absolute;
-  right: 2px;
-  bottom: -4px;
-  left: 2px;
-  height: 4px;
-  content: '';
-  border: 1px solid var(--color-line);
-  border-top: 0;
-  background: repeating-linear-gradient(0deg, var(--color-surface) 0 1px, var(--color-line) 1px 2px);
-  pointer-events: none;
-}
+.lookbook-cover-card:hover { border-color: var(--color-ink); }
+.lookbook-cover-card:focus-visible { outline-offset: 3px; }
 
 .lookbook-cover-masthead {
   display: flex;
   min-width: 0;
   width: 100%;
-  height: 30px;
+  height: 32px;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   color: var(--color-muted);
   font-size: 12px;
-  letter-spacing: .04em;
+  letter-spacing: .01em;
 }
 
 .lookbook-cover-number {
@@ -334,19 +188,19 @@
 }
 
 .lookbook-cover-number > span {
-  font-size: 18px;
+  font-size: 20px;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -.06em;
+  letter-spacing: -.035em;
 }
 
 .lookbook-cover-visual {
   overflow: hidden;
-  border-radius: 1px;
-  background: var(--color-canvas);
+  border-radius: 8px;
+  background: var(--studio-photo);
 }
 
 .lookbook-cover-label {
-  padding: 9px 1px 0;
+  padding: 10px 1px 0;
 }
 
 .outfit-items-box {
@@ -355,7 +209,7 @@
   gap: 4px;
   padding: 8px;
   overflow: hidden;
-  background: linear-gradient(145deg, var(--color-canvas), color-mix(in srgb, var(--color-surface) 70%, var(--color-sage)));
+  background: var(--studio-photo);
 }
 
 .outfit-items-box[data-single-item='true'] {
@@ -625,43 +479,8 @@
 .plan-today-card {
   position: relative;
   border: 1px solid var(--color-line);
-  border-radius: 20px;
+  border-radius: 14px;
   overflow: hidden;
-  box-shadow: 0 6px 20px -12px rgb(67 57 47 / 14%);
-}
-
-.plan-forecast-bubble {
-  box-shadow: 0 8px 24px -13px rgb(67 57 47 / 38%);
-}
-
-.plan-forecast-bubble::before {
-  position: absolute;
-  inset-block-start: -5px;
-  inset-inline-start: 18px;
-  width: 9px;
-  height: 9px;
-  border-block-start: 1px solid var(--color-line);
-  border-inline-start: 1px solid var(--color-line);
-  background: var(--color-surface);
-  transform: rotate(45deg);
-  content: '';
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .plan-forecast-bubble {
-    animation: plan-forecast-bubble-enter 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-}
-
-@keyframes plan-forecast-bubble-enter {
-  from {
-    opacity: 0;
-    transform: translateX(-12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
 }
 
 .plan-today-card .dressing-board {
@@ -669,12 +488,12 @@
 }
 
 .plan-day-row {
-  border-color: var(--color-wood);
+  border-color: var(--color-line);
 }
 
 .room-drawer-sheet {
-  border: 5px solid var(--color-wood);
-  border-bottom-width: 16px;
+  border: 1px solid var(--color-line);
+  border-bottom-width: 0;
   border-radius: 18px 18px 0 0;
   background: var(--color-surface);
   animation: room-drawer-sheet-enter .3s cubic-bezier(.22,.75,.3,1) both;
@@ -682,13 +501,13 @@
 
 .room-drawer-sheet::before {
   display: block;
-  width: 38px;
-  height: 6px;
+  width: 34px;
+  height: 4px;
   margin: 10px auto 0;
   content: '';
-  border: 2px solid var(--color-accent);
-  border-top: 0;
-  border-radius: 0 0 5px 5px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-line);
 }
 
 .room-drawer-sheet[data-state='closing'] {
@@ -697,14 +516,14 @@
 }
 
 .room-login-cabinet {
-  border: 6px solid var(--color-wood);
-  border-radius: 18px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
 }
 
 /* 화면 전체에는 투명도만 적용해 하단 고정 버튼의 기준이 뷰포트로 유지되게 한다. */
 @keyframes room-page-enter {
   from {
-    opacity: .7;
+    opacity: .92;
   }
   to {
     opacity: 1;
@@ -768,7 +587,7 @@
     font-size: 14px;
   }
   .plan-today-empty-action {
-    min-height: 36px;
+    min-height: 44px;
     margin-top: 6px;
   }
 }
@@ -794,10 +613,6 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-}
-
-.plan-week-move-note {
-  margin-top: 6px;
 }
 
 .plan-week-rows {
@@ -877,6 +692,9 @@
 }
 
 @media (max-height: 740px) {
+  /* 작은 높이에서도 일주일·6주 달력이 하단 탭 위에 맞고 보기 버튼의 44px 터치 영역을 유지한다. */
+  .plan-overview-page .studio-segmented { padding: 0; border: 0; }
+  .plan-overview-page .studio-segmented::before { inset: 0 auto 0 0; width: calc(100% / var(--segment-count)); }
   .plan-overview-page .plan-view-tabs,
   .plan-overview-page .plan-period-header {
     margin-top: 4px;
@@ -902,9 +720,6 @@
     width: 18px;
     height: 18px;
   }
-  .plan-week-move-note {
-    margin-top: 4px;
-  }
   .plan-week-rows {
     gap: 4px;
     margin-top: 4px;
@@ -922,7 +737,7 @@
   .room-page-enter, .wardrobe-cabinet-contents, .plan-today-card, .room-drawer-sheet {
     animation: none !important;
   }
-  .wardrobe-door, .season-filter-rail::before {
+  .wardrobe-door, .collection-photo, .wardrobe-image > img, .lookbook-cover-card {
     transition: none !important;
   }
 }

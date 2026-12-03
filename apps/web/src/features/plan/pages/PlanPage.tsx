@@ -26,8 +26,10 @@ import { PlanPeriodHeader } from '../components/PlanPeriodHeader'
 import { PlanPeriodSkeleton } from '../components/PlanPeriodSkeleton'
 import { PlanTodayCard } from '../components/PlanTodayCard'
 import { PlannerWearReview } from '../components/PlannerWearReview'
-import { PlanFutureForecast } from '../components/PlanFutureForecast'
+import { PlanDateWearHistoryAction } from '../components/PlanDateWearHistoryAction'
 import { PlanViewToggle } from '../components/PlanViewToggle'
+import { PlanWeekBoardHeader } from '../components/PlanWeekBoardHeader'
+import { OutfitRecommendationActions } from '../components/OutfitRecommendationActions'
 import type { PlanViewMode } from '../components/PlanViewToggle'
 import { PlannerOutfitPicker } from '../components/PlannerOutfitPicker'
 import {
@@ -298,7 +300,7 @@ export function PlanPage() {
     } else if (viewMode === 'month') {
       setSearchParams({ view: 'month', month: nextStart.slice(0, 7) })
     } else {
-      setSearchParams(nextStart === today ? { view: 'today' } : { view: 'today', date: nextStart })
+      setSearchParams(nextStart === today ? { view: 'today' } : { view: 'today', date: nextStart }, { flushSync: true })
     }
   }
 
@@ -320,7 +322,7 @@ export function PlanPage() {
     setTransitionDirection('switch')
 
     if (nextMode === 'today') {
-      setSearchParams({ view: 'today' })
+      setSearchParams({ view: 'today' }, { flushSync: true })
       return
     }
 
@@ -331,7 +333,7 @@ export function PlanPage() {
           : viewMode === 'today'
             ? new Date(`${selectedDate}T00:00:00`)
             : new Date()
-      setSearchParams({ view: 'month', month: formatMonthKey(referenceDate) })
+      setSearchParams({ view: 'month', month: formatMonthKey(referenceDate) }, { flushSync: true })
       return
     }
 
@@ -345,7 +347,7 @@ export function PlanPage() {
           ? new Date(`${selectedDate}T00:00:00`)
           : todayDate
     setWeek(getCurrentWeekStart(referenceDate))
-    setSearchParams({ view: 'week' })
+    setSearchParams({ view: 'week' }, { flushSync: true })
   }
 
   const periodTransitionClass =
@@ -367,72 +369,68 @@ export function PlanPage() {
   const selectedDayEntry =
     plannerDayQuery.data?.find((entry) => entry.date === selectedDate) ??
     createEmptyPlanEntry(selectedDate)
-  const selectedDayItems = selectedDayEntry.itemIds
-    .map((itemId) => items.find((item) => item.id === itemId))
-    .filter((item) => item !== undefined)
+  const hasSelectedOutfit = Boolean(selectedDayEntry.outfitId || selectedDayEntry.itemIds.length || selectedDayEntry.previewImageUrl)
+  const dayStatus = plannerDayQuery.isPending ? 'loading' : plannerDayQuery.isError ? 'error' : 'ready'
+
+  const periodHeader = (
+    <PlanPeriodHeader
+      viewMode={viewMode}
+      isCurrentPeriod={periodStart === currentPeriodStart}
+      anchorDate={periodStart}
+      onPrevious={() => movePeriod(-1)}
+      onNext={() => movePeriod(1)}
+      onCurrentPeriod={() => goToPeriod(currentPeriodStart)}
+    />
+  )
 
   return (
     <section
       className={`plan-page mx-auto w-full max-w-3xl ${viewMode === 'today' ? 'plan-today-page' : 'plan-overview-page'}`}
       {...periodSwipeHandlers}
     >
-      <PlanPageHeader
-        weatherDate={weatherDate}
-        forecast={forecast}
-        forecastLabel={isFutureDayView ? (isTomorrow ? '내일 예보' : '이날 예보') : undefined}
-        historyDate={viewMode === 'today' ? selectedDate : undefined}
-        onEditWeek={viewMode === 'week' ? () => setOutfitPickerView('week') : undefined}
-      />
-      <PlanViewToggle value={viewMode} onChange={changeViewMode} />
-      <PlanPeriodHeader
-        viewMode={viewMode}
-        isCurrentPeriod={periodStart === currentPeriodStart}
-        anchorDate={periodStart}
-        onPrevious={() => movePeriod(-1)}
-        onNext={() => movePeriod(1)}
-        onCurrentPeriod={() => goToPeriod(currentPeriodStart)}
-      />
+      <div className="planner-toolbar">
+        <PlanPageHeader
+          weatherDate={weatherDate}
+          forecast={forecast}
+          forecastLabel={isFutureDayView ? (isTomorrow ? '내일 예보' : '이날 예보') : undefined}
+          historyDate={viewMode === 'today' ? selectedDate : undefined}
+        />
+        <PlanViewToggle value={viewMode} onChange={changeViewMode} />
+      </div>
+      {viewMode !== 'today' && periodHeader}
       <div
-        key={periodTransitionKey}
+        key={viewMode === 'today' ? 'today' : periodTransitionKey}
         data-plan-period-body=""
-        className={`${periodTransitionClass} ${
+        className={`${viewMode === 'today' ? '' : periodTransitionClass} ${
           viewMode === 'today' ? 'flex min-h-0 flex-1 flex-col' : 'plan-overview-content'
         } ${isFutureDayView ? 'relative' : ''}`}
       >
         {viewMode === 'today' && selectedDate === today && <PlannerWearReview today={today} />}
-        {isFutureDayView && <PlanFutureForecast key={selectedDate} date={selectedDate} forecast={forecast} isTomorrow={isTomorrow} />}
-        {viewMode === 'today' && plannerDayQuery.isError ? (
-          <div className="mt-4 rounded-3xl border border-dashed border-line px-6 py-12 text-center">
-            <h2 className="text-sm font-semibold">
-              선택한 날짜의 플래너를 불러오지 못했어요
-            </h2>
-            <button
-              type="button"
-              onClick={() => void plannerDayQuery.refetch()}
-              className="mt-4 rounded-full bg-ink px-4 py-2 text-xs font-bold text-white"
-            >
-              다시 불러오기
-            </button>
-          </div>
-        ) : viewMode === 'today' && plannerDayQuery.isPending ? (
-          <PlanPeriodSkeleton viewMode="today" />
-        ) : viewMode === 'today' ? (
-          <>
-            <PlanTodayCard
-              entry={selectedDayEntry}
-              items={selectedDayItems}
-              isToday={selectedDate === today}
-              onChooseOutfit={() => setOutfitPickerView('today')}
-            />
-          </>
+        {viewMode === 'week' && <PlanWeekBoardHeader
+          entries={plannerWeekQuery.isPending || plannerWeekQuery.isError ? undefined : entries}
+          onEdit={() => setOutfitPickerView('week')}
+        />}
+        {viewMode === 'today' ? (
+          <PlanTodayCard
+            entry={selectedDayEntry}
+            items={items}
+            today={today}
+            status={dayStatus}
+            onRetry={() => void plannerDayQuery.refetch()}
+            onSelectDate={goToPeriod}
+            dateNavigation={periodHeader}
+            historyAction={<PlanDateWearHistoryAction key={selectedDate} entry={selectedDayEntry} today={today} isEntryLoading={plannerDayQuery.isPending} forecast={forecast} />}
+            onChooseOutfit={() => setOutfitPickerView('today')}
+            recommendationAction={(selectedDate === today || isTomorrow) && (
+              <OutfitRecommendationActions placement="decision" showHistory={false} showRecommendation={dayStatus === 'ready' && !selectedDayEntry.wornAt} isChange={hasSelectedOutfit}
+                tomorrowDate={isTomorrow ? selectedDate : undefined} initialWeather={isTomorrow && forecast.isEnabled ? forecast.weather ?? undefined : undefined} />
+            )}
+          />
         ) : viewMode === 'week' && plannerWeekQuery.isPending ? (
-          <PlanPeriodSkeleton viewMode="week" />
+          <PlanPeriodSkeleton viewMode="week" weekTodayIndex={entries.findIndex((entry) => entry.date === today)} />
         ) : viewMode === 'week' ? (
           <DndProvider backend={TouchBackend} options={weeklyPlanDndOptions}>
             <PlanDayRowDragLayer />
-            {entries.some((entry) => entry.wornAt) && (
-              <p className="plan-week-move-note text-xs text-muted">착용 완료 날짜를 포함한 범위는 옮길 수 없어요.</p>
-            )}
             <div
               ref={rowListRef}
               className="plan-week-rows"
@@ -448,6 +446,7 @@ export function PlanPage() {
                   <div
                     className="h-full min-h-0"
                     data-plan-row-key={row.key}
+                    data-featured={dateEntry.date === today || undefined}
                     key={row.key}
                   >
                     <PlanDayRow

@@ -1,15 +1,15 @@
-/** 웹의 드레스룸 테마와 같은 색을 사용한다. 로그인·권한 안내·WebView 주변 영역에서 재사용한다. */
+/** 웹의 Color Lab 테마와 같은 기본색을 사용한다. 정적 스플래시의 캔버스는 유지한다. */
 export const wearroomColors = {
   canvas: '#f8f5ef',
   surface: '#fffdf9',
-  ink: '#43392f',
-  muted: '#706255',
-  line: '#e3dace',
-  accent: '#805e42',
-  sage: '#eee3d3',
+  ink: '#25352b',
+  muted: '#556259',
+  line: '#d4dcd1',
+  accent: '#365d46',
+  sage: '#e2ebdf',
   sageDeep: '#c5ae94',
-  wood: '#c0a88d',
+  wood: '#bca990',
   danger: '#a54235',
   dangerSoft: '#faeee9',
-  backdrop: 'rgba(67, 57, 47, 0.38)',
+  backdrop: 'rgba(37, 53, 43, 0.38)',
 } as const

@@ -9,6 +9,7 @@ import {
   Images,
   LoaderCircle,
   Pencil,
+  Shirt,
   Sparkles,
   Trash2,
 } from 'lucide-react'
@@ -19,6 +20,7 @@ import { useClosetStore } from '../../closet/stores/useClosetStore'
 import { useGenerateOutfitPreviewMutation, useOutfitsQuery } from '../../lookbook/api/lookbookQueries'
 import { OutfitSlotEditor } from '../../lookbook/components/OutfitSlotEditor'
 import { OutfitReadView } from '../../lookbook/components/OutfitReadView'
+import { OutfitEmptyState } from '../../lookbook/components/OutfitEmptyState'
 import type { OutfitLayer, OutfitWardrobeItem } from '../../lookbook/types'
 import { OutfitPreviewDialogView } from '../../lookbook/components/OutfitPreviewDialog'
 import { PreviewCreditSummary } from '../../lookbook/components/PreviewCreditSummary'
@@ -211,6 +213,7 @@ export function PlanDetailPage() {
     ? copiedRecord.outfitId
     : findDuplicateOutfit(lookbook.data ?? [], entry.itemIds)?.id
   const hasPlannerOutfit = Boolean(entry.outfitId || entry.itemIds.length > 0)
+  const showEmptyDecision = isEmpty && !hasPlannerOutfit && !isEditing
   const entryDate = new Date(`${entry.date}T00:00:00`)
   const formattedDate = new Intl.DateTimeFormat('ko-KR', {
     month: 'long',
@@ -439,7 +442,7 @@ export function PlanDetailPage() {
               {entry.occasion ? ` · ${entry.occasion}` : ''}
             </p>
           </div>
-          <button
+          {!showEmptyDecision && <button
             type="button"
             onClick={() => setIsOutfitPickerOpen(true)}
             disabled={!canEdit}
@@ -451,7 +454,7 @@ export function PlanDetailPage() {
           >
             <Images size={18} aria-hidden="true" />
             {(isEditing || !hasPlannerOutfit) && '코디북에서 고르기'}
-          </button>
+          </button>}
           {!isEditing && hasPlannerOutfit && (
             <button type="button" onClick={startEdit} disabled={!canEdit}
               className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface hover:text-ink disabled:opacity-40"
@@ -484,21 +487,27 @@ export function PlanDetailPage() {
       </div>}
 
       <div className={`min-h-0 flex-1 px-3 py-3 sm:px-6 sm:py-6 ${isEditing ? '' : 'overflow-y-auto'}`}>
-        <div className="mx-auto h-full max-w-3xl">
+        <div className={`mx-auto h-full max-w-3xl ${isEmpty && !isEditing ? 'outfit-empty-layout' : ''}`}>
           {isEditing ? <OutfitSlotEditor
             key={entry.date}
+            studio
             items={activeItems}
             selectedItems={outfitItems}
             lookName={entryTitle}
             onChange={updateDraft}
             className="h-full w-full"
-          /> : <>
-            <OutfitReadView items={outfitItems} />
-            {isEmpty && <button type="button" onClick={startEdit} disabled={!canEdit}
-              className="mx-auto flex min-h-11 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-accent disabled:opacity-40">
-              옷 직접 고르기
-            </button>}
-          </>}
+          /> : isEmpty ? <OutfitEmptyState
+            title={plannerWeekQuery.isPending ? '코디를 불러오는 중이에요' : plannerWeekQuery.isError ? '코디를 불러오지 못했어요' : showEmptyDecision ? '아직 코디가 비어 있어요' : '담긴 옷이 없어요'}
+            description={plannerWeekQuery.isPending ? '잠시만 기다려주세요.' : plannerWeekQuery.isError ? '다시 확인해주세요.' : '저장한 코디를 고르거나 내 옷으로 직접 조합해보세요.'}
+            actions={<>
+              {showEmptyDecision && <button type="button" data-primary onClick={() => setIsOutfitPickerOpen(true)} disabled={!canEdit}>
+                <Images size={18} aria-hidden="true" /> 코디북에서 고르기
+              </button>}
+              <button type="button" onClick={startEdit} disabled={!canEdit}>
+                <Shirt size={18} aria-hidden="true" /> 옷 직접 고르기
+              </button>
+            </>}
+          /> : <OutfitReadView items={outfitItems} />}
         </div>
       </div>
 

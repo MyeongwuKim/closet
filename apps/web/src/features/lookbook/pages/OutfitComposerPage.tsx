@@ -942,7 +942,7 @@ export function OutfitComposerPage() {
         </div>
 
         <div className="min-h-0 flex-1 bg-canvas" inert={plannerSave.isSaving || plannerSave.showCopyPrompt}>
-          <OutfitMatchPanel isWardrobeExpanded={isWardrobeExpanded} onWardrobeExpandedChange={changeWardrobeExpanded} />
+          <OutfitMatchPanel studio={Boolean(planDate)} isWardrobeExpanded={isWardrobeExpanded} onWardrobeExpandedChange={changeWardrobeExpanded} />
         </div>
 
         {!isSaveStepOpen && (

@@ -1,51 +1,40 @@
 import type { WardrobeItem } from '@closet/types'
-import { Check, Plus, Shirt } from 'lucide-react'
-import { OutfitItemsPreview } from '../../lookbook/components/OutfitItemsPreview'
+import { motion } from 'motion/react'
+import { Check, LockKeyhole, Plus, Shirt } from 'lucide-react'
 import type { PlanEntry } from '../data/weeklyPlan'
-import { getPlanEntryItems } from '../utils/plannerItems'
+import { getPlanEntryItems, hasPlanEntryOutfit } from '../utils/plannerItems'
 
 interface WeeklyPlanDayButtonProps {
   entry: PlanEntry
   items: WardrobeItem[]
   isActive: boolean
+  justAssigned: boolean
+  reduceMotion: boolean
+  disabled: boolean
   onSelect: (date: string) => void
 }
 
-/** 주간 편집의 날짜 선택 버튼. 코디가 있으면 구성 옷 사진과 체크를 표시하고, 빈 날짜는 추가 표시를 보여준다. 선택은 부모에 날짜만 전달하며 저장하지 않는다. */
-export function WeeklyPlanDayButton({ entry, items, isActive, onSelect }: WeeklyPlanDayButtonProps) {
-  const hasOutfit = Boolean(entry.outfitId || entry.itemIds.length || entry.previewImageUrl)
-  const layers = entry.itemIds.map((wardrobeItemId, order) => ({ wardrobeItemId, order }))
+/** 날짜별 실제 배정 사진과 상태를 보여준다. 선택은 편집 날짜만 바꾸며, 착용 완료 날짜도 기록 조회를 위해 선택할 수 있다. */
+export function WeeklyPlanDayButton({ entry, items, isActive, justAssigned, reduceMotion, disabled, onSelect }: WeeklyPlanDayButtonProps) {
+  const hasOutfit = hasPlanEntryOutfit(entry)
   const outfitItems = getPlanEntryItems(entry, items)
-  const hasItemImages = outfitItems.some((item) => Boolean(item.imageUrl || item.originalImageUrl))
+  const coverItem = outfitItems.find((item) => Boolean(item.imageUrl || item.originalImageUrl))
+  const coverUrl = coverItem?.imageUrl ?? coverItem?.originalImageUrl ?? entry.previewImageUrl
 
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(entry.date)}
-      className={`w-[76px] shrink-0 rounded-2xl border px-2 py-2 text-ink transition ${
-        isActive ? 'border-accent bg-sage ring-1 ring-accent/25' : 'border-line bg-surface hover:border-accent'
-      }`}
-      aria-pressed={isActive}
-      aria-label={`${entry.dayLabel}요일 ${entry.dayNumber}, ${hasOutfit ? `${entry.title || '저장한 코디'}, 설정됨` : '저장된 코디 없음'}${outfitItems.some((item) => item.archivedAt) ? ', 삭제된 옷 포함' : ''}`}
-    >
-      <span className="flex items-center justify-between gap-1">
-        <span className="text-[10px] font-medium text-muted">{entry.dayLabel}요일</span>
-        <strong className="text-base font-semibold">{entry.dayNumber}</strong>
+    <button type="button" onClick={() => onSelect(entry.date)} disabled={disabled} className="planner-week-day"
+      aria-pressed={isActive} data-assigned-now={justAssigned}
+      aria-label={`${entry.dayLabel}요일 ${entry.dayNumber}, ${hasOutfit ? `${entry.title || '저장한 코디'}, 설정됨` : '저장된 코디 없음'}${entry.wornAt ? ', 착용 완료' : ''}${outfitItems.some((item) => item.archivedAt) ? ', 삭제된 옷 포함' : ''}`}>
+      {isActive && <motion.span aria-hidden="true" layoutId="planner-week-active-date" className="planner-week-day-indicator"
+        transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }} />}
+      <span className="planner-week-day-label">{entry.dayLabel}</span>
+      <strong>{entry.dayNumber}</strong>
+      <span className="planner-week-day-visual" data-empty={!hasOutfit} aria-hidden="true">
+        {hasOutfit ? coverUrl ? <img src={coverUrl} alt="" className="size-full object-contain" />
+            : <Shirt size={19} strokeWidth={1.5} />
+          : <Plus size={15} strokeWidth={1.5} />}
       </span>
-      <div className="relative mt-2 flex h-12 w-full items-center justify-center" aria-hidden="true">
-        <div className={`flex size-full items-center justify-center overflow-hidden rounded-lg ${hasOutfit ? 'bg-canvas' : 'border border-dashed border-line bg-canvas/50 text-muted'}`}>
-          {hasOutfit ? (
-            hasItemImages ? (
-              <OutfitItemsPreview items={outfitItems} layers={layers} className="size-full" />
-            ) : <Shirt size={20} strokeWidth={1.5} className="text-accent" />
-          ) : <Plus size={18} strokeWidth={1.5} />}
-        </div>
-        {hasOutfit && (
-          <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full border-2 border-surface bg-accent text-white">
-            <Check size={11} strokeWidth={2.5} />
-          </span>
-        )}
-      </div>
+      <span className="planner-week-day-status" aria-hidden="true">{entry.wornAt ? <LockKeyhole size={12} /> : hasOutfit ? <Check size={13} /> : '—'}</span>
     </button>
   )
 }
