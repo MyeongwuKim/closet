@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wearroom · 계절 전환 모션</title>
+<style>
+@font-face{font-family:Pretendard;src:url("../../apps/web/node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{--canvas:#f5f2eb;--surface:#fffdf9;--ink:#25352b;--muted:#556259;--accent:#365d46;--sage:#e2ebdf;--line:#d4dcd1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:14px Pretendard,-apple-system,BlinkMacSystemFont,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sidebar{display:none}
+.shell{max-width:1050px;margin:0 auto;padding:0 16px 98px}
+.topbar{height:64px;display:flex;align-items:center;justify-content:space-between}
+.wordmark{font:bold 30px Georgia,serif;letter-spacing:-1.5px}
+.wordmark i{font-style:normal;color:var(--accent)}
+.toolbar{display:flex;gap:7px;align-items:center}
+.icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center}
+.round{border-radius:50%}
+.primary{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.ai{padding:0 12px;display:flex;align-items:center;gap:5px;min-height:40px;border-radius:999px;background:var(--accent);color:white;font-size:12px;font-weight:700}
+.ai svg{width:16px;height:16px}
+.heading{display:flex;justify-content:space-between;align-items:center;margin:8px 0 15px}
+h1{font-size:30px;margin:0;letter-spacing:-.04em}
+.seasons{display:grid;grid-template-columns:repeat(5,1fr);padding:3px;border:1px solid var(--line);border-radius:12px;background:#eef0e8;gap:2px}
+.seasons button{height:44px;font-weight:600;font-size:13px;border-radius:8px;color:var(--muted)}
+.seasons button.active{background:var(--ink);color:var(--surface)}
+.categories{display:flex;gap:7px;margin:10px 0 15px;overflow-x:auto;scrollbar-width:none}
+.categories button{border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:44px;padding:0 16px;white-space:nowrap;color:var(--muted)}
+.categories button.active{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.search{display:none;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:var(--surface)}
+.search.visible{display:block}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}
+.section-head h2{font-size:16px;margin:0;font-weight:700}
+.section-head span{font-size:12px;color:var(--muted)}
+.gallery{position:relative;width:100%;min-height:200px}
+.item{width:var(--col);position:absolute;left:0;top:0;text-align:left;transition:transform 300ms cubic-bezier(.2,.8,.2,1)}
+.item .open{display:block;width:100%;padding:0;text-align:left}
+.photo{position:relative;display:flex;align-items:center;justify-content:center;border-radius:11px;background:var(--tile);aspect-ratio:var(--ratio);overflow:hidden}
+.garment{display:block;width:100%;height:100%;padding:8px;overflow:visible}
+.garment image{filter:drop-shadow(0 5px 4px rgb(37 53 43 / 10%))}
+.add{width:44px;height:44px;position:absolute;top:4px;right:4px;display:grid;place-items:center}
+.add span{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--accent)}
+.add svg{width:15px;height:15px}
+.add[aria-pressed=true] span{background:var(--accent);color:var(--surface);border-color:var(--accent)}
+.caption{padding:10px 1px 6px;display:grid;gap:5px}
+.meta{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:11px}
+.caption strong{font-size:14px;line-height:1.3;letter-spacing:-.02em}
+.color{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:11px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--swatch);border:1px solid #25352b22}
+.empty{padding:36px;text-align:center;color:var(--muted)}
+.dock{position:fixed;bottom:8px;left:12px;right:12px;height:56px;border-radius:30px;background:#f8f5efeb;backdrop-filter:blur(16px);border:1px solid #ffffffc0;box-shadow:0 4px 14px #25352b18;display:flex;justify-content:space-around;align-items:center;z-index:3}
+.dock button{display:flex;flex:1;align-items:center;justify-content:center;flex-direction:column;gap:2px;font-size:11px;font-weight:600;height:48px;border-radius:27px;margin:0 4px}
+.dock button.active{background:var(--sage)}
+#focus{margin:auto;border:1px solid #d4dcd1;border-radius:16px;padding:0;width:min(344px,calc(100vw - 32px));max-height:calc(100dvh - 48px);max-width:none;background:var(--surface);color:var(--ink);box-shadow:0 22px 70px #14271e35;overflow:auto}
+#focus::backdrop{background:rgb(25 37 30 / 45%);backdrop-filter:blur(3px)}
+.focus-head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 4px}
+.focus-head small{font-weight:750;letter-spacing:.1em;color:var(--muted);font-size:10px}
+.close-btn{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:var(--sage)}
+.focus-image{max-height:38vh;aspect-ratio:1.12;width:calc(100% - 28px);margin:0 14px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--tile);overflow:hidden}
+.focus-image .garment{padding:7px}
+.focus-copy{padding:14px 18px 16px}
+.focus-copy h2{font-size:24px;letter-spacing:-.035em;margin:5px 0 13px}
+.focus-kicker{font-size:11px;color:var(--accent);font-weight:750}
+.spec{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-block:1px solid var(--line);padding:12px 0;margin-bottom:14px}
+.spec div{display:grid;gap:4px}
+.spec small{color:var(--muted);font-size:11px}
+.spec b{font-size:13px;font-weight:650}
+.focus-actions{display:grid;grid-template-columns:1.25fr 1fr;gap:7px}
+.focus-actions button{height:44px;border:1px solid var(--line);border-radius:10px;font-weight:700;display:flex;justify-content:center;align-items:center;gap:5px}
+.focus-actions svg{width:15px;height:15px}
+.focus-actions .primary{border-color:var(--ink)}
+.focus-nav{display:flex;align-items:center;justify-content:space-between;margin-top:12px;color:var(--muted);font-size:12px}
+.focus-nav button{min-height:44px;min-width:44px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center}
+.focus-nav button:disabled{opacity:.3;cursor:default}
+.selection{position:fixed;bottom:78px;left:16px;right:16px;display:none;background:var(--ink);color:var(--surface);border-radius:12px;padding:12px 16px;z-index:4;justify-content:space-between;align-items:center}
+.selection.show{display:flex}
+.selection button{color:var(--surface);text-decoration:underline}
+@media(min-width:768px){
+.sidebar{display:flex;position:fixed;inset:0 auto 0 0;width:204px;background:var(--ink);color:var(--surface);flex-direction:column;padding:40px 12px;gap:14px}
+.sidebar .wordmark{margin:0 12px 26px}
+.sidebar .wordmark i{color:#d9f578}
+.sidebar button{display:flex;align-items:center;gap:12px;padding:14px 20px;text-align:left;border-radius:10px;min-height:48px;color:inherit;font-weight:650}
+.sidebar button.active{background:#d9f578;color:var(--ink)}
+.shell{margin-left:204px;max-width:none;padding:0 max(28px,calc((100vw - 1260px)/2)) 48px}
+.topbar{justify-content:flex-end;height:76px}
+.topbar .wordmark{display:none}
+.heading{margin:15px 0}
+h1{font-size:36px}
+.dock{display:none}
+.seasons{max-width:520px}
+.categories{margin-block:14px 21px}
+#focus{width:min(760px,calc(100vw - 80px))}
+.focus-head{padding:12px 18px 4px}
+.focus-main{display:grid;grid-template-columns:1.1fr 1fr;gap:17px;padding:0 18px 18px;align-items:center}
+.focus-image{max-height:none;aspect-ratio:1;width:100%;margin:0}
+.focus-copy{padding:6px 0 3px}
+.focus-copy h2{font-size:30px}
+.selection{bottom:24px;left:auto;right:24px;min-width:260px}
+}
+@media(prefers-reduced-motion:reduce){.item{transition:none}}
+
+/* 탐색의 두 위계: 계절은 조용한 인덱스, 종류는 실루엣을 담은 조작. */
+.filter-index{margin:0 0 14px}
+.filter-label{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.015em;display:flex;align-items:center;justify-content:space-between;margin:0 0 3px}
+.seasons{position:relative;isolation:isolate;padding:0 0 3px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;gap:0;--season-index:0}
+.seasons::before{content:"";position:absolute;bottom:-1px;left:0;height:3px;width:20%;border-radius:3px;background:var(--accent);transform:translateX(calc(var(--season-index)*100%));transition:transform 230ms cubic-bezier(.2,.8,.2,1)}
+.seasons button{height:44px;border-radius:7px;color:var(--muted);font-weight:550}
+.seasons button.active{background:transparent;color:var(--ink);font-weight:750}
+.category-shell{position:relative;margin:14px 0 12px}
+.category-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.categories{display:flex;gap:7px;margin:0;overflow-x:auto}
+.categories button{min-height:57px;min-width:59px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid transparent;background:transparent;border-radius:10px;padding:6px 10px;font-size:12px;font-weight:600}
+.categories button svg{width:21px;height:21px;stroke-width:1.6}
+.categories button.active{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.category-arrows{display:flex;gap:3px}
+.category-arrows button{width:44px;height:44px;display:grid;place-items:center;color:var(--accent);border:1px solid var(--line);border-radius:8px}
+.category-arrows button svg{width:14px;height:14px}
+.category-arrows button:disabled{opacity:.3}.category-arrows[hidden]{display:none}
+.subtypes{display:none;margin-top:10px;padding:8px 0 0;border-top:1px solid var(--line)}
+.subtypes.visible{display:block}
+.subtypes .sub-label{color:var(--muted);font-weight:700;font-size:11px;margin:0 0 5px}
+.sub-rail{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.sub-rail button{white-space:nowrap;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font-size:12px}
+.sub-rail button.active{background:var(--sage);color:var(--ink);border-color:var(--accent);font-weight:700}
+.sub-rail button.active::before{content:"✓";margin-right:4px}
+.section-head{margin-top:12px}
+@media(min-width:768px){.filter-index{max-width:520px}.category-shell{max-width:680px}.categories button{min-width:76px;min-height:62px}.category-arrows button{width:44px;height:44px}.sub-rail button{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.seasons::before{transition:none}}
+
+/* 결과 헤더 안에서 세부 종류를 열고, 추가 행으로 목록을 밀지 않는다. */
+.section-head{min-height:44px;margin:5px 0 8px;gap:8px}
+.result-heading{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.result-heading h2{flex:none}
+.type-trigger{min-height:44px;display:flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid var(--line);border-radius:9px;background:var(--surface);white-space:nowrap;font-size:11px}
+.type-trigger[hidden]{display:none}
+.type-trigger strong{color:var(--ink);font-size:12px}
+.type-trigger svg{width:13px;height:13px}
+.type-trigger[data-active=true]{background:var(--sage);border-color:var(--accent)}
+#type-picker{width:min(360px, calc(100vw - 32px));border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:16px;margin:auto;max-height:calc(100dvh - 48px);overflow:auto}
+#type-picker::backdrop{background:#19251e66}
+.type-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.type-head h2{margin:0;font-size:19px;letter-spacing:-.025em}
+.type-head p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.type-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.type-options button{min-height:50px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid var(--line);background:var(--canvas);border-radius:10px;font-size:13px;font-weight:650;text-align:left}
+.type-options button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.type-options button svg{width:15px;height:15px}
+/* 카드 정보: 계절은 사진의 모서리, 종류와 컬러는 별도 정렬, 브랜드는 등록된 경우만. */
+.season-label{position:absolute;top:11px;left:10px;font-size:10px;font-weight:650;background:rgb(255 253 249 / 92%);color:var(--ink);border-radius:5px;padding:4px 6px;z-index:1;white-space:nowrap}
+.caption{gap:5px;padding:9px 1px 5px}
+.caption .brand{color:var(--muted);font-size:10px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.caption strong{font-size:14px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.caption .meta{margin-top:1px;gap:6px;align-items:center;font-size:12px;line-height:1.3}
+.caption .meta .type-name{min-width:0;flex:1;overflow-wrap:anywhere}
+.caption .meta .color{max-width:60%;font-size:11px;text-align:right;overflow-wrap:anywhere}
+.photo .garment{transition:transform 260ms cubic-bezier(.2,.8,.2,1)}
+@media(hover:hover){.open:hover .garment{transform:scale(1.045)}}
+.open:active .garment{transform:scale(.97)}
+.add span{transition:background-color 180ms ease,color 180ms ease,transform 160ms ease}
+.add:active span{transform:scale(.9)}
+@keyframes tile-enter{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:none}}
+.item .photo{animation:tile-enter 200ms cubic-bezier(.2,.8,.2,1) both}
+@media(prefers-reduced-motion:reduce){.photo .garment,.add span{transition:none}.item .photo{animation:none}.open:hover .garment,.open:active .garment,.add:active span{transform:none}}
+@media(min-width:768px){.section-head{margin:8px 0 14px}.caption strong{font-size:15px}.caption .brand{font-size:11px}.season-label{padding:5px 7px;font-size:11px}}
+
+/* 타이틀은 접근성 이름으로만 남기고 결과 개수 및 목록 도구를 한 줄에 정리. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.filter-index{margin-top:4px}
+.section-head{margin:8px 0 13px}
+.section-head .result-heading{gap:7px}
+.section-head #count{white-space:nowrap;font-size:12px;font-weight:650;color:var(--ink)}
+.section-head>.toolbar{gap:5px;flex:none}
+.type-trigger{padding:5px 7px;gap:4px}
+@media(max-width:355px){.type-trigger>span{display:none}.section-head>.toolbar{gap:2px}}
+@media(min-width:768px){.filter-index{margin-top:0}.section-head{margin-top:8px}}
+
+/* 작은 필터 선택은 중앙 모달 대신 트리거 바로 아래의 가벼운 메뉴. */
+#type-picker{position:fixed;inset:auto;left:var(--menu-left,16px);top:var(--menu-top,250px);margin:0;width:min(306px,calc(100vw - 32px));max-height:min(340px,calc(100dvh - 32px));padding:8px;border-radius:13px;border:1px solid var(--line);box-shadow:0 10px 28px rgb(37 53 43 / 18%);overflow:auto}
+#type-picker::backdrop{background:transparent}
+#type-picker:popover-open{animation:menu-in 180ms cubic-bezier(.2,.8,.2,1)}
+@keyframes menu-in{from{opacity:0;transform:translateY(-5px) scale(.98)}to{opacity:1;transform:none}}
+.type-head{margin:0 0 2px;padding:0 5px 0 8px;min-height:44px}
+.type-head h2{font-size:13px;font-weight:700}
+.type-head .close-btn{background:transparent;color:var(--muted);width:44px;height:44px}
+.type-head .close-btn svg{width:16px;height:16px}
+.type-options{gap:2px 6px}
+.type-options button{min-height:44px;background:transparent;border:0;border-radius:7px;font-size:13px;padding:8px 11px;gap:4px;font-weight:550}
+.type-options button[aria-pressed=true]{background:var(--sage);color:var(--ink);font-weight:750}
+@media(hover:hover){.type-options button:not([aria-pressed=true]):hover{background:var(--canvas)}}
+.type-trigger[aria-expanded=true]{outline:2px solid var(--accent);outline-offset:1px}
+.type-trigger[aria-expanded=true] svg{transform:rotate(180deg)}
+@media(prefers-reduced-motion:reduce){#type-picker:popover-open{animation:none}}
+
+/* 계절은 옷 종류보다 가볍게, 플래너와 동일한 움직이는 선택 면을 사용한다. */
+.filter-index{margin:4px 0 14px}
+.seasons{padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--surface);gap:0}
+.seasons::before{z-index:-1;inset:3px auto 3px 3px;width:calc((100% - 6px)/5);height:auto;border-radius:8px;background:var(--sage)}
+.seasons button{display:flex;align-items:center;justify-content:center;gap:4px;padding:2px;font-size:12px;height:44px;color:var(--muted)}
+.seasons button svg{width:15px;height:15px;stroke-width:1.6;flex:none}
+.seasons button.active{background:transparent;color:var(--ink);font-weight:750}
+@media(min-width:768px){.seasons button{font-size:13px}.seasons button svg{width:17px;height:17px}}
+
+.item,.item .photo{transition:none;animation:none}
+</style>
+</head>
+<body>
+<nav class="sidebar" aria-label="주요 메뉴"><div class="wordmark">wearroom<i>.</i></div><button>▤　플래너</button><button class="active">▥　옷장</button><button>▱　코디북</button><button>⚙　설정</button></nav>
+<main class="shell">
+  <header class="topbar"><div class="wordmark">wearroom<i>.</i></div><div class="toolbar"><button class="icon-btn round" aria-label="기록"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 9 9m-9-9V5m0 7h7m2-6v6l4 2"/></svg></button><button class="ai"><svg viewBox="0 0 24 24"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>AI 추천</button></div></header>
+  <h1 class="sr-only">내 옷장</h1>
+
+  <section class="filter-index"><div class="seasons" aria-label="계절"><button data-season="전체" aria-pressed="true" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16m-8-8h16"/></svg><span>전체</span></button><button data-season="봄" aria-pressed="false" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8m0 4C6 17 3 12 4 7c6 0 8 4 8 8m0 2c0-5 3-8 8-9 1 5-2 9-8 10"/></svg><span>봄</span></button><button data-season="여름" aria-pressed="false" ><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>여름</span></button><button data-season="가을" aria-pressed="false" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19c7-1 14-7 16-15 1 8-1 16-9 16-4 0-7-3-7-7 0-6 8-8 11-8M3 21l11-11"/></svg><span>가을</span></button><button data-season="겨울" aria-pressed="false" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.4 7l17.2 10M3.4 17 20.6 7M9 4l3 3 3-3m-6 16 3-3 3 3M3 10l4-1V5m14 9-4 1v4M3 14l4 1v4m14-9-4-1V5"/></svg><span>겨울</span></button></div></section><section class="category-shell"><div class="category-header"><span class="filter-label">옷 종류</span><div class="category-arrows"><button id="cat-prev" aria-label="이전 옷 종류"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button id="cat-next" aria-label="다음 옷 종류"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div></div><div class="categories" aria-label="옷 종류"><button class="active" data-category="전체"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>전체</span></button><button  data-category="상의"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4c0 3-8 3-8 0Z"/></svg><span>상의</span></button><button  data-category="하의"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l2 18h-6l-2-11-2 11H4L6 3Zm0 5h12m-6-5v4"/></svg><span>하의</span></button><button  data-category="아우터"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 3-5 5 2 13h5V11h6v10h5l2-13-5-5-5 5-5-5Zm5 5v13"/></svg><span>아우터</span></button><button  data-category="신발"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-4l5 3 3-6 4 7 5 1c2 1 2 3 1 5H3c-1 0-2-1-2-2 0-2 1-3 2-4Zm8 0 2-2m1 4 2-2"/></svg><span>신발</span></button></div></section>
+  <div class="section-head"><div class="result-heading"><h2 class="sr-only">전체 옷장</h2><span id="count">4개의 옷</span><button id="type-trigger" class="type-trigger" popovertarget="type-picker" aria-haspopup="dialog" aria-expanded="false" aria-label="세부 종류 선택" hidden><span>세부 종류</span><strong id="type-value">전체</strong><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button></div><div class="toolbar"><button id="search-toggle" class="icon-btn" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg></button><button class="icon-btn" aria-label="필터"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-5 2v4"/></svg></button><button class="icon-btn primary" aria-label="옷 추가"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div><input id="search" class="search" placeholder="옷 이름 검색" aria-label="옷 이름 검색">
+  <div class="gallery" id="gallery" aria-label="옷 카탈로그"></div>
+</main>
+<nav class="dock" aria-label="모바일 주요 메뉴"><button><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 4h2m2 0h2"/></svg>플래너</button><button class="active"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18M3 14h18"/></svg>옷장</button><button><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m5 17 6-7 4 4 2-3 3 5"/></svg>코디북</button><button><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/></svg>설정</button></nav>
+<div class="selection" id="selection"><span id="selected-count"></span><button id="clear">선택 해제</button></div>
+<div popover="auto" id="type-picker" role="dialog" aria-labelledby="type-title"><div class="type-head"><div><h2 id="type-title">세부 종류 선택</h2></div><button class="close-btn" id="type-close" aria-label="세부 종류 닫기"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="type-options" id="type-options"></div></div><dialog id="focus" aria-labelledby="focus-title">
+ <div class="focus-head"><small>WARDROBE / ITEM</small><button class="close-btn" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+ <div class="focus-main">
+  <div class="focus-image" id="focus-image"></div>
+  <div class="focus-copy"><span class="focus-kicker" id="focus-category"></span><h2 id="focus-title"></h2>
+   <div class="spec"><div><small>색상</small><b id="focus-color"></b></div><div><small>계절</small><b id="focus-season"></b></div></div>
+   <div class="focus-actions"><button class="primary" id="focus-select"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>코디로 선택</button><button id="focus-detail">상세 보기　›</button></div>
+   <div class="focus-nav"><button id="prev" aria-label="이전 옷"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><span id="position"></span><button id="next" aria-label="다음 옷"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
+  </div>
+ </div>
+</dialog>
+<script>
+const data=[
+ {id:0,name:'왁스 코튼 재킷',brand:'FIELD NOTE (예시)',category:'아우터',color:'올리브',swatch:'#555942',season:'가을·겨울',ratio:.80,tile:'#e4e5dc',box:[0,0,627,627]},
+ {id:1,name:'케이블 니트',category:'상의',color:'크림',swatch:'#d9cfaf',season:'겨울',ratio:1.06,tile:'#eee9df',box:[627,0,627,627]},
+ {id:2,name:'울 슬랙스',brand:'STUDIO LABEL (예시)',category:'하의',color:'차콜',swatch:'#434343',season:'가을·겨울',ratio:.76,tile:'#e6e7e2',box:[0,627,627,627]},
+ {id:3,name:'페니 로퍼',category:'신발',color:'브라운',swatch:'#77533a',season:'봄·가을',ratio:1.26,tile:'#eae4da',box:[627,627,627,627]},
+];
+const url='../../.app-storyboard/editorial-ui-implementation/sample-garments.png';
+const pic=item=>'<svg class="garment" viewBox="0 0 627 627" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+item.name+'"><svg width="627" height="627" viewBox="'+item.box.join(' ')+'" overflow="hidden"><image href="'+url+'" width="1254" height="1254"/></svg></svg>';
+const gallery=document.querySelector('#gallery'), modal=document.querySelector('#focus');
+const selected=new Set(); let category='전체',subcategory='전체',season='전체',query='', visible=data,current=null,origin=null; const subMap={'상의':['니트','반팔','긴팔','셔츠','맨투맨','후드'],'하의':['슬랙스','데님','치노 팬츠','반바지'],'아우터':['재킷','코트','패딩','블레이저'],'신발':['로퍼','스니커즈','구두','부츠']};const subName=['재킷','니트','슬랙스','로퍼'];
+const plus='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',check='<svg viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></svg>';
+function render(animate=false){
+ const previous=new Map([...gallery.querySelectorAll('.item')].map(card=>[card.dataset.id,card.getBoundingClientRect()]));
+ visible=data.filter(i=>(category==='전체'||i.category===category)&&(season==='전체'||i.season.includes(season))&&(subcategory==='전체'||subName[i.id]===subcategory)&&i.name.includes(query));
+ document.querySelector('#count').textContent=visible.length+'개의 옷';document.querySelector('.section-head h2').textContent=category==='전체'?'전체 옷장':category+' 옷장';
+ gallery.innerHTML=visible.map(i=>'<article class="item" data-id="'+i.id+'" style="--tile:'+i.tile+';--ratio:'+i.ratio+';--swatch:'+i.swatch+'"><button class="open" aria-label="'+i.name+' 빠른 상세 보기"><span class="photo"><span class="season-label">'+i.season+'</span>'+pic(i)+'</span><span class="caption">'+(i.brand?'<span class="brand">'+i.brand+'</span>':'')+'<strong>'+i.name+'</strong><span class="meta"><span class="type-name">'+subName[i.id]+'</span><span class="color"><span class="dot"></span>'+i.color+'</span></span></span></button><button class="add" aria-label="'+i.name+' 코디 선택" aria-pressed="'+selected.has(i.id)+'"><span>'+(selected.has(i.id)?check:plus)+'</span></button></article>').join('')||'<p class="empty">조건에 맞는 옷이 없어요.</p>';
+ for(const card of gallery.querySelectorAll('.item')){const id=Number(card.dataset.id);card.querySelector('.open').onclick=()=>openFocus(id,card);card.querySelector('.add').onclick=()=>toggle(id)}
+ layout();
+ if(animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+  for(const [index,card] of [...gallery.querySelectorAll('.item')].entries()){
+   const before=previous.get(card.dataset.id),after=card.getBoundingClientRect(),target=card.style.transform;
+   const from=before?'translate('+(before.x-after.x)+'px,'+(before.y-after.y)+'px) '+target:'translateY(7px) '+target;
+   card.animate([{transform:from,opacity:before?1:.25},{transform:target,opacity:1}],{duration:275,delay:before?0:Math.min(index,5)*20,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
+  }
+ }
+}
+function layout(){
+ const cards=[...gallery.querySelectorAll('.item')], cols=innerWidth>=1200?4:innerWidth>=768?3:2,gap=innerWidth>=768?18:12,w=(gallery.clientWidth-(cols-1)*gap)/cols;
+ const heights=Array(cols).fill(0);gallery.style.setProperty('--col',w+'px');
+ for(const card of cards){const col=heights.indexOf(Math.min(...heights));card.style.transform='translate('+col*(w+gap)+'px,'+heights[col]+'px)';heights[col]+=card.offsetHeight+16}
+ gallery.style.height=Math.max(...heights,200)+'px';
+}
+function toggle(id){selected.has(id)?selected.delete(id):selected.add(id);for(const c of gallery.querySelectorAll('.add')){const yes=selected.has(Number(c.closest('.item').dataset.id));c.setAttribute('aria-pressed',yes);c.firstElementChild.innerHTML=yes?check:plus}
+ document.querySelector('#selection').classList.toggle('show',selected.size>0);document.querySelector('#selected-count').textContent=selected.size+'개 선택 중';if(current!==null)updateSelect();
+}
+function updateSelect(){document.querySelector('#focus-select').innerHTML=(selected.has(current)?check+' 선택 해제':plus+' 코디로 선택')}
+function fill(id){current=id;const item=data.find(i=>i.id===id),index=visible.findIndex(i=>i.id===id);document.querySelector('#focus-image').style.setProperty('--tile',item.tile);document.querySelector('#focus-image').innerHTML=pic(item);document.querySelector('#focus-title').textContent=item.name;document.querySelector('#focus-category').textContent=item.category;document.querySelector('#focus-color').textContent=item.color;document.querySelector('#focus-season').textContent=item.season;document.querySelector('#position').textContent=(index+1)+' / '+visible.length;document.querySelector('#prev').disabled=index===0;document.querySelector('#next').disabled=index===visible.length-1;updateSelect()}
+function openFocus(id,card){origin=card.querySelector('.photo');const from=origin.getBoundingClientRect();fill(id);modal.showModal();const to=modal.getBoundingClientRect();
+ if(!matchMedia('(prefers-reduced-motion:reduce)').matches){const dx=from.x+from.width/2-(to.x+to.width/2),dy=from.y+from.height/2-(to.y+to.height/2),scale=Math.min(from.width/to.width,from.height/to.height);modal.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')',opacity:.35},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'})}
+}
+function closeFocus(){modal.close();origin?.closest('button')?.focus({preventScroll:true});current=null}
+modal.querySelector('.close-btn').onclick=closeFocus;
+modal.addEventListener('click',e=>{if(e.target===modal){const b=modal.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeFocus()}});
+modal.addEventListener('cancel',e=>{e.preventDefault();closeFocus()});
+document.querySelector('#prev').onclick=()=>{const i=visible.findIndex(x=>x.id===current);if(i>0)fill(visible[i-1].id)};
+document.querySelector('#next').onclick=()=>{const i=visible.findIndex(x=>x.id===current);if(i<visible.length-1)fill(visible[i+1].id)};
+document.querySelector('#focus-select').onclick=()=>toggle(current);
+document.querySelector('#focus-detail').onclick=()=>{document.querySelector('#focus-detail').textContent='상세 화면 연결 영역'};
+document.querySelector('#clear').onclick=()=>{for(const id of [...selected])toggle(id)};
+const rail=document.querySelector('.categories'),typePicker=document.querySelector('#type-picker'),typeTrigger=document.querySelector('#type-trigger');
+function updateArrows(){document.querySelector('.category-arrows').hidden=rail.scrollWidth<=rail.clientWidth+1;document.querySelector('#cat-prev').disabled=rail.scrollLeft<=1;document.querySelector('#cat-next').disabled=rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-1;}
+document.querySelector('#cat-prev').onclick=()=>rail.scrollBy({left:-180,behavior:'smooth'});document.querySelector('#cat-next').onclick=()=>rail.scrollBy({left:180,behavior:'smooth'});rail.addEventListener('scroll',updateArrows);
+function renderSub(){typeTrigger.hidden=category==='전체';document.querySelector('#type-value').textContent=subcategory;typeTrigger.dataset.active=String(subcategory!=='전체')}
+typeTrigger.onclick=()=>{document.querySelector('#type-title').textContent=category+' 세부 종류';const opts=document.querySelector('#type-options');opts.innerHTML=['전체',...(subMap[category]||[])].map(label=>'<button aria-pressed="'+(label===subcategory)+'"><span>'+label+'</span>'+(label===subcategory?check:'')+'</button>').join('');for(const b of opts.children)b.onclick=()=>{subcategory=b.innerText.trim();renderSub();render();typePicker.hidePopover();typeTrigger.focus()}};
+document.querySelector('#type-close').onclick=()=>{typePicker.hidePopover();typeTrigger.focus()};
+typePicker.addEventListener('beforetoggle',e=>{if(e.newState==='open'){const r=typeTrigger.getBoundingClientRect(),w=Math.min(306,innerWidth-32);typePicker.style.setProperty('--menu-left',Math.min(Math.max(16,r.left),innerWidth-w-16)+'px');typePicker.style.setProperty('--menu-top',Math.min(r.bottom+7,innerHeight-320)+'px')}});
+typePicker.addEventListener('toggle',e=>{typeTrigger.setAttribute('aria-expanded',String(e.newState==='open'));if(e.newState==='open')typePicker.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})});
+for(const [i,button] of [...document.querySelectorAll('.seasons button')].entries())button.onclick=()=>{document.querySelector('.seasons .active').classList.remove('active');for(const tab of document.querySelectorAll('.seasons button'))tab.setAttribute('aria-pressed',String(tab===button));button.classList.add('active');document.querySelector('.seasons').style.setProperty('--season-index',i);season=button.dataset.season;render(true)};
+for(const button of rail.querySelectorAll('button'))button.onclick=()=>{rail.querySelector('.active').classList.remove('active');button.classList.add('active');category=button.dataset.category;subcategory='전체';renderSub();render()};
+window.addEventListener('resize',updateArrows);document.fonts.ready.then(updateArrows);
+document.querySelector('#search-toggle').onclick=()=>{document.querySelector('#search').classList.toggle('visible');document.querySelector('#search').focus()};
+document.querySelector('#search').oninput=e=>{query=e.target.value;render()};
+window.addEventListener('resize',layout);document.fonts.ready.then(layout);render();
+</script>
+</body>
+</html>

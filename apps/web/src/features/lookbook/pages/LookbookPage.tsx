@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Season } from '@closet/types'
 import { X } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -11,15 +12,15 @@ import { CatalogScrollRegion } from '../../../components/CatalogScrollRegion'
 import { CatalogResults } from '../../../components/CatalogResults'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { WardrobeCabinet } from '../../../components/WardrobeCabinet'
-import { useWardrobeTransition } from '../../../hooks/useWardrobeTransition'
 import { WardrobeEmptyStateIllustration } from '../../../components/WardrobeEmptyStateIllustration'
 import { seasonLabels } from '../../../constants/seasons'
 import { getOutfitStyleLabel } from '../../../constants/styleOptions'
 import { useClosetStore } from '../../closet/stores/useClosetStore'
 import { useSavedOutfitQuery } from '../api/lookbookQueries'
-import { LookbookOutfitCard } from '../components/LookbookOutfitCard'
+import { LookbookArchiveGrid } from '../components/LookbookArchiveGrid'
+import { LookbookEditorialGallery } from '../components/LookbookEditorialGallery'
+import { LookbookArchiveFilters } from '../components/LookbookArchiveFilters'
 import { OutfitDetailModal } from '../components/OutfitDetailModal'
-import { OutfitFilterControls } from '../components/OutfitFilterControls'
 import { useOutfitWearSummaries } from '../hooks/useOutfitWearSummaries'
 import { useInfiniteOutfitsQuery, useOutfitFilterOptions } from '../../../lib/catalogQueries'
 import { InfiniteScrollFooter } from '../../../components/InfiniteScrollFooter'
@@ -35,8 +36,11 @@ import { WearHistoryCard } from '../../wear-history/components/WearHistoryCard'
 import { WearHistoryRecords } from '../../wear-history/components/WearHistoryRecords'
 import type { WearHistoryGroup } from '../../wear-history/types'
 import { temperatureRanges } from '../../wear-history/utils/temperatureHistory'
+import { PlannerOutfitAssignmentDialog } from '../../plan/components/PlannerOutfitAssignmentDialog'
+import { getSavedOutfitItems } from '../utils/savedOutfitItems'
+import type { SavedOutfit } from '../types'
 
-/** 저장 코디를 조건별로 보여준다. 기존 코디 링크는 목록의 필터나 페이지에 관계없이 해당 상세를 연다. */
+/** 저장 코디의 필터·조회 결과를 Masonry와 화보에서 공유한다. 기존 코디 링크·상세·날짜 배정 경로는 유지한다. */
 export function LookbookPage() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -50,6 +54,11 @@ export function LookbookPage() {
   const settledSearch = useDebouncedValue(searchQuery)
   const [selectedOutfitId, setSelectedOutfitId] = useState<string | null>(null)
   const [selectedWearGroup, setSelectedWearGroup] = useState<WearHistoryGroup | null>(null)
+  const pageRef = useRef<HTMLElement>(null)
+  const galleryTrigger = useRef<HTMLElement | null>(null)
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false)
+  const [galleryOutfitId, setGalleryOutfitId] = useState('')
+  const [assignmentOutfitId, setAssignmentOutfitId] = useState<string | null>(null)
   const linkedOutfitId = searchParams.get('outfit') ?? ''
   const linkedPreviewAssetId = linkedOutfitId && searchParams.get('preview') === 'open'
     ? searchParams.get('previewAssetId')
@@ -79,7 +88,6 @@ export function LookbookPage() {
   const outfits = outfitsQuery.data?.pages.flatMap((page) => page.items) ?? []
   const isWaitingForOutfits = outfitsQuery.isPending || outfitsQuery.isPlaceholderData
   const isSearchPending = searchQuery !== settledSearch || outfitsQuery.isPlaceholderData
-  const wardrobeTransition = useWardrobeTransition(isWaitingForOutfits || (outfitsQuery.isFetching && outfits.length === 0))
   const filterOptions = useOutfitFilterOptions()
   const totalCount = filterOptions.data?.totalCount ?? outfitsQuery.data?.pages[0]?.totalCount ?? 0
   const activeOutfitId = linkedOutfitId || selectedOutfitId
@@ -99,6 +107,37 @@ export function LookbookPage() {
   const colorOptions = filterOptions.data?.colors ?? []
   const searchTokens = createOutfitSearchTokens(searchQuery)
   const visibleOutfits = outfits
+  const resultKey = JSON.stringify([activeSeason, activeStyle, activeColor, settledSearch, sortOrder, selectedItemIds, viewMode])
+  const galleryDisabled = isWearFiltered || isWaitingForOutfits || isSearchPending || visibleOutfits.length === 0
+  const galleryVisible = isGalleryOpen && !isWearFiltered && visibleOutfits.length > 0
+  const activeGalleryId = visibleOutfits.some((outfit) => outfit.id === galleryOutfitId) ? galleryOutfitId : visibleOutfits[0]?.id ?? ''
+  const assignmentOutfit = visibleOutfits.find((outfit) => outfit.id === assignmentOutfitId)
+  const assignmentItems = assignmentOutfit ? getSavedOutfitItems(assignmentOutfit, items) : []
+  const countLabel = isWearFiltered
+    ? wearHistory.isPending ? '불러오는 중' : `${wearHistory.data?.pages[0]?.totalCount ?? 0}개의 코디`
+    : isWaitingForOutfits || isSearchPending ? '불러오는 중' : `${outfitsQuery.data?.pages[0]?.totalCount ?? 0}개의 코디`
+  const galleryFilterLabel = [activeSeason ? seasonLabels[activeSeason] : '전체 계절',
+    activeStyle === 'all' ? '전체 스타일' : getOutfitStyleLabel(activeStyle), activeColor, settledSearch.trim()].filter(Boolean).join(' · ')
+
+  /** 현재 조회 결과만 화보로 탐색하고, 상세와 날짜 배정은 기존 다이얼로그에 위임한다. */
+  const openGallery = () => {
+    if (galleryDisabled) return
+    galleryTrigger.current = pageRef.current?.querySelector<HTMLElement>('.lookbook-archive-gallery-button') ?? null
+    setGalleryOutfitId(activeGalleryId)
+    setIsGalleryOpen(true)
+  }
+
+  /** 배경의 inert가 해제된 프레임에 화보 진입 버튼으로 돌아간다. */
+  const closeGallery = () => {
+    setIsGalleryOpen(false)
+    requestAnimationFrame(() => galleryTrigger.current?.focus({ preventScroll: true }))
+  }
+
+  const openGalleryAssignment = (outfit: SavedOutfit) => {
+    const outfitItems = getSavedOutfitItems(outfit, items)
+    if (outfitItems.length !== outfit.layers.length || outfitItems.length === 0 || outfitItems.some((item) => item.archivedAt)) return
+    setAssignmentOutfitId(outfit.id)
+  }
   const clearCompletedPreviewParams = (params: URLSearchParams) => {
     for (const key of ['preview', 'previewAssetId', 'previewItems', 'previewStyle']) params.delete(key)
   }
@@ -168,8 +207,13 @@ export function LookbookPage() {
   }
 
   return (
-    <section className="lookbook-page">
+    <section ref={pageRef} className="lookbook-page" inert={galleryVisible}>
+      <LookbookArchiveFilters activeSeason={activeSeason} activeStyle={activeStyle}
+        isSearchOpen={isSearchOpen} searchQuery={searchQuery} styleOptions={visibleStyleOptions}
+        onSeasonChange={setActiveSeason} onStyleChange={setActiveStyle} onSearchChange={setSearchQuery}
+        onOpenGallery={openGallery} galleryDisabled={galleryDisabled} />
       <LookbookPageHeader
+        countLabel={countLabel}
         isSearchOpen={isSearchOpen}
         onToggleSearch={toggleSearch}
         onCreate={() => navigate('/lookbook/new')}
@@ -190,19 +234,6 @@ export function LookbookPage() {
           </div>
         )
       )}
-
-      <OutfitFilterControls
-        activeSeason={activeSeason}
-        activeStyle={activeStyle}
-        isSearchOpen={isSearchOpen}
-        searchQuery={searchQuery}
-        styleOptions={visibleStyleOptions}
-        onSeasonChange={(season) => {
-          if (season !== activeSeason || wardrobeTransition.phase !== 'idle') wardrobeTransition.changeSeason(() => setActiveSeason(season))
-        }}
-        onStyleChange={setActiveStyle}
-        onSearchChange={setSearchQuery}
-      />
 
       {selectedItemIds.length > 0 && (
         <div className="mt-4 flex items-center gap-3 rounded-2xl border border-accent/30 bg-accent/5 px-4 py-3">
@@ -231,7 +262,8 @@ export function LookbookPage() {
       >
         {isWearFiltered ? <WardrobeCabinet
           label={temperatureFilter?.label ?? '입었던 코디'}
-          countLabel={wearHistory.isPending ? '불러오는 중' : `${wearHistory.data?.pages[0]?.totalCount ?? 0}개의 코디`}
+          countLabel={countLabel}
+          showToolbar={false}
         >
           {wearHistory.isPending || searchQuery !== settledSearch ? <CatalogCardSkeletonGrid variant="outfit" />
             : wearHistory.isError && !wearGroups.length ? <div role="alert" className="py-10 text-center text-sm">
@@ -244,19 +276,18 @@ export function LookbookPage() {
           {wearGroups.length > 0 && <InfiniteScrollFooter hasNextPage={wearHistory.hasNextPage}
             isFetching={wearHistory.isFetchingNextPage} isError={wearHistory.isFetchNextPageError} onLoadMore={wearHistory.fetchNextPage} />}
         </WardrobeCabinet> : <WardrobeCabinet
-          key={activeSeason ?? 'all'}
           label={activeSeason ? `${seasonLabels[activeSeason]}에 입을 코디` : '모아둔 코디'}
-          countLabel={outfitsQuery.isPending ? '불러오는 중' : `${outfitsQuery.data?.pages[0]?.totalCount ?? 0}개의 코디`}
-          phase={wardrobeTransition.phase}
+          countLabel={countLabel}
+          showToolbar={false}
           isContentLoading={isSearchPending}
         >
           <CatalogResults
-            resultKey={JSON.stringify([activeSeason, activeStyle, activeColor, settledSearch, sortOrder, selectedItemIds, viewMode])}
+            resultKey={resultKey}
             isPending={isWaitingForOutfits || searchQuery !== settledSearch}
-            animate={wardrobeTransition.phase === 'idle'}
+            animate={false}
           >
           {outfitsQuery.isPending ? (
-            <CatalogCardSkeletonGrid variant="outfit" featured />
+            <CatalogCardSkeletonGrid variant="outfit" archive />
           ) : outfitsQuery.isError && outfits.length === 0 ? (
             <div role="alert" className="mt-6 rounded-3xl border border-line bg-surface p-6 text-center">
               <p>코디북을 불러오지 못했어요.</p>
@@ -290,20 +321,9 @@ export function LookbookPage() {
               )}
             </div>
           ) : visibleOutfits.length > 0 ? (
-            <div className="lookbook-cover-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
-              {visibleOutfits.map((outfit, index) => (
-                <LookbookOutfitCard
-                  key={outfit.id}
-                  outfit={outfit}
-                  items={items}
-                  viewMode={viewMode}
-                  order={index + 1}
-                  featured={index === 0}
-                  wearSummary={wearSummaries.get(outfit.id)}
-                  onSelect={setSelectedOutfitId}
-                />
-              ))}
-            </div>
+            <LookbookArchiveGrid outfits={visibleOutfits} items={items} viewMode={viewMode}
+              wearSummaries={wearSummaries} onSelect={setSelectedOutfitId} resultKey={resultKey}
+              seasonKey={activeSeason ?? 'all'} isPending={isWaitingForOutfits || searchQuery !== settledSearch} />
           ) : (
             <div className="mt-6 rounded-3xl border border-dashed border-line px-6 py-12 text-center">
               <WardrobeEmptyStateIllustration
@@ -352,10 +372,20 @@ export function LookbookPage() {
           />
         )}
       </CatalogScrollRegion>
+      {galleryVisible && <LookbookEditorialGallery outfits={visibleOutfits} items={items} viewMode={viewMode}
+        wearSummaries={wearSummaries} activeId={activeGalleryId} onActiveChange={setGalleryOutfitId}
+        onClose={closeGallery} onDetail={(outfit) => setSelectedOutfitId(outfit.id)} onAssign={openGalleryAssignment}
+        isCovered={Boolean(selectedOutfit || assignmentOutfit)} totalCount={outfitsQuery.data?.pages[0]?.totalCount ?? visibleOutfits.length}
+        hasNextPage={Boolean(outfitsQuery.hasNextPage)} isFetchingNextPage={outfitsQuery.isFetchingNextPage}
+        isFetchNextPageError={outfitsQuery.isFetchNextPageError} onLoadMore={() => { void outfitsQuery.fetchNextPage() }}
+        filterLabel={galleryFilterLabel} />}
+      {galleryVisible && assignmentOutfit && createPortal(<PlannerOutfitAssignmentDialog outfit={assignmentOutfit}
+        items={assignmentItems} trapFocus onClose={() => setAssignmentOutfitId(null)} />, document.body)}
       {selectedOutfit && (
         <OutfitDetailModal
           key={selectedOutfit.id}
           outfit={selectedOutfit}
+          trapFocus={galleryVisible}
           wearSummary={wearSummaries.get(selectedOutfit.id)}
           items={items}
           completedPreview={linkedPreviewAssetId ? {

@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 22,
-    backgroundColor: wearroomColors.sage,
+    backgroundColor: wearroomColors.soft,
   },
   iconText: {
     color: wearroomColors.accent,

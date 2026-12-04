@@ -6,6 +6,8 @@ interface WardrobeCabinetProps {
   children: ReactNode
   label: string
   countLabel: string
+  /** 목록 밖의 고정 도구 행에 제목과 개수를 표시하는 화면에서는 내부 도구 행을 생략한다. */
+  showToolbar?: boolean
   phase?: WardrobeTransitionPhase
   /** 종류 변경 시 목록 영역에만 적용할 이동 효과. */
   contentClassName?: string
@@ -13,30 +15,33 @@ interface WardrobeCabinetProps {
   isContentLoading?: boolean
 }
 
-/** 옷장·코디북의 제목·개수와 목록을 표시한다. 계절 전환에만 문을 닫았다 열며, 검색·필터 전환에서 새 목록을 기다리는 동안 이전 목록 조작을 막고 작은 로딩 아이콘을 표시한다. */
+/** 옷장·코디북의 제목·개수와 목록을 표시한다. 문 전환을 사용하는 화면만 phase를 전달하고, 새 목록을 기다리는 동안 이전 목록 조작을 막는다. */
 export function WardrobeCabinet({
   children,
   label,
   countLabel,
-  phase = 'idle',
+  showToolbar = true,
+  phase,
   contentClassName = '',
   isContentLoading = false,
 }: WardrobeCabinetProps) {
-  const transitioning = phase !== 'idle'
+  const transitioning = phase !== undefined && phase !== 'idle'
   const closed = phase === 'closing' || phase === 'waiting'
 
   return (
     <section className="wardrobe-cabinet" aria-label={label}>
-      <div className="wardrobe-cabinet-toolbar">
+      {showToolbar && <div className="wardrobe-cabinet-toolbar">
         <h2 className="min-w-0 truncate text-sm font-medium">{label}</h2>
         <p className="shrink-0 text-xs text-muted" aria-live="polite">{countLabel}</p>
-      </div>
+      </div>}
       <div className="wardrobe-cabinet-stage" data-door-state={closed ? 'closed' : 'open'} data-phase={phase}>
         <div className={`wardrobe-cabinet-contents ${contentClassName}`} inert={closed || isContentLoading} aria-busy={transitioning || isContentLoading}>
           {children}
         </div>
-        <span className="wardrobe-door wardrobe-door-left" aria-hidden="true" />
-        <span className="wardrobe-door wardrobe-door-right" aria-hidden="true" />
+        {phase !== undefined && <>
+          <span className="wardrobe-door wardrobe-door-left" aria-hidden="true" />
+          <span className="wardrobe-door wardrobe-door-right" aria-hidden="true" />
+        </>}
         {(phase === 'waiting' || isContentLoading) && (
           <span className="wardrobe-door-loading" role="status" aria-label="목록 불러오는 중">
             <LoaderCircle size={18} strokeWidth={1.5} className="motion-safe:animate-spin" aria-hidden="true" />

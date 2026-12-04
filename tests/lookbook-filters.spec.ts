@@ -4,7 +4,7 @@ import { createOutfit, createWardrobeItem, expect, test } from './support/fixtur
 test.use({ reducedMotion: 'reduce' })
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-  test(`${viewport.width}px: 코디북 제목 옆 필터에서 정렬·색상을 고르고 기존 계절·스타일·보기를 유지한다`, async ({ page, mockApi }) => {
+  test(`${viewport.width}px: 코디북 목록 도구의 필터에서 정렬·색상을 고르고 기존 계절·스타일·보기를 유지한다`, async ({ page, mockApi }) => {
     await page.setViewportSize(viewport)
     mockApi.wardrobeItems = [
       createWardrobeItem(),
@@ -22,7 +22,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     })
     await page.goto('/lookbook?view=items')
     await page.getByRole('radiogroup', { name: '계절 필터' }).getByRole('radio', { name: '봄' }).click()
-    await page.locator('[aria-label="코디 스타일 필터"]').getByRole('button', { name: '캐주얼', exact: true }).click()
+    await page.getByRole('button', { name: '스타일 전체', exact: true }).click()
+    await page.getByRole('dialog', { name: '스타일 선택' }).getByRole('button', { name: '캐주얼', exact: true }).click()
     const trigger = page.getByRole('button', { name: '코디북 필터', exact: true })
     await expect(page.getByRole('switch', { name: 'AI 룩북으로 보기' })).toHaveCount(0)
     await expect(trigger.locator('xpath=ancestor::header')).toHaveCount(1)

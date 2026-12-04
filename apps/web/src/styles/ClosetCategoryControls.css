@@ -1,0 +1,323 @@
+/* 옷장 전용 필터 표현: 공용 계절 선택기와 코디 매칭의 기존 디자인은 유지한다. */
+.studio-segmented.closet-season-tabs {
+  background: var(--color-surface);
+}
+
+.studio-segmented.closet-season-tabs::before {
+  background: var(--color-sage);
+}
+
+.studio-segmented.closet-season-tabs > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.studio-segmented.closet-season-tabs > button > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.studio-segmented.closet-season-tabs > button[aria-checked='true'] {
+  color: var(--color-ink);
+  font-weight: 750;
+}
+
+.studio-segmented.closet-season-tabs > button[aria-checked='true']:focus-visible {
+  outline-color: var(--color-accent);
+}
+
+.closet-category-rail {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.closet-category-heading {
+  display: flex;
+  min-height: 18px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+
+.closet-category-arrows {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  gap: 3px;
+}
+
+.closet-category-rail:has(.closet-category-arrows) .closet-category-scroll {
+  margin-inline-end: 96px;
+}
+
+.closet-category-arrows > button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  color: var(--color-accent);
+}
+
+.closet-category-arrows > button:disabled {
+  opacity: .3;
+}
+
+.closet-category-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 2px;
+}
+
+.closet-category-tabs {
+  display: flex;
+  width: max-content;
+  gap: 7px;
+}
+
+.closet-category-tabs > button,
+.closet-category-placeholder {
+  display: flex;
+  min-width: 59px;
+  min-height: 57px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+  transition: color var(--studio-motion), background-color var(--studio-motion), border-color var(--studio-motion);
+}
+
+.closet-category-tabs > button[aria-pressed='true'] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.closet-category-tabs > button:focus-visible,
+.closet-category-arrows > button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.closet-category-tabs > button[aria-pressed='true']:focus-visible {
+  outline-color: var(--color-surface);
+}
+
+.closet-category-placeholder {
+  background: color-mix(in srgb, var(--color-line) 40%, transparent);
+}
+
+.closet-subcategory-trigger {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border: 1px solid var(--color-line);
+  border-radius: 9px;
+  background: var(--color-surface);
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.closet-subcategory-trigger > .closet-subcategory-label,
+.closet-subcategory-trigger > svg {
+  flex: none;
+}
+
+.closet-subcategory-trigger > strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--color-ink);
+}
+
+.closet-subcategory-trigger[data-active='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-sage);
+}
+
+.closet-subcategory-trigger:focus-visible,
+.closet-subcategory-trigger[aria-expanded='true'] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.closet-subcategory-trigger > svg {
+  transition: transform var(--studio-motion) var(--studio-ease);
+}
+
+.closet-subcategory-trigger[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+.closet-subcategory-trigger:disabled {
+  opacity: .5;
+}
+
+.closet-subcategory-popover {
+  position: fixed;
+  z-index: 110;
+  width: min(306px, calc(100vw - 32px));
+  max-height: min(340px, calc(100dvh - 32px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  border: 1px solid var(--color-line);
+  border-radius: 13px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--color-ink) 18%, transparent);
+  transform-origin: top;
+  animation: closet-subcategory-enter 180ms var(--studio-ease);
+}
+
+.closet-subcategory-popover[data-direction='above'] {
+  transform-origin: bottom;
+}
+
+.closet-subcategory-popover > header {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 2px;
+  padding: 0 0 0 8px;
+}
+
+.closet-subcategory-popover > header > h2 {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.closet-subcategory-popover > header > button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--color-muted);
+}
+
+.closet-subcategory-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 6px;
+}
+
+.closet-subcategory-options > button {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 11px;
+  border-radius: 7px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.closet-subcategory-options > button > svg {
+  flex: none;
+}
+
+.closet-subcategory-options > button[aria-pressed='true'] {
+  background: var(--color-sage);
+  color: var(--color-ink);
+  font-weight: 750;
+}
+
+.closet-subcategory-popover button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+@keyframes closet-subcategory-enter {
+  from { opacity: 0; transform: translateY(-5px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (hover: hover) {
+  .closet-category-tabs > button[aria-pressed='false']:hover,
+  .closet-subcategory-options > button[aria-pressed='false']:hover,
+  .closet-subcategory-popover > header > button:hover {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+  }
+}
+
+@media (min-width: 768px) {
+  .studio-segmented.closet-season-tabs {
+    max-width: 520px;
+  }
+
+  .studio-segmented.closet-season-tabs > button {
+    font-size: 13px;
+  }
+
+  .studio-segmented.closet-season-tabs > button > svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .closet-category-tabs > button,
+  .closet-category-placeholder {
+    min-width: 76px;
+    min-height: 62px;
+  }
+
+  .closet-category-arrows {
+    top: 32px;
+  }
+
+  .closet-category-rail {
+    max-width: 680px;
+  }
+}
+
+@media (max-width: 355px) {
+  .closet-subcategory-trigger > .closet-subcategory-label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .closet-category-tabs > button,
+  .closet-subcategory-trigger > svg {
+    transition: none;
+  }
+
+  .closet-subcategory-popover {
+    animation: none;
+  }
+}

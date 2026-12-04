@@ -42,6 +42,7 @@ test.describe('옷장', () => {
 
     await page.goto('/closet')
     await page.getByRole('button', { name: '테스트 셔츠 옷 상세 보기' }).click()
+    await page.getByRole('dialog', { name: '옷 빠른 보기' }).getByRole('button', { name: '상세 보기', exact: true }).click()
     await expect(page.getByRole('dialog', { name: '테스트 셔츠 상세' })).toBeVisible()
 
     await page.getByRole('button', { name: '옷 정보 수정' }).click()
@@ -208,6 +209,7 @@ test.describe('옷장', () => {
 
     await page.goto('/closet')
     await page.getByRole('button', { name: '테스트 셔츠 옷 상세 보기' }).click()
+    await page.getByRole('dialog', { name: '옷 빠른 보기' }).getByRole('button', { name: '상세 보기', exact: true }).click()
     await page.getByRole('button', { name: '옷장에서 삭제', exact: true }).click()
     const confirm = page.getByRole('alertdialog', { name: '옷장에서 삭제할까요?' })
     await expect(confirm).toBeVisible()
@@ -231,6 +233,7 @@ test.describe('옷장', () => {
     await page.getByRole('button', { name: '삭제할 셔츠 코디로 선택' }).click()
     await expect(page.getByRole('button', { name: '선택한 옷 모두 해제' })).toBeVisible()
     await page.getByRole('button', { name: '삭제할 셔츠 옷 상세 보기' }).click()
+    await page.getByRole('dialog', { name: '옷 빠른 보기' }).getByRole('button', { name: '상세 보기', exact: true }).click()
     await page.getByRole('button', { name: '옷장에서 삭제', exact: true }).click()
     await page.getByRole('alertdialog', { name: '옷장에서 삭제할까요?' }).getByRole('button', { name: '옷장에서 삭제' }).click()
     await expect(page).toHaveURL('/closet')

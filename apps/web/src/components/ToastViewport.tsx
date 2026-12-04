@@ -4,15 +4,15 @@ import { useUiStore } from '../stores/useUiStore'
 const toastStyles = {
   info: {
     icon: Info,
-    className: 'border-line bg-surface text-ink',
+    className: 'bg-sage text-ink',
   },
   success: {
     icon: CheckCircle2,
-    className: 'border-line bg-sage text-ink',
+    className: 'bg-success-soft text-success',
   },
   error: {
     icon: XCircle,
-    className: 'border-danger/20 bg-danger-soft text-danger',
+    className: 'bg-danger-soft text-danger',
   },
 }
 
@@ -22,7 +22,7 @@ export function ToastViewport() {
 
   return (
     <div
-      className="pointer-events-none fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 z-[200] grid gap-2 md:right-6 md:bottom-6 md:left-auto md:w-[min(360px,calc(100vw-48px))]"
+      className="pointer-events-none fixed inset-x-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-[200] mx-auto grid max-w-[360px] gap-2 md:right-6 md:left-auto md:mx-0 md:w-[min(360px,calc(100vw-48px))]"
       aria-live="polite"
       aria-atomic="false"
     >
@@ -32,19 +32,21 @@ export function ToastViewport() {
 
         return (
           <div
-            className={`${toast.isLeaving ? 'toast-leave' : 'toast-enter'} pointer-events-auto flex items-start gap-3 rounded-2xl border p-4 shadow-lg ${style.className}`}
+            className={`${toast.isLeaving ? 'toast-leave' : 'toast-enter'} pointer-events-auto flex items-center gap-2.5 rounded-[16px] bg-ink py-1.5 pr-1.5 pl-3 text-surface shadow-lg`}
             role={toast.variant === 'error' ? 'alert' : 'status'}
             key={toast.id}
           >
-            <Icon size={19} className="mt-0.5 shrink-0" />
-            <p className="min-w-0 flex-1 text-sm leading-6">{toast.message}</p>
+            <span className={`grid size-8 shrink-0 place-items-center rounded-full ${style.className}`} aria-hidden="true">
+              <Icon size={18} strokeWidth={2} />
+            </span>
+            <p className="min-w-0 flex-1 py-2 text-[13px] font-medium leading-5 [overflow-wrap:anywhere]">{toast.message}</p>
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
-              className="shrink-0 rounded-full p-1 opacity-60 hover:opacity-100"
+              className="grid size-11 shrink-0 place-items-center rounded-full text-surface/70 hover:bg-surface/10 hover:text-surface focus-visible:outline-surface"
               aria-label="알림 닫기"
             >
-              <X size={15} />
+              <X size={17} />
             </button>
           </div>
         )

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ImagePlus } from 'lucide-react'
 import type {
   ClothingCategory,
@@ -14,7 +14,6 @@ import { CatalogResults } from '../../../components/CatalogResults'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { SeasonFilter } from '../../../components/SeasonFilter'
 import { WardrobeCabinet } from '../../../components/WardrobeCabinet'
-import { useWardrobeTransition } from '../../../hooks/useWardrobeTransition'
 import { WardrobeEmptyStateIllustration } from '../../../components/WardrobeEmptyStateIllustration'
 import { seasonLabels } from '../../../constants/seasons'
 import { useUiStore } from '../../../stores/useUiStore'
@@ -26,6 +25,9 @@ import { ClosetCategoryFilter } from '../components/ClosetCategoryFilter'
 import { ClosetFilters } from '../components/ClosetFilters'
 import { ClosetFilterSelection } from '../components/ClosetFilterSelection'
 import { ClosetItemCard } from '../components/ClosetItemCard'
+import { ClosetItemFocus } from '../components/ClosetItemFocus'
+import { ClosetMasonryGrid } from '../components/ClosetMasonryGrid'
+import { ClosetSubcategoryPicker } from '../components/ClosetSubcategoryPicker'
 import { ClosetMultiSelectBar } from '../components/ClosetMultiSelectBar'
 import { ClosetPageHeader } from '../components/ClosetPageHeader'
 import { WardrobeRediscoveryButton } from '../components/WardrobeRediscoveryButton'
@@ -40,7 +42,7 @@ import { getWardrobeBrandKey } from '../utils/wardrobeBrands'
 import { readWardrobeFilterSelection, toggleWardrobeFilterSelection, writeWardrobeFilterSelection, type WardrobeFilterSelection } from '../utils/wardrobeFilters'
 import { createOutfitComposerPath } from '../../lookbook/utils/outfitComposerNavigation'
 
-/** 옷장 메뉴 → 옷 목록. 계절·카테고리는 상단에 유지하고 제목 옆 필터에서 색상·브랜드·태그를 복수 선택한다. 선택 칩은 URL 순서대로 가로로 쌓으며 목록 조회·사진 추가·코디 선택을 연결한다. */
+/** 옷장 목록의 계절·종류·검색 조건은 URL에 유지한다. Masonry에서 옷을 빠르게 탐색하고 별도 선택·상세 편집·사진 추가로 이어진다. */
 export function ClosetPage() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -83,6 +85,8 @@ export function ClosetPage() {
     }
   }, [location.hash, location.pathname, location.search, navigate, openWardrobePhotoPicker])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [focusedItem, setFocusedItem] = useState<{ id: string; originRect: DOMRect } | null>(null)
+  const focusTriggerRef = useRef<HTMLButtonElement>(null)
   // 목록 필터와 무관한 Store의 삭제·초기화에만 선택을 맞춰, 보관 삭제한 옷이 슬롯을 차지하지 않게 한다.
   useEffect(() => useClosetStore.subscribe((state) => {
     const remainingIds = new Set(state.items.map((item) => item.id))
@@ -120,6 +124,8 @@ export function ClosetPage() {
   const sortOrder = searchParams.get('sort') === 'oldest' ? 'oldest' : 'latest'
 
   const filterOptions = useWardrobeFilterOptions(activeCategory, activeSubcategory)
+  // 세부 종류를 선택한 뒤에도 같은 대분류의 다른 세부 종류로 바로 바꿀 수 있게 한다.
+  const categoryOptions = useWardrobeFilterOptions(activeCategory, null)
   const wardrobeItemsQuery = useInfiniteWardrobeQuery({
     category: activeCategory, subcategory: activeSubcategory,
     season: activeSeason, colors: selectedColors, tags: selectedTags, brandNames: selectedBrands, includeUnbranded,
@@ -134,16 +140,16 @@ export function ClosetPage() {
       : matchCount === 0)
   const isWaitingForItems = wardrobeItemsQuery.isPending || wardrobeItemsQuery.isPlaceholderData
   const isSearchPending = searchQuery !== settledSearch || wardrobeItemsQuery.isPlaceholderData
-  const wardrobeTransition = useWardrobeTransition(isWaitingForItems || (wardrobeItemsQuery.isFetching && filteredItems.length === 0))
+  const resultKey = JSON.stringify([activeCategory, activeSubcategory, activeSeason, filterSelection, settledSearch, sortOrder])
   const filterTransition = useClosetFilterTransition(
     JSON.stringify([activeCategory, activeSubcategory]),
     isWaitingForItems || filterOptions.isPlaceholderData,
   )
   const availableCategories = (Object.keys(closetCategoryLabels) as ClothingCategory[])
-    .filter((category) => filterOptions.data?.categories.includes(category))
+    .filter((category) => categoryOptions.data?.categories.includes(category))
   const availableColors = filterOptions.data?.colors ?? []
   const availableTags = filterOptions.data?.tags ?? []
-  const availableSubcategories = filterOptions.data?.subcategories ?? []
+  const availableSubcategories = categoryOptions.data?.subcategories ?? []
 
   const updateFilterParam = (key: string, value: string | null) => {
     setSearchParams(
@@ -237,8 +243,19 @@ export function ClosetPage() {
   }
 
   const handleItemClick = (itemId: string) => {
+    setFocusedItem(null)
     const query = searchParams.toString()
     navigate(`/closet/${itemId}${query ? `?${query}` : ''}`)
+  }
+
+  const openItemFocus = (itemId: string, trigger: HTMLButtonElement) => {
+    focusTriggerRef.current = trigger
+    setFocusedItem({ id: itemId, originRect: (trigger.querySelector('.collection-photo') ?? trigger).getBoundingClientRect() })
+  }
+
+  const closeItemFocus = () => {
+    setFocusedItem(null)
+    window.requestAnimationFrame(() => focusTriggerRef.current?.focus({ preventScroll: true }))
   }
 
   const toggleItemSelection = (item: WardrobeItem) => {
@@ -323,37 +340,12 @@ export function ClosetPage() {
         aria-label="카메라로 옷 사진 촬영"
       />
 
-      <ClosetPageHeader
-        addButtonRef={addButtonRef}
-        analyzingCount={analyzingCount}
-        isSearchOpen={isSearchOpen}
-        onToggleSearch={toggleSearch}
-        onAddItem={openPicker}
-        filterControl={<ClosetFilters
-          selection={filterSelection}
-          colors={availableColors}
-          tags={availableTags}
-          isLoading={filterOptions.isPending}
-          sortOrder={sortOrder}
-          onToggle={toggleDetailFilter}
-          onBrandDeleted={handleSelectedBrandDeleted}
-          onSortChange={(order) => updateFilterParam('sort', order === 'oldest' ? 'oldest' : null)}
-          onReset={resetDetailFilters}
-        />}
-      />
-      <WardrobePhotoAnalysisStatus canOpenFailureDialog={isWardrobeList && pickerStep === 'closed'} />
-      <CatalogSearchField
-        isOpen={isSearchOpen}
-        value={searchQuery}
-        onChange={(query) => updateFilterParam('q', query)}
-        label="옷장 검색어"
-        placeholder="이름, 브랜드, 종류, 색상 검색"
-      />
       <SeasonFilter
-        className="mt-6"
+        presentation="closet"
+        className="mt-1"
         value={activeSeason}
         onChange={(season) => {
-          if (season !== activeSeason || wardrobeTransition.phase !== 'idle') wardrobeTransition.changeSeason(() => updateFilterParam('season', season))
+          if (season !== activeSeason) updateFilterParam('season', season)
         }}
       />
       <div
@@ -361,33 +353,67 @@ export function ClosetPage() {
       >
         <div className="closet-filter-row mt-2 flex min-h-10 items-center gap-2">
           <ClosetCategoryFilter
+            presentation="catalog"
             className="min-w-0 flex-1"
             category={activeCategory}
             subcategory={activeSubcategory}
             availableCategories={availableCategories}
             availableSubcategories={availableSubcategories}
-            isLoading={filterOptions.isPending}
+            isLoading={categoryOptions.isPending}
             onCategoryChange={(category) => changeFilter(category, null)}
             onSubcategoryChange={(subcategory) =>
               changeFilter(activeCategory, subcategory)
             }
           />
         </div>
+        <ClosetPageHeader
+          addButtonRef={addButtonRef}
+          analyzingCount={analyzingCount}
+          isSearchOpen={isSearchOpen}
+          onToggleSearch={toggleSearch}
+          onAddItem={openPicker}
+          countLabel={wardrobeItemsQuery.isPending ? '불러오는 중' : `${matchCount}개의 옷`}
+          subcategoryControl={activeCategory && <ClosetSubcategoryPicker
+            category={activeCategory}
+            value={activeSubcategory}
+            options={availableSubcategories}
+            disabled={categoryOptions.isPending || categoryOptions.isPlaceholderData}
+            onChange={(subcategory) => changeFilter(activeCategory, subcategory)}
+          />}
+          filterControl={<ClosetFilters
+            selection={filterSelection}
+            colors={availableColors}
+            tags={availableTags}
+            isLoading={filterOptions.isPending}
+            sortOrder={sortOrder}
+            onToggle={toggleDetailFilter}
+            onBrandDeleted={handleSelectedBrandDeleted}
+            onSortChange={(order) => updateFilterParam('sort', order === 'oldest' ? 'oldest' : null)}
+            onReset={resetDetailFilters}
+          />}
+        />
+        <WardrobePhotoAnalysisStatus canOpenFailureDialog={isWardrobeList && pickerStep === 'closed'} />
+        <CatalogSearchField
+          isOpen={isSearchOpen}
+          value={searchQuery}
+          onChange={(query) => updateFilterParam('q', query)}
+          label="옷장 검색어"
+          placeholder="이름, 브랜드, 종류, 색상 검색"
+        />
         <ClosetFilterSelection selection={filterSelection} colors={availableColors} onToggle={toggleDetailFilter} label="적용한 옷장 필터" />
 
         <CatalogScrollRegion label="옷장 목록" resetKey={searchParams.toString()}>
           <WardrobeCabinet
-            key={activeSeason ?? 'all'}
             label={activeSeason ? `${seasonLabels[activeSeason]}에 입는 옷` : '전체 옷장'}
             countLabel={wardrobeItemsQuery.isPending ? '불러오는 중' : `${matchCount}개의 옷`}
-            phase={wardrobeTransition.phase}
+            showToolbar={false}
             contentClassName={filterTransition.contentClassName}
             isContentLoading={filterTransition.phase === 'waiting' || isSearchPending}
           >
             <CatalogResults
-              resultKey={JSON.stringify([activeCategory, activeSubcategory, activeSeason, filterSelection, settledSearch, sortOrder])}
+              resultKey={resultKey}
               isPending={isWaitingForItems || searchQuery !== settledSearch}
-              animate={wardrobeTransition.phase === 'idle' && filterTransition.phase === 'idle'}
+              animate={filteredItems.length === 0 && filterTransition.phase === 'idle'}
             >
             {(searchQuery.trim() || selectedTags.length > 0) && (wardrobeItemsQuery.isPending || filteredItems.length > 0) && (
               <p className="mt-4 px-1 text-xs font-bold text-muted">
@@ -413,19 +439,18 @@ export function ClosetPage() {
               </div>
             ) : filteredItems.length > 0 ? (
               <>
-                <div
-                  className="wardrobe-item-grid grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4"
-                >
+                <ClosetMasonryGrid resultKey={resultKey} seasonKey={activeSeason ?? 'all'}
+                  isPending={isWaitingForItems || searchQuery !== settledSearch} animate={filterTransition.phase === 'idle'}>
                   {filteredItems.map((item) => (
                     <ClosetItemCard
                       item={item}
                       isSelected={selectedIds.includes(item.id)}
-                      onOpen={() => handleItemClick(item.id)}
+                      onOpen={(trigger) => openItemFocus(item.id, trigger)}
                       onToggleSelection={() => toggleItemSelection(item)}
                       key={item.id}
                     />
                   ))}
-                </div>
+                </ClosetMasonryGrid>
               </>
             ) : (
               <div
@@ -500,6 +525,17 @@ export function ClosetPage() {
       </div>
 
       {showRediscovery && <WardrobeRediscoveryButton />}
+
+      {isWardrobeList && focusedItem && filteredItems.some((item) => item.id === focusedItem.id) && <ClosetItemFocus
+        items={filteredItems}
+        activeItemId={focusedItem.id}
+        originRect={focusedItem.originRect}
+        selectedIds={selectedIds}
+        onChangeItem={(id) => setFocusedItem((current) => current && { ...current, id })}
+        onToggleSelection={toggleItemSelection}
+        onOpenDetail={handleItemClick}
+        onClose={closeItemFocus}
+      />}
 
       {selectedIds.length > 0 && (
         <ClosetMultiSelectBar

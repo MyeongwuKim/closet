@@ -4,9 +4,11 @@
 
 [App.tsx](../../apps/native/src/App.tsx)는 Expo·React Native 앱의 권한 안내·인증·연결 오류·메인 화면을 전환한다. 초기 화면 준비와 스플래시 해제를 연결하며, 로그인 후 [NativeWebViewScreen.tsx](../../apps/native/src/components/native-webview/NativeWebViewScreen.tsx)가 웹 번들을 표시한다.
 
-WebView 로딩은 옷장을 첫 프레임부터 iOS 스플래시와 같은 전체 창 중앙에 배치한다. WebView와 로딩 안내·진행률은 세이프 영역을 기준으로 배치한다. 로그인 확인에서 측정한 하단 안전 영역 여백을 WebView 로딩 안내에 전달해, 새 Safe Area의 여백이 늦게 적용되어도 워드마크와 안내의 위치가 바뀌지 않게 한다. 이전 측정값이 없거나 창 높이가 달라졌거나 오류 화면이면 해당 화면의 Safe Area를 사용한다.
+브랜드는 웹과 동일한 Espresso × Washed Red를 사용한다. [wearroomTheme.ts](../../apps/native/src/theme/wearroomTheme.ts)의 의미별 색상과 [Expo 앱 설정](../../apps/native/app.json)의 정적 시작 화면·앱 아이콘을 기준으로 한다. SVG 원본에서 내보낸 PNG를 앱 자산으로 사용한다. 아이콘은 워시드 레드 바탕의 에스프레소 옷걸이이며, 적응형 Android 아이콘은 별도의 전경 자산을 사용한다.
 
-iOS 런치 화면은 옷장 이미지를 창 중앙에 놓는다. 로그인과 WebView 로딩 화면도 안전 영역의 창 좌표를 빼서 같은 중앙에 첫 이미지를 놓고, 좌표와 닫힌 이미지가 준비된 프레임에서 런치 화면을 닫는다.
+정적 시작 화면은 에스프레소 배경 중앙의 280pt 로고 캔버스(`studio-rail-splash.png`)다. 로그인 준비 및 WebView 로딩에서도 [WardrobeProgressHero.tsx](../../apps/native/src/components/wardrobe/WardrobeProgressHero.tsx)의 동일 자산을 창 중앙에 배치하며, 이미지와 좌표가 준비된 프레임에서 시작 화면을 닫는다. 옷걸이 영역은 작게 회전하고 워드마크는 고정한다. 준비가 끝나면 추가 대기 시간 없이 화면 전환을 시작하며 동작 감소 설정에서는 모션을 생략한다.
+
+WebView 및 로딩 안내·진행률은 세이프 영역을 기준으로 배치한다. 로그인 확인에서 측정한 하단 안전 영역 여백을 WebView 로딩 안내에 전달해 새 Safe Area 적용이 늦어도 안내의 위치가 바뀌지 않게 한다. 이전 측정값이 없거나 창 높이가 달라졌거나 오류 화면이면 해당 화면의 Safe Area를 사용한다. 로그인·오류 복구 화면은 밝은 캔버스로 표시한다.
 
 [sync-web-build.mjs](../../apps/native/scripts/sync-web-build.mjs)는 웹 빌드에서 `apps/native/src/generated/webBundle.ts`를 생성한다. WebView의 기준 주소는 `https://closet.native/`다. 웹 개발 서버와 앱 안의 번들은 별개이며, `pnpm native:web:sync`는 번들 생성 후 실행 앱을 다시 불러온다.
 

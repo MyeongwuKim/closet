@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wearroom. / 브랜드 컬러 비교</title>
+<style>
+@font-face{font-family:Pretendard;src:url("../../../apps/web/node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+:root{--paper:#f8f5ef;--ink:#252824;--muted:#5c625d;--line:#d9d8d1;--surface:#fffdf9}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px Pretendard,-apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:1200px;margin:auto;padding:30px 24px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.eyebrow{font:700 12px Georgia,serif;letter-spacing:.07em;color:var(--muted)}
+h1{font-size:32px;letter-spacing:-.035em;margin:6px 0}
+header p{margin:0;color:var(--muted);line-height:1.5}
+.controls{display:flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:11px;background:var(--surface);flex:none}
+.controls button{border:0;background:transparent;color:var(--muted);min-height:44px;padding:0 14px;border-radius:8px;font:650 13px Pretendard;cursor:pointer}
+.controls button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+button:focus-visible{outline:2px solid #365d46;outline-offset:2px}
+.variants{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:17px;margin-top:24px}
+article{min-width:0}
+h2{font-size:17px;letter-spacing:-.025em;margin:0 0 5px;color:var(--brand)}
+h2 span{font-size:10px;color:var(--muted);font-weight:650;margin-left:5px}
+.note{font-size:12px;line-height:1.4;color:var(--muted);min-height:34px;margin:0 0 11px}
+.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:0 0 12px}
+.swatch{display:grid;gap:4px;font-size:9px;color:var(--muted);min-width:0;text-align:left}
+.swatch i{height:34px;border:1px solid #00000014;border-radius:5px;display:block;background:var(--swatch)}
+.swatch b{font-size:9px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.swatch label{font-size:10px}
+.icon-row{display:flex;gap:10px;align-items:center;margin:0 0 12px}
+.icon{display:grid;place-items:center;width:64px;height:64px;border:1px solid #0000000f;border-radius:22%;color:var(--brand);background:var(--soft)}
+.icon svg{width:68%;height:68%}
+.icon-row p{font-size:12px;color:var(--muted);margin:0;line-height:1.5}
+.wordmark{font:bold 27px/1 Georgia,serif;letter-spacing:-1.25px;color:inherit}
+.wordmark span{color:var(--soft)}
+.frame{position:relative;border:1px solid var(--line);border-radius:26px;overflow:hidden;width:100%;aspect-ratio:390/844;background:var(--paper)}
+.frame>img{width:100%;height:100%;display:block;object-fit:cover;object-position:top}
+.splash{display:none;position:absolute;inset:0;background:var(--brand);color:var(--surface);place-items:center}
+.splash .lockup{display:grid;justify-items:center;gap:16px;transform:translateY(-6px)}
+.lockup svg{width:82px;height:82px}
+.splash .indicator{position:absolute;bottom:8px;width:31%;height:3px;border-radius:4px;left:50%;transform:translateX(-50%);background:var(--soft);opacity:.75}
+[data-view=splash] .frame img{visibility:hidden}
+[data-view=splash] .splash{display:grid}
+.contrast{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.5}
+.references{border-top:1px solid var(--line);margin-top:22px;padding-top:13px;color:var(--muted);font-size:12px;line-height:1.65}
+.references a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+@media(max-width:900px){header{align-items:flex-start;flex-direction:column}.variants{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){main{padding:20px 14px}.variants{grid-template-columns:1fr;max-width:390px;margin:18px auto}.frame{border-radius:30px}.note{min-height:0}.swatch i{height:42px}.swatch b{font-size:12px}.swatch label{font-size:12px}}
+</style>
+</head>
+<body><main>
+<header><div><div class="eyebrow">WEARROOM / PALETTE STUDIES</div><h1>같은 옷장, 다른 분위기.</h1><p>같은 옷 사진과 실제 화면 구조를 유지한 네 가지 색상 비교. C안 옷걸이 로고를 공통으로 사용했어요.</p></div><div class="controls" role="group" aria-label="비교할 화면"><button data-view="closet" aria-pressed="true">옷장</button><button data-view="planner" aria-pressed="false">플래너</button><button data-view="splash" aria-pressed="false">정적 스플래시</button></div></header>
+<div class="variants" id="variants" data-view="closet"></div>
+<div class="references"><b>팔레트 참고</b>　<a href="https://huegrove.com/palette/sage-garden/" target="_blank" rel="noreferrer">Sage Garden</a> · <a href="https://paletoo.com/learn/neutral-color-palette" target="_blank" rel="noreferrer">Charcoal &amp; Ivory</a> · <a href="https://colorswoop.com/palette/beige-and-navy/" target="_blank" rel="noreferrer">Beige &amp; Navy</a> · <a href="https://huegrove.com/palettes/" target="_blank" rel="noreferrer">Vintage Rose</a><br>참고 팔레트의 조합과 명도 관계를 웨어룸에 맞게 재구성했으며, 기존 크림 캔버스와 옷 사진의 색은 동일하게 유지했습니다. 아래 대비 수치는 지정된 텍스트와 캔버스의 조합에 한합니다.</div>
+</main>
+<script>
+const palettes=[
+{id:'forest',title:'01. Forest',tag:'현재',note:'자연스럽고 차분한 패션 스튜디오.',ink:'#25352B',accent:'#365D46',soft:'#E2EBDF'},
+{id:'charcoal',title:'02. Charcoal',tag:'',note:'미니멀한 패션 매거진, 중립적인 인상.',ink:'#292A2C',accent:'#53504E',soft:'#E7E4DE'},
+{id:'navy',title:'03. Navy',tag:'',note:'정돈된 도시 감성, 세련된 스타일 아카이브.',ink:'#25364B',accent:'#3E5674',soft:'#E1E8F1'},
+{id:'burgundy',title:'04. Burgundy',tag:'',note:'따뜻한 개성과 클래식한 브랜드 무드.',ink:'#472C37',accent:'#754654',soft:'#ECDEE3'},
+];
+const paper='#F8F5EF';
+const mark='<svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M60 43v-5c0-8 11-8 11-18a11 11 0 0 0-22 0"/><path d="m60 43-38 30q-5 4-1 9 2 2 5 2h68q3 0 5-2 4-5-1-9L60 43Z"/></g><circle cx="102" cy="92" r="5" fill="currentColor"/></svg>';
+const relLum=hex=>{const c=hex.slice(1).match(/.{2}/g).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722};
+const ratio=(fg,bg)=>((Math.max(relLum(fg),relLum(bg))+.05)/(Math.min(relLum(fg),relLum(bg))+.05)).toFixed(1);
+function swatch(color,label){return '<div class="swatch"><i style="--swatch:'+color+'"></i><b>'+color+'</b><label>'+label+'</label></div>'}
+document.querySelector('#variants').innerHTML=palettes.map(p=>'<article data-palette="'+p.id+'" style="--brand:'+p.ink+';--soft:'+p.soft+'"><h2>'+p.title+(p.tag?'<span>'+p.tag+'</span>':'')+'</h2><p class="note">'+p.note+'</p><div class="swatches">'+swatch(p.ink,'브랜드')+swatch(p.accent,'강조')+swatch(p.soft,'선택 면')+swatch(paper,'캔버스')+'</div><div class="icon-row"><div class="icon">'+mark+'</div><p>C안 앱 아이콘<br>같은 마크·다른 컬러</p></div><div class="frame"><img src="'+p.id+'-closet.png" alt="'+p.title+' 옷장 화면"><div class="splash"><div class="lockup">'+mark+'<div class="wordmark">wearroom<span>.</span></div></div><div class="indicator"></div></div></div><p class="contrast">잉크·캔버스 '+ratio(p.ink,paper)+':1　강조·캔버스 '+ratio(p.accent,paper)+':1</p></article>').join('');
+for(const button of document.querySelectorAll('.controls button'))button.onclick=()=>{for(const b of document.querySelectorAll('.controls button'))b.setAttribute('aria-pressed',String(b===button));const mode=button.dataset.view;const variants=document.querySelector('#variants');variants.dataset.view=mode;if(mode!=='splash')for(const article of variants.children){const img=article.querySelector('img');img.src=article.dataset.palette+'-'+mode+'.png';img.alt=article.dataset.palette+' '+mode+' 화면'}};
+</script>
+</body></html>

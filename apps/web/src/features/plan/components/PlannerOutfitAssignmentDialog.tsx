@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { useUiStore } from '../../../stores/useUiStore'
+import { trapDialogFocus } from '../../../lib/dialogFocus'
 import type { OutfitWardrobeItem, SavedOutfit } from '../../lookbook/types'
 import { usePlannerEntriesQuery } from '../api/plannerQueries'
 import { createMonthCalendar, formatMonthKey } from '../data/weeklyPlan'
@@ -13,7 +14,7 @@ const monthLabel = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'l
 const dateLabel = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' })
 
 /** 코디북에서 선택한 코디의 배정일을 고르고 플래너의 기존 교체·착용 보호를 적용한다. */
-export function PlannerOutfitAssignmentDialog({ outfit, items, onClose }: { outfit: SavedOutfit; items: OutfitWardrobeItem[]; onClose: () => void }) {
+export function PlannerOutfitAssignmentDialog({ outfit, items, onClose, trapFocus = false }: { outfit: SavedOutfit; items: OutfitWardrobeItem[]; onClose: () => void; trapFocus?: boolean }) {
   const today = useKoreaPlannerToday()
   const [date, setDate] = useState(today)
   const [month, setMonth] = useState(today.slice(0, 7))
@@ -50,6 +51,7 @@ export function PlannerOutfitAssignmentDialog({ outfit, items, onClose }: { outf
     <div className="option-picker-backdrop fixed inset-0 z-[115] flex items-center justify-center bg-ink/40 px-4 py-6"
       onMouseDown={(event) => { if (event.target === event.currentTarget && !isLocked) onClose() }}>
       <section role="dialog" aria-modal="true" aria-labelledby={titleId} inert={Boolean(replacement)}
+        onKeyDown={trapFocus ? (event) => { if (event.currentTarget.contains(event.target as Node)) trapDialogFocus(event, event.currentTarget) } : undefined}
         className="option-picker-enter max-h-[calc(100dvh-3rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-line bg-surface p-4 shadow-2xl sm:p-5">
         <h2 id={titleId} className="text-lg font-semibold">플래너에 담기</h2>
         <p className="mt-1 break-words text-sm text-muted">{outfit.name}</p>

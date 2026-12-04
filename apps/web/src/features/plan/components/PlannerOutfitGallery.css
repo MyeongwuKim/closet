@@ -69,3 +69,27 @@
 .planner-picker-facet { min-width: 0; }
 .planner-picker-facet[data-active='true'] button[aria-haspopup='dialog'] { border-color: var(--color-accent); background: var(--color-sage); }
 @media (min-width: 768px) { .planner-picker-facets { width: min(100%, 340px); } }
+
+/* 기온 필터가 한 줄 추가되거나 화면이 짧으면 썸네일을 위한 세로 공간을 확보한다. */
+@media (max-height: 850px) {
+  .planner-day-picker-content[data-has-weather='true'] .planner-picker-track {
+    min-height: 226px;
+    height: clamp(226px, 31dvh, 320px);
+  }
+}
+@media (max-height: 760px) {
+  .planner-day-picker-content .planner-picker-track {
+    min-height: 220px;
+    height: clamp(220px, 33dvh, 260px);
+  }
+}
+
+/* 목록을 스크롤한 뒤에도 같은 위치에서 갤러리로 돌아갈 수 있다. 선택 카드는 이동 중 다른 카드보다 앞에 둔다. */
+.planner-picker-gallery[data-view='list'] .planner-picker-gallery-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--color-canvas);
+}
+.planner-picker-list-card { scroll-margin-top: 44px; }
+.planner-picker-list-card[data-picker-focused='true'] { z-index: 2; }

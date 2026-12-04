@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Check, ChevronLeft, ChevronRight, GalleryHorizontal, Grid2X2 } from 'lucide-react'
 import type { WardrobeItem } from '@closet/types'
 import { formatSeasonLabels } from '../../../constants/seasons'
@@ -8,6 +8,7 @@ import { OutfitWearStatus } from '../../lookbook/components/OutfitWearStatus'
 import type { OutfitWearSummary } from '../../lookbook/hooks/useOutfitWearSummaries'
 import type { SavedOutfit } from '../../lookbook/types'
 import { PlannerOutfitThumbnailRail } from './PlannerOutfitThumbnailRail'
+import { usePlannerOutfitViewMotion } from '../hooks/usePlannerOutfitViewMotion'
 import './PlannerOutfitGallery.css'
 
 interface PlannerOutfitGalleryProps {
@@ -22,7 +23,7 @@ interface PlannerOutfitGalleryProps {
 
 /** 날짜에 담을 후보를 사진 중심으로 비교한다. 탐색과 날짜 배정은 별개이며 부모의 확인 버튼만 실제 저장을 실행한다. */
 export function PlannerOutfitGallery({ outfits, items, focusedId, onFocus, isAssigned, wearSummaries, disabled }: PlannerOutfitGalleryProps) {
-  const [mode, setMode] = useState<'gallery' | 'list'>('gallery')
+  const { mode, rootRef, toggleMode } = usePlannerOutfitViewMotion(focusedId)
   const gestureStart = useRef<{ x: number; y: number } | null>(null)
   const index = Math.max(0, outfits.findIndex((outfit) => outfit.id === focusedId))
   const focused = outfits[index]
@@ -44,11 +45,11 @@ export function PlannerOutfitGallery({ outfits, items, focusedId, onFocus, isAss
   )
 
   return (
-    <section className="planner-picker-gallery" aria-label="코디 탐색">
+    <section ref={rootRef} className="planner-picker-gallery" data-view={mode} aria-label="코디 탐색">
       <div className="planner-picker-gallery-toolbar">
         <span><strong>모아둔 코디</strong> <span className="text-muted">{outfits.length}개</span></span>
         <button type="button" className="planner-picker-mode-button" disabled={disabled}
-          onClick={() => setMode((current) => current === 'gallery' ? 'list' : 'gallery')}>
+          onClick={toggleMode}>
           {mode === 'gallery' ? <Grid2X2 size={17} aria-hidden="true" /> : <GalleryHorizontal size={17} aria-hidden="true" />}
           {mode === 'gallery' ? '목록 보기' : '갤러리 보기'}
         </button>
@@ -74,7 +75,7 @@ export function PlannerOutfitGallery({ outfits, items, focusedId, onFocus, isAss
             {[-1, 0, 1].map((offset) => {
               const outfit = outfits[index + offset]
               if (!outfit) return null
-              return <article key={outfit.id} className="planner-picker-cover" data-position={offset === 0 ? 'center' : offset < 0 ? 'previous' : 'next'} aria-hidden={offset !== 0 || undefined}>
+              return <article key={outfit.id} className="planner-picker-cover" data-picker-outfit-id={outfit.id} data-picker-focused={offset === 0 ? true : undefined} data-position={offset === 0 ? 'center' : offset < 0 ? 'previous' : 'next'} aria-hidden={offset !== 0 || undefined}>
                 <OutfitCardVisual outfit={outfit} items={items} className="planner-picker-cover-visual aspect-[4/5]" />
                 {caption(outfit, index + offset, true)}
               </article>
@@ -87,6 +88,7 @@ export function PlannerOutfitGallery({ outfits, items, focusedId, onFocus, isAss
       </> : (
         <div className="planner-picker-list" aria-label="코디 목록">
           {outfits.map((outfit, number) => <button type="button" key={outfit.id} className="planner-picker-list-card"
+            data-picker-outfit-id={outfit.id} data-picker-focused={outfit.id === focused.id ? true : undefined}
             aria-pressed={outfit.id === focused.id} disabled={disabled} onClick={() => onFocus(outfit.id)}>
             <OutfitCardVisual outfit={outfit} items={items} className="planner-picker-list-visual aspect-[4/5]" />
             {outfit.id === focused.id && <span className="planner-picker-check"><Check size={15} aria-hidden="true" /></span>}

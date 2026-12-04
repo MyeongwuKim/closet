@@ -40,6 +40,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
     await page.goto('/closet')
     await page.getByRole('button', { name: 'B 코트 옷 상세 보기' }).click()
+    await page.getByRole('dialog', { name: '옷 빠른 보기' }).getByRole('button', { name: '상세 보기', exact: true }).click()
     await page.getByRole('button', { name: '옷장에서 삭제', exact: true }).click()
     await page.getByRole('alertdialog', { name: '옷장에서 삭제할까요?' }).getByRole('button', { name: '옷장에서 삭제', exact: true }).click()
     await expect(page).toHaveURL('/closet')
@@ -49,7 +50,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const card = page.getByRole('button', { name: /^ABC 코디 코디 상세 보기(?:, 삭제된 옷 포함)?$/ })
     await expect(card.getByRole('img', { name: 'B 코트', exact: true })).toHaveAttribute('src', coatImage)
     await expect(card.getByText('삭제된 옷', { exact: true })).toBeVisible()
-    await expect(card.getByText('3개 아이템', { exact: true })).toBeVisible()
+    await expect(card.getByText('3벌', { exact: true })).toBeVisible()
     await expect(card.getByText('17℃에 입었어요', { exact: true })).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath(`lookbook-archived-items-${viewport.width}.png`), animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

@@ -20,7 +20,7 @@ export function AppHeader({ actions }: AppHeaderProps) {
   return (
     <header className="studio-app-header bg-canvas text-ink">
       <div className="app-header-content mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-8">
-        <NavLink to="/plan" className="studio-brand font-editorial" aria-label="wearroom 플래너">wearroom<span className="text-accent">.</span></NavLink>
+        <NavLink to="/plan" className="studio-brand font-editorial" aria-label="wearroom 플래너">wearroom<span className="text-brand-secondary-ink">.</span></NavLink>
         <div className="flex items-center gap-2 sm:gap-4">
           <nav
             className="studio-desktop-nav hidden items-center gap-2 text-sm font-medium md:flex"

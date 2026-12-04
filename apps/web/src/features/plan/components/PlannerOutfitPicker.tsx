@@ -1,3 +1,4 @@
+import { CheckboxField } from '../../../components/CheckboxField'
 import { CollectionSearchButton } from '../../../components/CollectionSearchButton'
 import { OptionPickerField } from '../../../components/OptionPickerField'
 import { useEffect, useState } from 'react'
@@ -7,7 +8,6 @@ import {
   ArrowRight,
   ChevronLeft,
   Images,
-  Thermometer,
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { seasonLabels, seasonOptions } from '../../../constants/seasons'
@@ -272,15 +272,9 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
           </div>
         </div>
         {todayTemperature != null && (
-          <button
-            type="button"
-            aria-pressed={weatherFilterActive}
-            onClick={() => setFilterByWeather(!weatherFilterActive)}
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-medium ${weatherFilterActive ? 'border-accent bg-sage text-ink' : 'border-line bg-surface text-muted'}`}
-          >
-            <Thermometer size={16} aria-hidden="true" />
+          <CheckboxField checked={weatherFilterActive} onChange={setFilterByWeather} disabled={isOutfitChangePending}>
             오늘 기온 · 평균 {Math.round(todayTemperature)}℃
-          </button>
+          </CheckboxField>
         )}
       </div>
       <OutfitFilterControls
@@ -369,8 +363,9 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
         </div>
       </header>
 
-      <div className={`min-h-0 flex-1 overflow-y-auto px-4 sm:px-6 ${dayEntry ? 'py-5' : 'py-3'}`}>
-        <div className={dayEntry ? "mx-auto max-w-4xl" : "planner-week-editor-content mx-auto"}>
+      <div data-planner-picker-scroll className={`min-h-0 flex-1 overflow-y-auto px-4 sm:px-6 ${dayEntry ? 'overflow-x-hidden py-5' : 'py-3'}`}>
+        <div className={dayEntry ? "planner-day-picker-content mx-auto max-w-4xl" : "planner-week-editor-content mx-auto"}
+          data-has-weather={dayEntry && todayTemperature != null ? true : undefined}>
           {!dayEntry && <>
             <PlannerWeeklyDateStrip entries={entries} items={items} activeDate={activeWeekDate} assignedDate={assignedWeekDate}
               disabled={isOutfitChangePending} onSelect={selectWeekDate} />
@@ -389,16 +384,10 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
               <h2 className="text-xl font-semibold">
                 {`${formattedDay}에 ${confirmWorn || isWearConfirmed ? '입은' : '넣을'} 코디`}
               </h2>
-              {(isWearConfirmed || confirmWorn) && <p className="mt-1 text-sm text-muted">
-                {isWearConfirmed ? '실제로 입은 코디가 기록되어 있어요.' : '코디를 고르면 착용 기록으로 저장해요.'}
-              </p>}
+              {isWearConfirmed && <p className="mt-1 text-sm text-muted">실제로 입은 코디가 기록되어 있어요.</p>}
             </div>
             {filterTools}
           </div>}
-
-          {dayEntry && !isWearConfirmed && activeEntry && outfits.length > 0 && <PlannerSaveIntent date={activeEntry.date} today={today}
-            confirmWorn={confirmWorn} disabled={isOutfitChangePending}
-            onChange={(value) => setSaveIntent({ date: activeEntry.date, confirmWorn: value })} />}
 
           {dayEntry && (isWearConfirmed ? (
             <div className="mt-5 rounded-3xl border border-line bg-surface p-5">
@@ -443,13 +432,19 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
       )}
       {dayEntry && !isWearConfirmed && focusedOutfit && (
         <footer className="shrink-0 border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <div className="mx-auto flex max-w-xl items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <span className="block text-xs text-muted">선택한 코디</span>
-              <strong className="block truncate text-sm">{focusedOutfit.name}</strong>
+          <div className="mx-auto flex max-w-xl flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="min-w-0 flex-1 basis-36">
+              <strong className="block truncate text-sm" title={focusedOutfit.name}>{focusedOutfit.name}</strong>
+              {/* 이미 입은 경우에만 예정 대신 착용을 함께 기록한다. 미래 날짜는 선택할 수 없다. */}
+              {dayEntry.date <= today ? (
+                <CheckboxField checked={confirmWorn} disabled={isOutfitChangePending}
+                  onChange={(value) => setSaveIntent({ date: dayEntry.date, confirmWorn: value })}>
+                  이미 입었어요
+                </CheckboxField>
+              ) : <span className="block text-xs text-muted">선택한 코디</span>}
             </div>
             <button type="button" disabled={isOutfitChangePending} onClick={() => void chooseOutfit(focusedOutfit)}
-              className="min-h-12 shrink-0 rounded-xl bg-accent px-5 text-sm font-bold text-white disabled:opacity-50">
+              className="min-h-12 max-w-full shrink-0 rounded-xl bg-accent px-4 text-sm font-bold text-white disabled:opacity-50">
               {isSavingDay ? '저장 중…' : confirmWorn ? '착용 기록 저장' : `${formattedDay}에 담기`}
             </button>
           </div>

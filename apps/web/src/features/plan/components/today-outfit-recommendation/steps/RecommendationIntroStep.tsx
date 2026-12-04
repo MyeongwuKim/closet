@@ -31,7 +31,7 @@ export function RecommendationIntroStep({
         label={`${dayLabel} 날씨로 바로 추천`}
         adLabel="광고 보고 추천받기"
         onClick={onRecommendWithWeather}
-        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-3 text-sm font-bold text-white transition hover:bg-accent/90"
+        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-secondary px-4 py-3 text-sm font-bold text-ink transition hover:bg-brand-secondary-soft"
       >
         <Sparkles size={17} />
       </AiCreditActionButton>

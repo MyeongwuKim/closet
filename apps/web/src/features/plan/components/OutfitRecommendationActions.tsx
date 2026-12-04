@@ -40,7 +40,7 @@ export function OutfitRecommendationActions({ placement = 'floating', showHistor
           type="button"
           onMouseEnter={() => historyIconRef.current?.startAnimation()} onMouseLeave={() => historyIconRef.current?.stopAnimation()}
           onClick={() => { historyIconRef.current?.startAnimation(); setIsHistoryOpen(true) }}
-          className={`flex items-center justify-center rounded-full border border-line bg-surface text-ink transition hover:border-ink focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 ${inHeader ? 'size-10' : 'size-12 shadow-[0_8px_24px_rgba(27,27,24,0.12)]'}`}
+          className={`flex items-center justify-center rounded-full border border-line bg-surface text-brand-secondary-ink transition hover:border-brand-secondary-ink focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 ${inHeader ? 'size-10' : 'size-12 shadow-[0_8px_24px_rgba(27,27,24,0.12)]'}`}
           aria-label="AI 코디 추천 기록 열기"
           title="추천 기록"
           aria-expanded={isHistoryOpen}
@@ -52,7 +52,7 @@ export function OutfitRecommendationActions({ placement = 'floating', showHistor
           type="button"
           onMouseEnter={() => recommendationIconRef.current?.startAnimation()} onMouseLeave={() => recommendationIconRef.current?.stopAnimation()}
           onClick={() => { recommendationIconRef.current?.startAnimation(); setIsRecommendationOpen((current) => !current) }}
-          className={isDecision ? 'today-decision-button' : `flex items-center justify-center rounded-full bg-accent text-surface transition hover:bg-ink ${inHeader ? 'h-10 gap-1.5 px-3' : 'size-12 shadow-[0_8px_24px_rgba(41,59,49,0.18)] md:w-auto md:gap-2 md:px-4'}`}
+          className={isDecision ? 'today-decision-button' : `flex items-center justify-center rounded-full bg-brand-secondary text-ink transition hover:bg-brand-secondary-soft ${inHeader ? 'h-10 gap-1.5 px-3' : 'size-12 shadow-lg shadow-ink/15 md:w-auto md:gap-2 md:px-4'}`}
           data-change={isDecision && isChange || undefined}
           aria-label={tomorrowDate ? "내일 코디 추천" : isDecision && isChange ? "AI 코디 변경" : "AI 코디 추천"}
           aria-expanded={isRecommendationOpen}

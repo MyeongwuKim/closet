@@ -1,5 +1,6 @@
 import type { Season } from '@closet/types'
 import type { ReactNode } from 'react'
+import { CheckboxField } from '../../../components/CheckboxField'
 import { seasonOptions } from '../../../constants/seasons'
 import type { getOutfitItemFilterOptions } from '../utils/outfitItemFilters'
 import './OutfitItemBrowser.css'
@@ -111,13 +112,13 @@ export function OutfitWardrobeFilters({
 
           <div>
             <p className="px-0.5 text-[10px] font-bold text-muted">최근 착용 · 오늘 기준</p>
-            <div className="mt-1.5">
-              <FilterChip
-                active={hideRecentlyWorn}
-                onClick={() => onHideRecentlyWornChange(!hideRecentlyWorn)}
+            <div className="mt-0.5">
+              <CheckboxField
+                checked={hideRecentlyWorn}
+                onChange={onHideRecentlyWornChange}
               >
                 최근 {recentWearDays}일 입은 옷 숨기기
-              </FilterChip>
+              </CheckboxField>
             </div>
           </div>
 

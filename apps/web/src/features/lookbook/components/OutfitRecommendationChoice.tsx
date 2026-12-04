@@ -106,7 +106,7 @@ export function OutfitRecommendationChoice({
           adLabel="광고 보고 사용권 얻기"
           onClick={onRecommend}
           autoFocus
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-black text-white disabled:opacity-60"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-secondary px-4 text-xs font-black text-ink disabled:opacity-60"
         >
           <Sparkles size={16} aria-hidden="true" />
         </AiCreditActionButton>

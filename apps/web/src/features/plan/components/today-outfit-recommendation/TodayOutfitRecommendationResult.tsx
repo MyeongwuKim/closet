@@ -78,7 +78,7 @@ function RecommendationRefreshLoading({
       </div>
 
       <div className="min-w-0 flex-1">
-        <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-1 text-[10px] font-black text-accent">
+        <span className="inline-flex items-center gap-1 rounded-full bg-brand-secondary-soft px-2 py-1 text-[10px] font-black text-brand-secondary-ink">
           <Sparkles size={11} /> {seasonLabels[season]} · {colorScheme === 'auto' ? '옷장 추천' : getColorSchemeLabel(colorScheme)}
         </span>
         <h2 className="mt-2 text-sm leading-5 font-semibold tracking-[-0.02em]">
@@ -321,7 +321,7 @@ export function TodayOutfitRecommendationResult({
             adLabel="광고 보고 다른 추천"
             onClick={actions.requestAnotherRecommendation}
             disabled={recommendationQuery.isFetching || !hasOtherCombination || isSaving}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-3 text-xs font-bold disabled:opacity-50"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-secondary-soft bg-brand-secondary-soft px-3 py-3 text-xs font-bold text-brand-secondary-ink disabled:opacity-50"
           >
             <RefreshCw
               className={recommendationQuery.isFetching ? 'animate-spin' : ''}
@@ -332,7 +332,7 @@ export function TodayOutfitRecommendationResult({
             type="button"
             onClick={() => void lookbookOffer.apply({ items: recommendation.items, name: formatRecommendationHeadline(recommendation.headline), season })}
             disabled={recommendationQuery.isFetching || isSaving}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-[var(--studio-signal)] px-3 py-3 text-sm font-bold text-ink disabled:opacity-50"
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-3 text-sm font-bold text-surface disabled:opacity-50"
           >
             {isSaving ? (
               <LoaderCircle className="animate-spin" size={16} />

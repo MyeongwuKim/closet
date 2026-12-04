@@ -75,7 +75,7 @@ export function PlanDayRowContent({
           {entry.title || '코디 미정'}
         </strong>
         <span className="plan-week-caption-status">
-          {entry.wornAt && <Check className="shrink-0 text-accent" size={12} aria-hidden="true" />}
+          {entry.wornAt && <Check className="shrink-0 text-success" size={12} aria-hidden="true" />}
           <span className="truncate">{entry.wornAt ? '착용 완료' : entry.outfitId ? '착용 확인 전' : '저장된 코디 없음'}</span>
           {entry.outfitId && (entry.occasion || entry.weather) && (
             <span className="plan-week-caption-context truncate"> · {[entry.occasion, entry.weather].filter(Boolean).join(' · ')}</span>

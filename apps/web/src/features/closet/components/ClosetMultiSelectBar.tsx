@@ -73,7 +73,7 @@ export function ClosetMultiSelectBar({
           onClick={onSendToLookbook}
           className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-3 text-sm font-bold transition ${
             isReady
-              ? 'bg-accent text-white shadow-[0_8px_22px_rgba(240,90,60,0.24)] hover:bg-accent/90'
+              ? 'bg-accent text-white shadow-lg shadow-ink/20 hover:bg-accent/90'
               : 'cursor-not-allowed bg-canvas text-muted'
           }`}
         >

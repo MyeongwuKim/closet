@@ -207,7 +207,7 @@ function RecommendationCandidateDetail({
         >
           <ChevronLeft size={21} aria-hidden="true" />
         </button>
-        <span className="text-[10px] font-black tracking-[0.12em] text-accent">STYLE ASSIST</span>
+        <span className="text-[10px] font-black tracking-[0.12em] text-brand-secondary-ink">STYLE ASSIST</span>
         <span className="size-11" aria-hidden="true" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
@@ -364,7 +364,7 @@ export function OutfitStyleSuggestion({
         ref={triggerRef}
         type="button"
         onClick={openSuggestion}
-        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-accent/35 bg-sage/50 px-3 text-[11px] font-black text-accent transition hover:bg-sage"
+        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-brand-secondary-soft bg-brand-secondary-soft px-3 text-[11px] font-black text-brand-secondary-ink transition hover:border-brand-secondary-ink"
       >
         <Sparkles size={14} aria-hidden="true" /> 스타일 제안
       </button>

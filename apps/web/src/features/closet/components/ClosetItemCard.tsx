@@ -8,11 +8,11 @@ import { ClosetItemVisual } from './ClosetItemVisual'
 interface ClosetItemCardProps {
   item: WardrobeItem
   isSelected: boolean
-  onOpen: () => void
+  onOpen: (trigger: HTMLButtonElement) => void
   onToggleSelection: () => void
 }
 
-/** 사진 중심 카탈로그에 옷을 표시하고 이름·브랜드·색상은 사진 아래 캡션에 정리한다. 이름은 한 줄로 줄이되 전체 이름은 상세 버튼과 툴팁에 남긴다. 사진과 캡션은 상세 열기, 별도 선택 버튼은 코디에 넣을 옷 선택을 부모에 요청한다. */
+/** 옷의 계절은 사진 모서리에, 브랜드·이름·세부 종류·색상은 캡션에 분리한다. 사진은 빠른 보기, 별도 선택 버튼은 코디에 넣을 옷 선택을 부모에 요청한다. */
 export function ClosetItemCard({
   item,
   isSelected,
@@ -22,6 +22,7 @@ export function ClosetItemCard({
   return (
     <article
       data-catalog-item
+      data-wardrobe-id={item.id}
       data-selected={isSelected}
       data-category={item.category ?? 'other'}
       style={{ '--garment-color': item.colorHex } as CSSProperties}
@@ -41,31 +42,28 @@ export function ClosetItemCard({
 
       <button
         type="button"
-        onClick={onOpen}
+        onClick={(event) => onOpen(event.currentTarget)}
         className="block w-full text-left"
         aria-label={`${item.name} 옷 상세 보기`}
       >
         <span className="collection-photo block">
-          <span className="closet-card-category">{item.category ? closetCategoryLabels[item.category] : '미분류'}</span>
+          {item.seasons.length > 0 && <span className="closet-card-season">{formatSeasonLabels(item.seasons)}</span>}
           <span className="archive-image wardrobe-image flex aspect-[4/5] items-center justify-center transition-colors">
             <ClosetItemVisual item={item} />
           </span>
         </span>
         <span className="catalog-card-caption block">
-          <strong className="block truncate text-sm font-semibold leading-5 tracking-[-.025em]" title={item.name}>
+          {item.brandName && <span className="closet-card-brand block truncate text-xs text-muted" title={item.brandName}>{item.brandName}</span>}
+          <strong className="closet-card-name block text-sm font-semibold leading-5 tracking-[-.025em]" title={item.name}>
             {item.name}
           </strong>
-          {item.brandName && <span className="mt-1 block truncate text-xs text-muted">{item.brandName}</span>}
-          <span className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
-            <span className="size-2 shrink-0 rounded-full border border-ink/15" style={{ backgroundColor: item.colorHex }} aria-hidden="true" />
-            <span className="truncate">
-            {item.classificationStatus === 'pending'
-              ? 'AI 분류 대기'
-              : `${item.subcategory ?? (item.category ? closetCategoryLabels[item.category] : '미분류')} · ${item.colorDetailName ?? item.colorName}${
-                  item.seasons.length > 0
-                    ? ` · ${formatSeasonLabels(item.seasons)}`
-                    : ''
-                }`}
+          <span className="closet-card-meta">
+            <span className="closet-card-kind">
+              {item.classificationStatus === 'pending' ? 'AI 분류 대기' : item.subcategory ?? (item.category ? closetCategoryLabels[item.category] : '미분류')}
+            </span>
+            <span className="closet-card-color">
+              <span className="size-2 shrink-0 rounded-full border border-ink/15" style={{ backgroundColor: item.colorHex }} aria-hidden="true" />
+              <span>{item.colorDetailName ?? item.colorName}</span>
             </span>
           </span>
         </span>

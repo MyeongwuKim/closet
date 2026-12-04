@@ -34,7 +34,7 @@ export function WardrobeRediscoveryCard({ entry, day, viewerId, active, enabled,
             <Thermometer size={14} strokeWidth={1.5} aria-hidden="true" /> 그날 평균 기온 <span className="font-medium tabular-nums">{Math.round(temperature * 10) / 10}℃</span>
           </p>
         )}
-        <button type="button" onClick={onRecommend} aria-label={`${entry.item.name} 코디 추천`} className="rediscovery-recommend mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink px-3 py-3 text-sm font-semibold text-white transition-colors hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+        <button type="button" onClick={onRecommend} aria-label={`${entry.item.name} 코디 추천`} className="rediscovery-recommend mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-secondary px-3 py-3 text-sm font-semibold text-ink transition-colors hover:bg-brand-secondary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
           이 옷으로 코디 만들기 <ArrowUpRight size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>
         <div className="flex justify-center"><WardrobeWearPreferenceControl item={entry.item} onRecommend={onRecommend} label="당분간 안 보기" /></div>

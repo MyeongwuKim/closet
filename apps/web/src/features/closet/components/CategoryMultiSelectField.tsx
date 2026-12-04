@@ -161,7 +161,7 @@ export function CategoryMultiSelectField({
                           selectedIndex === 0
                             ? 'border-ink bg-ink text-white'
                             : isSelected
-                              ? 'border-accent bg-[#fff0eb] text-ink'
+                              ? 'border-accent bg-sage text-ink'
                               : 'border-line bg-canvas text-ink hover:border-accent'
                         }`}
                         aria-pressed={isSelected}

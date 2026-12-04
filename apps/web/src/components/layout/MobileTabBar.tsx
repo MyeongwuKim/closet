@@ -49,9 +49,9 @@ export function MobileTabBar() {
         collapse="never"
         intro={false}
         barColor="rgba(255, 255, 255, 0.34)"
-        textColor="#101912"
-        highlightColor="rgba(200, 222, 195, 0.48)"
-        highlightTextColor="#162c1d"
+        textColor="var(--color-ink)"
+        highlightColor="var(--color-sage)"
+        highlightTextColor="var(--color-ink)"
         compositorGlide
         className="color-lab-pill-nav"
         style={{
@@ -59,13 +59,13 @@ export function MobileTabBar() {
           '--pn-pad': '5px',
           '--pn-x': '3px',
           '--pn-font': '12px',
-          '--pn-ring': '#162c1d',
-          '--pn-text': '#101912',
+          '--pn-ring': 'var(--color-accent)',
+          '--pn-text': 'var(--color-ink)',
           '--pn-blur': 'blur(10px) saturate(1.45) contrast(.55) brightness(1.25)',
           '--pn-edge': 'rgba(255,255,255,.7)',
           '--pn-rim': 'rgba(255,255,255,.95)',
-          '--pn-shadow': '0 6px 20px -9px rgba(37,53,43,.28), 0 1px 3px rgba(37,53,43,.1)',
-          '--pn-pill-shadow': 'inset 0 1px 1px rgba(255,255,255,.9), inset 0 -1px 1px rgba(37,53,43,.13)',
+          '--pn-shadow': '0 6px 20px -9px color-mix(in srgb, var(--color-ink) 28%, transparent), 0 1px 3px color-mix(in srgb, var(--color-ink) 10%, transparent)',
+          '--pn-pill-shadow': 'inset 0 1px 1px rgba(255,255,255,.9), inset 0 -1px 1px color-mix(in srgb, var(--color-ink) 13%, transparent)',
         } as CSSProperties}
       />
     </div>

@@ -127,3 +127,22 @@ test('하단 유리 메뉴는 뒤쪽 옷의 색이 비치며 고대비 설정에
   await nav.getByRole('link', { name: '플래너' }).click()
   await expect(nav.getByRole('link', { name: '플래너' })).toHaveAttribute('aria-current', 'page')
 })
+
+test('Espresso 선택과 Washed Red 탐색의 의미를 구분한다', async ({ page, mockApi }) => {
+  mockApi.plannerEntries = []
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.setFixedTime(new Date('2026-12-02T03:00:00Z'))
+  await page.goto('/plan?view=today')
+
+  const view = page.getByRole('radio', { name: '일간' })
+  await expect(view).toHaveAttribute('aria-checked', 'true')
+  expect(await page.locator('.studio-segmented').first().evaluate(node => getComputedStyle(node, '::before').backgroundColor)).toBe('rgb(69, 51, 46)')
+
+  const recommendation = page.getByRole('button', { name: 'AI 코디 추천', exact: true })
+  await expect(recommendation).toHaveCSS('background-color', 'rgb(243, 222, 213)')
+  await expect(recommendation).toHaveCSS('color', 'rgb(141, 67, 51)')
+  const history = page.getByRole('button', { name: '기온별 착용 코디 보기', exact: true }).locator('.plan-date-history-cta')
+  await expect(history).toHaveCSS('background-color', 'rgb(217, 147, 128)')
+  await expect(history).toHaveCSS('color', 'rgb(69, 51, 46)')
+})

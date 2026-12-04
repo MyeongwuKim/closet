@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wearroom · 플래너 탭 비교</title>
+<style>
+@font-face{font-family:Pretendard;src:url("../../apps/web/node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+:root{color-scheme:light;--canvas:#f8f5ef;--surface:#fffdf9;--ink:#25352b;--muted:#556259;--line:#d4dcd1;--sage:#e2ebdf;--accent:#365d46;--signal:#d9f578}
+body{margin:0;background:var(--canvas);color:var(--ink);font:14px Pretendard,-apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:876px;margin:auto;padding:32px 24px}
+header{margin:0 0 24px}
+header small{font:700 12px Georgia,serif;letter-spacing:.08em;color:var(--accent)}
+h1{font-size:28px;letter-spacing:-.035em;margin:6px 0 8px}
+header p{margin:0;color:var(--muted);line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 20px}
+article{min-width:0}
+h2{margin:0 0 8px;font-size:16px;letter-spacing:-.02em;display:flex;gap:8px;align-items:center}
+h2 small{font-size:11px;color:var(--accent);font-weight:650}
+p.note{color:var(--muted);font-size:13px;line-height:1.55;margin:9px 0 0}
+.frame{position:relative;width:100%;aspect-ratio:390/145;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--canvas)}
+.frame img{position:absolute;left:0;top:0;width:100%;height:auto}
+.cover{position:absolute;left:50.5%;top:42.8%;width:47%;height:43%;background:#f5f2ed}
+.switch{--index:0;position:absolute;left:52.05%;top:46.9%;width:43.85%;height:35.85%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));isolation:isolate}
+.switch button{font:inherit;font-weight:550;font-size:12px;padding:0;border:0;background:none;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:3px;position:relative;border-radius:10px}
+.switch button[aria-pressed=true]{font-weight:750;color:var(--ink)}
+.switch button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.switch::before{content:"";position:absolute;z-index:-1;transition:transform 250ms cubic-bezier(.2,.8,.2,1);transform:translateX(calc(var(--index) * 100%));pointer-events:none}
+.glyph{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.a{background:var(--sage);border:1px solid var(--line);padding:3px;border-radius:12px}
+.a::before{inset:3px auto 3px 3px;width:calc((100% - 6px)/3);border-radius:8px;background:var(--signal)}
+.a button{flex-direction:column;gap:2px;font-size:11px}
+.a .glyph{width:18px;height:17px}
+.b{background:var(--surface);border:1px solid var(--line);padding:3px;border-radius:13px}
+.b::before{inset:3px auto 3px 3px;width:calc((100% - 6px)/3);border-radius:9px;background:var(--ink)}
+.b button[aria-pressed=true]{color:var(--surface)}
+.b button{gap:3px;font-size:11px}
+.b .glyph{width:13px;height:13px}
+.c{border-bottom:1px solid var(--line);padding-bottom:3px}
+.c::before{inset:auto auto -1px 0;height:3px;width:calc(100% / 3);border-radius:3px;background:var(--accent)}
+.c button{flex-direction:column;gap:3px;font-size:12px}
+.c button[aria-pressed=true] .glyph{color:var(--accent)}
+.c .glyph{width:17px;height:17px}
+@media(max-width:670px){main{padding:20px 12px}.grid{grid-template-columns:1fr;max-width:390px;margin:auto}}
+@media(prefers-reduced-motion:reduce){.switch::before{transition:none}}
+</style>
+</head>
+<body><main>
+<header><small>WEARROOM / UI STUDIES</small><h1>플래너 보기 전환</h1><p>현재 크기와 위치를 유지한 세 가지 시안. 각 탭을 눌러 선택 모션을 비교할 수 있어요.</p></header>
+<div class="grid">
+<article><h2>현재 <small>기준</small></h2><div class="frame"><img src="planner-controls-390.png" alt="현재 플래너 상단 탭"></div><p class="note">짙은 캡슐형 선택 배경. 익숙하고 안정적이지만 보기 방식의 차이는 작아요.</p></article>
+<article><h2>A. 캘린더 인덱스 <small>추천</small></h2><div class="frame"><img src="planner-controls-390.png" alt=""><div class="cover"></div><div class="switch a" data-variant="a" role="group" aria-label="캘린더 인덱스"></div></div><p class="note">하루 카드·일주일 칸·월간 달력 그래픽과 라임 선택 면. 웨어룸다운 구분이 가장 명확해요.</p></article>
+<article><h2>B. 스튜디오 슬라이더</h2><div class="frame"><img src="planner-controls-390.png" alt=""><div class="cover"></div><div class="switch b" data-variant="b" role="group" aria-label="스튜디오 슬라이더"></div></div><p class="note">아이콘과 글자를 한 줄로 정리하고 짙은 선택 면이 이동해요. compact하고 차분해요.</p></article>
+<article><h2>C. 에디토리얼 인덱스</h2><div class="frame"><img src="planner-controls-390.png" alt=""><div class="cover"></div><div class="switch c" data-variant="c" role="group" aria-label="에디토리얼 인덱스"></div></div><p class="note">외곽 틀을 없애고 선과 아이콘으로 표시해요. 사진과 착장에 시선이 가장 덜 분산돼요.</p></article>
+</div></main>
+<script>
+const icons=[
+'<rect x="4" y="2.5" width="12" height="15" rx="2"/><path d="M7 6h6m-6 3h6"/>',
+'<rect x="2" y="4" width="16" height="12" rx="2"/><path d="M7 4v12m6-12v12"/>',
+'<rect x="2.5" y="3" width="15" height="15" rx="2"/><path d="M2.5 7.5h15m-10 0V18m5-10.5V18M2.5 12.5h15"/>'
+];
+for(const control of document.querySelectorAll('.switch')){
+ for(const [index,label] of ['일간','주간','월간'].entries()){
+  const button=document.createElement('button');
+  button.type='button'; button.setAttribute('aria-pressed',String(index===0));
+  button.innerHTML='<svg class="glyph" viewBox="0 0 20 20" aria-hidden="true">'+icons[index]+'</svg><span>'+label+'</span>';
+  button.addEventListener('click',()=>{control.style.setProperty('--index',index); for(const other of control.children)other.setAttribute('aria-pressed',String(other===button));});
+  control.append(button);
+ }
+}
+</script></body></html>

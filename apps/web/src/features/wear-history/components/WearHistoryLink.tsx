@@ -14,10 +14,10 @@ export function WearHistoryLink({ from, date, temperature, variant = 'list' }: W
   const inline = variant === 'inline'
   const bubble = variant === 'bubble'
   const appearance = bubble
-    ? 'flex min-h-11 min-w-0 flex-1 basis-[65%] items-center gap-2 text-accent hover:text-ink'
+    ? 'flex min-h-11 min-w-0 flex-1 basis-[65%] items-center gap-2 text-brand-secondary-ink hover:text-ink'
     : variant === 'list'
     ? 'catalog-entry-action mb-4'
-    : `flex shrink-0 items-center text-accent transition-colors ${inline
+    : `flex shrink-0 items-center text-brand-secondary-ink transition-colors ${inline
       ? 'min-h-11 gap-1.5 text-xs hover:text-ink'
       : 'min-h-11 w-full basis-full gap-2.5 border-t border-line py-2 hover:text-ink'}`
   const iconSize = variant === 'list' ? 15 : inline ? 14 : 18

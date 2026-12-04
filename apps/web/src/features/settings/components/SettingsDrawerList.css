@@ -128,12 +128,12 @@
 /* Color Lab: 개인화는 큰 진입 카드, 자주 쓰는 옷장 관리는 바로 선택하는 타일로 구분한다. */
 .settings-menu { width: min(100%, 880px); gap: 22px; }
 .settings-profile-card { border: 0; border-radius: 18px; background: var(--color-ink); color: var(--color-surface); }
-.settings-profile-icon { background: var(--studio-signal); }
-.settings-profile-copy span, .settings-profile-card .settings-menu-arrow { color: #d4dcd1; }
+.settings-profile-icon { background: var(--color-sage); }
+.settings-profile-copy span, .settings-profile-card .settings-menu-arrow { color: var(--color-line); }
 .settings-profile-card[data-opening='true'] { background: var(--color-accent); }
 .settings-menu-group[data-group='wardrobe'] .settings-menu-card { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; overflow: visible; border: 0; background: transparent; }
-.settings-menu-group[data-group='wardrobe'] .settings-menu-row { display: grid; grid-template-columns: 1fr auto; min-height: 116px; gap: 12px; align-content: space-between; padding: 15px; border: 0; border-radius: 15px; background: var(--studio-lavender); }
-.settings-menu-group[data-group='wardrobe'] .settings-menu-row:first-child { background: var(--studio-sky); }
+.settings-menu-group[data-group='wardrobe'] .settings-menu-row { display: grid; grid-template-columns: 1fr auto; min-height: 116px; gap: 12px; align-content: space-between; padding: 15px; border: 0; border-radius: 15px; background: var(--color-surface); }
+.settings-menu-group[data-group='wardrobe'] .settings-menu-row:first-child { background: var(--color-sage); }
 .settings-menu-group[data-group='wardrobe'] .settings-menu-row > span:not(.settings-menu-icon):not(.settings-menu-arrow) { grid-row: 2; grid-column: 1 / -1; }
 .settings-menu-group[data-group='wardrobe'] .settings-menu-arrow { grid-row: 1; grid-column: 2; }
 @media (hover: hover) {

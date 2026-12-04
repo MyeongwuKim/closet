@@ -86,6 +86,7 @@ test('기준 코트에서 바로 추천받고 다시 열어도 본 코디와 최
   })
   await page.goto('/closet')
   await page.getByRole('button', { name: '듀크 코트 옷 상세 보기' }).click()
+  await page.getByRole('dialog', { name: '옷 빠른 보기' }).getByRole('button', { name: '상세 보기', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: '이 옷으로 AI 코디 추천' })
   const requestForCoat = () => page.getByRole('button', { name: '이 옷으로 코디 추천', exact: true }).click()
 
@@ -141,6 +142,7 @@ test('여러 계절이 등록된 기준 옷은 고른 계절로 추천하고 결
 
   await page.goto('/closet')
   await page.getByRole('button', { name: '간절기 코트 옷 상세 보기' }).click()
+  await page.getByRole('dialog', { name: '옷 빠른 보기' }).getByRole('button', { name: '상세 보기', exact: true }).click()
   await page.getByRole('button', { name: '이 옷으로 코디 추천', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: '이 옷으로 AI 코디 추천' })
   await expect(sheet.getByText('선택한 옷에 등록된 계절을 골라주세요.')).toBeVisible()
@@ -245,6 +247,7 @@ test('옷 정보를 바꾼 뒤 다시 추천받으면 이전 기록 대신 갱�
   await page.getByRole('button', { name: 'AI 코디 추천 닫기' }).click()
   await page.getByRole('link', { name: '옷장', exact: true }).click()
   await page.getByRole('button', { name: '테스트 셔츠 옷 상세 보기' }).click()
+  await page.getByRole('dialog', { name: '옷 빠른 보기' }).getByRole('button', { name: '상세 보기', exact: true }).click()
   await page.getByRole('button', { name: '옷 정보 수정' }).click()
   const edit = page.getByRole('dialog', { name: '옷 정보 수정' })
   await edit.getByRole('textbox', { name: '아이템 이름' }).fill('바뀐 셔츠')

@@ -212,7 +212,7 @@ export function SimilarWardrobeItems({
 
       {hasMatches && (
         <>
-          <p className="mt-4 text-xs font-bold leading-5 text-[#a33a25]">
+          <p className="mt-4 text-xs font-bold leading-5 text-danger">
             옷장에 색상이나 형태가 겹치는 아이템이 {matches.length}개 있어요.
             {' '}
             {matches.length > visibleMatchLimit
@@ -234,7 +234,7 @@ export function SimilarWardrobeItems({
 
       {catalog.status === 'ready' && !hasMatches && (
         <p className="mt-4 flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-xs font-bold text-muted">
-          <CircleCheck size={16} className="text-[#56724f]" aria-hidden="true" />
+          <CircleCheck size={16} className="text-success" aria-hidden="true" />
           안심하고 옷장에 담아도 좋아요.
         </p>
       )}

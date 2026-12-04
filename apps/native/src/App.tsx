@@ -23,9 +23,8 @@ import { NativeWebViewScreen } from './components/native-webview/NativeWebViewSc
 import { usePushRegistration } from './notifications/usePushRegistration'
 import { useNotificationNavigation } from './notifications/useNotificationNavigation'
 
-// 첫 닫힌 옷장이 실제 화면 위치에 그려질 때까지 네이티브 스플래시를 유지한다.
+// 첫 로고가 실제 화면 위치에 그려질 때까지 네이티브 스플래시를 유지한다.
 const splashHold = SplashScreen.preventAutoHideAsync().catch(() => {})
-const SPLASH_SETTLE_DELAY_MS = 400
 
 export default function App() {
   const auth = useNativeAuth()
@@ -48,7 +47,7 @@ export default function App() {
     setNotificationPath(null)
   }, [])
 
-  /** 닫힌 옷장의 크기·화면 좌표가 준비되면 네이티브 스플래시를 한 번만 닫는다. */
+  /** 로고의 크기·화면 좌표가 준비되면 네이티브 스플래시를 한 번만 닫는다. */
   const releaseSplash = useCallback(() => {
     if (splashReleaseStarted.current) return
     splashReleaseStarted.current = true
@@ -56,8 +55,8 @@ export default function App() {
     void splashHold
       .then(() => SplashScreen.hideAsync())
       .catch(() => {})
-      // iOS의 시작 화면 제거가 실제 프레임에 반영된 뒤 문 열림을 시작한다.
-      .finally(() => setTimeout(() => setIsSplashHidden(true), SPLASH_SETTLE_DELAY_MS))
+      // 시작 화면 제거가 완료되면 다음 프레임에 진행 상태를 갱신한다.
+      .finally(() => requestAnimationFrame(() => setIsSplashHidden(true)))
   }, [])
 
   /** 로그인에서 측정한 여백을 보존한 뒤 기존 스플래시 해제 경로를 사용한다. */
@@ -77,17 +76,17 @@ export default function App() {
 
   if (!isPermissionFlowComplete || auth.status === 'checking' || nativeUpdate.status === 'checking') {
     return (
-      <SafeAreaView style={styles.screen}>
-        <StatusBar style="dark" />
+      <View style={styles.screen}>
         <NativeLoginScreen
           isPreparing
+          showStartupStatus={isSplashHidden}
           onInitialFrameReady={releaseLoginSplash}
           onTestLogin={auth.loginWithTestAccount}
         />
         {!isPermissionFlowComplete && nativeUpdate.status === 'ready' ? (
           <InitialPermissionPromptHost onComplete={completePermissionFlow} />
         ) : null}
-      </SafeAreaView>
+      </View>
     )
   }
 
@@ -102,21 +101,20 @@ export default function App() {
 
   if (auth.status === 'signed-out' || !auth.session) {
     return (
-      <SafeAreaView style={styles.screen}>
-        <StatusBar style="dark" />
+      <View style={styles.screen}>
         <NativeLoginScreen
           isPreparing={!isSplashHidden}
+          showStartupStatus={isSplashHidden}
           onInitialFrameReady={releaseLoginSplash}
           onTestLogin={auth.loginWithTestAccount}
         />
-      </SafeAreaView>
+      </View>
     )
   }
 
   return (
     <View style={styles.signedInScreen}>
       <View pointerEvents="none" style={styles.topSafeAreaBackground} />
-      <StatusBar style="dark" />
       <NativeWebViewScreen
         accessToken={auth.session.accessToken}
         isSplashHidden={isSplashHidden}

@@ -1,22 +1,27 @@
 import { CollectionSearchButton } from '../../../components/CollectionSearchButton'
 import type { ReactNode } from 'react'
 import { CollectionAddButton } from '../../../components/CollectionAddButton'
-import { CollectionHeading } from '../../../components/CollectionHeading'
+import './LookbookArchive.css'
 
 interface LookbookPageHeaderProps {
   isSearchOpen: boolean
   onToggleSearch: () => void
   onCreate: () => void
   filterControl: ReactNode
+  countLabel: string
 }
 
-/** 조회 전부터 코디북 제목·검색·필터·추가 버튼의 자리를 유지한다. 화면 이동과 검색 상태 변경은 부모에 맡긴다. */
-export function LookbookPageHeader({ isSearchOpen, onToggleSearch, onCreate, filterControl }: LookbookPageHeaderProps) {
+/** 목록 개수와 검색·필터·추가 동작을 한 행으로 유지하고 화면 제목은 접근성 이름으로 제공한다. */
+export function LookbookPageHeader({ isSearchOpen, onToggleSearch, onCreate, filterControl, countLabel }: LookbookPageHeaderProps) {
   return (
-    <CollectionHeading title="내 코디북" actions={<>
-      <CollectionSearchButton label="코디 검색" isOpen={isSearchOpen} onToggle={onToggleSearch} />
-      {filterControl}
-      <CollectionAddButton onClick={onCreate} label="새 코디 만들기" />
-    </>} />
+    <header className="lookbook-archive-toolbar">
+      <h1 className="sr-only">내 코디북</h1>
+      <span aria-live="polite" className="lookbook-archive-count">{countLabel}</span>
+      <div className="lookbook-archive-actions">
+        <CollectionSearchButton label="코디 검색" isOpen={isSearchOpen} onToggle={onToggleSearch} />
+        {filterControl}
+        <CollectionAddButton onClick={onCreate} label="새 코디 만들기" />
+      </div>
+    </header>
   )
 }

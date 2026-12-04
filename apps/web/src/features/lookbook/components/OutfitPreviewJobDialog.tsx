@@ -34,7 +34,7 @@ function PreviewJobDialogContent({ job, onClose, onOpen }: { job: OutfitPreviewJ
     <div className="fixed inset-0 z-[210] flex items-center justify-center bg-ink/40 px-5 py-8 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose() }}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="preview-job-notification-title" aria-describedby="preview-job-notification-description" className="w-full max-w-sm rounded-3xl border border-line bg-surface p-5 shadow-2xl">
         <div className="flex items-start justify-between">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-sage text-accent">{completed ? <CheckCircle2 size={25} /> : <AlertCircle size={25} />}</span>
+          <span className={`flex size-12 items-center justify-center rounded-2xl ${completed ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}>{completed ? <CheckCircle2 size={25} /> : <AlertCircle size={25} />}</span>
           <button ref={closeRef} type="button" aria-label="AI 룩북 안내 닫기" onClick={onClose} className="rounded-full p-2 text-muted hover:bg-canvas"><X size={20} /></button>
         </div>
         <h2 id="preview-job-notification-title" className="mt-4 text-lg font-semibold">{completed ? 'AI 룩북이 완성됐어요' : 'AI 룩북을 만들지 못했어요'}</h2>

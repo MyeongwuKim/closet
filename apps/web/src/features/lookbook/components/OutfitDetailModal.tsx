@@ -45,6 +45,7 @@ import { useClosetStore } from '../../closet/stores/useClosetStore'
 import { formatDateOnly } from '../../plan/data/weeklyPlan'
 import { useRecentWearReminder } from '../../plan/hooks/useRecentWearReminder'
 import { PlannerOutfitAssignmentDialog } from '../../plan/components/PlannerOutfitAssignmentDialog'
+import { trapDialogFocus } from '../../../lib/dialogFocus'
 import type { OutfitWearSummary } from '../utils/outfitWearSummary'
 import { getOutfitPreviewCompositionKey } from '../utils/outfitPreviewCache'
 import { getSavedOutfitItems } from '../utils/savedOutfitItems'
@@ -63,6 +64,8 @@ interface OutfitDetailModalProps {
   readDetails?: ReactNode
   readComposition?: ReactNode
   readActions?: ReactNode
+  /** 화보 위에서 상세를 열 때 뒤쪽 보기로 초점이 빠져나가지 않도록 한다. */
+  trapFocus?: boolean
 }
 
 function createPreviewState(): OutfitPreviewState {
@@ -93,6 +96,7 @@ export function OutfitDetailModal({
   readDetails,
   readComposition,
   readActions,
+  trapFocus = false,
 }: OutfitDetailModalProps) {
   const catalog = useWardrobeItemsQuery()
   useEffect(() => {
@@ -413,6 +417,7 @@ export function OutfitDetailModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${outfit.name} 코디 상세`}
+      onKeyDown={trapFocus ? (event) => { if (event.currentTarget.contains(event.target as Node)) trapDialogFocus(event, event.currentTarget) } : undefined}
       inert={isPlannerAssignmentOpen}
     >
       <OutfitDetailHeader name={draftName} description={`${draftSeasons.length ? `${formatSeasonLabels(draftSeasons)} · ` : ''}${getOutfitStyleLabel(draftStyle)} · 옷 ${draftItems.length}개`}
@@ -519,7 +524,7 @@ export function OutfitDetailModal({
       </footer>}
 
       {isPlannerAssignmentOpen && createPortal(
-        <PlannerOutfitAssignmentDialog outfit={outfit} items={draftItems} onClose={() => {
+        <PlannerOutfitAssignmentDialog outfit={outfit} items={draftItems} trapFocus={trapFocus} onClose={() => {
           setIsPlannerAssignmentOpen(false)
           window.requestAnimationFrame(() => plannerAssignmentButton.current?.focus({ preventScroll: true }))
         }} />, document.body,

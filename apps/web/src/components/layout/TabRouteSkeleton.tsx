@@ -8,8 +8,10 @@ import { SeasonFilter } from '../SeasonFilter'
 import { WardrobeCabinet } from '../WardrobeCabinet'
 import { seasonLabels } from '../../constants/seasons'
 import { outfitStyleOptions } from '../../constants/styleOptions'
-import { OutfitFilterControls } from '../../features/lookbook/components/OutfitFilterControls'
+import { LookbookArchiveFilters } from '../../features/lookbook/components/LookbookArchiveFilters'
+import { LookbookPageHeader } from '../../features/lookbook/components/LookbookPageHeader'
 import { ClosetFilterSelection } from '../../features/closet/components/ClosetFilterSelection'
+import { ClosetCategoryFilter } from '../../features/closet/components/ClosetCategoryFilter'
 import { readWardrobeFilterSelection } from '../../features/closet/utils/wardrobeFilters'
 import { PlanPeriodSkeleton } from '../../features/plan/components/PlanPeriodSkeleton'
 import { PlanWeekBoardHeader } from '../../features/plan/components/PlanWeekBoardHeader'
@@ -70,31 +72,32 @@ function CatalogRouteSkeleton({ variant }: { variant: 'wardrobe' | 'outfit' }) {
       <WardrobeCabinet
         label={isWardrobe ? (activeSeason ? `${seasonLabels[activeSeason]}에 입는 옷` : '전체 옷장') : '모아둔 코디'}
         countLabel="불러오는 중"
+        showToolbar={false}
       >
         {isWardrobe && (searchQuery.trim() || filterSelection.some((item) => item.kind === 'tag')) && (
           <p className="mt-4 px-1 text-xs font-bold text-muted">검색 결과를 불러오는 중</p>
         )}
-        <CatalogCardSkeletonGrid variant={variant} featured={variant === 'outfit' && !searchParams.has('wearTemperature')} />
+        <CatalogCardSkeletonGrid variant={variant} archive={variant === 'outfit' && !searchParams.has('wearTemperature')} />
       </WardrobeCabinet>
     </CatalogScrollRegion>
   )
 
   return (
     <section className={isWardrobe ? 'closet-page' : 'lookbook-page'} aria-busy="true">
-      <CollectionHeading
-        title={isWardrobe ? '내 옷장' : '내 코디북'}
-        actions={<>{Array.from({ length: 3 }, (_, index) => <span key={index} className="block size-11 rounded-xl bg-line/45" aria-hidden="true" />)}</>}
-      />
       {isWardrobe ? (
         <>
-          <div className="contents" inert><CatalogSearchField isOpen={Boolean(searchQuery.trim())} value={searchQuery} onChange={ignoreChange} label="옷장 검색 준비 중" placeholder="이름, 브랜드, 종류, 색상 검색" /></div>
-          <div className="contents" inert><SeasonFilter className="mt-6" value={activeSeason} onChange={ignoreChange} /></div>
+          <div className="contents" inert><SeasonFilter presentation="closet" className="mt-1" value={activeSeason} onChange={ignoreChange} /></div>
           <div className="closet-catalog">
             <div className="closet-filter-row mt-2 flex min-h-10 items-center gap-2" aria-hidden="true">
-              <div className="flex min-w-0 flex-1 gap-2 overflow-hidden pb-1">
-                {Array.from({ length: 4 }, (_, index) => <span className="h-11 w-16 shrink-0 motion-safe:animate-pulse rounded-full bg-line/40" key={index} />)}
-              </div>
+              <ClosetCategoryFilter presentation="catalog" className="min-w-0 flex-1" category={null} subcategory={null}
+                availableCategories={[]} availableSubcategories={[]} isLoading onCategoryChange={ignoreChange} onSubcategoryChange={ignoreChange} />
             </div>
+            <header className="closet-results-toolbar">
+              <h1 className="sr-only">내 옷장</h1>
+              <div className="closet-results-context"><span className="closet-results-count">불러오는 중</span>{searchParams.has('category') && <span className="h-11 w-24 rounded-lg bg-line/40" aria-hidden="true" />}</div>
+              <div className="closet-results-actions" aria-hidden="true">{Array.from({ length: 3 }, (_, index) => <span key={index} className="block size-11 rounded-xl bg-line/45" />)}</div>
+            </header>
+            <div className="contents" inert><CatalogSearchField isOpen={Boolean(searchQuery.trim())} value={searchQuery} onChange={ignoreChange} label="옷장 검색 준비 중" placeholder="이름, 브랜드, 종류, 색상 검색" /></div>
             <div className="contents" inert><ClosetFilterSelection selection={filterSelection} colors={[]} onToggle={ignoreChange} label="적용한 옷장 필터 준비 중" /></div>
             {catalog}
           </div>
@@ -102,11 +105,11 @@ function CatalogRouteSkeleton({ variant }: { variant: 'wardrobe' | 'outfit' }) {
       ) : (
         <>
           <div className="contents" inert>
-            <OutfitFilterControls
-              activeSeason={null} activeStyle="all" isSearchOpen={false} searchQuery=""
-              styleOptions={outfitStyleOptions}
-              onSeasonChange={ignoreChange} onStyleChange={ignoreChange} onSearchChange={ignoreChange} onSortOrderChange={ignoreChange}
-            />
+            <LookbookArchiveFilters activeSeason={null} activeStyle="all" isSearchOpen={false} searchQuery=""
+              styleOptions={outfitStyleOptions} onSeasonChange={ignoreChange} onStyleChange={ignoreChange}
+              onSearchChange={ignoreChange} onOpenGallery={ignoreChange} galleryDisabled />
+            <LookbookPageHeader countLabel="불러오는 중" isSearchOpen={false} onToggleSearch={ignoreChange} onCreate={ignoreChange}
+              filterControl={<span className="block size-11 rounded-xl bg-line/45" aria-hidden="true" />} />
           </div>
           {searchParams.get('items') && (
             <div className="mt-4 flex items-center gap-3 rounded-2xl border border-accent/30 bg-accent/5 px-4 py-3" aria-hidden="true">

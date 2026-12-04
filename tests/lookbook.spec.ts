@@ -454,10 +454,12 @@ test.describe('코디북', () => {
     await expect(summerOutfit).toBeVisible()
     await expect(springOutfit).toHaveCount(0)
 
-    const styleFilter = page.locator('[aria-label="코디 스타일 필터"]')
-    await styleFilter.getByRole('button', { name: '캐주얼' }).click()
+    const styleFilter = page.getByRole('dialog', { name: '스타일 선택' })
+    await page.getByRole('button', { name: '스타일 전체', exact: true }).click()
+    await styleFilter.getByRole('button', { name: '캐주얼', exact: true }).click()
     await expect(page.getByText('여름 코디가 없어요')).toBeVisible()
-    await styleFilter.getByRole('button', { name: '클래식' }).click()
+    await page.getByRole('button', { name: '스타일 캐주얼', exact: true }).click()
+    await styleFilter.getByRole('button', { name: '클래식', exact: true }).click()
     await expect(summerOutfit).toBeVisible()
 
     await page.getByRole('button', { name: '코디 검색' }).click()

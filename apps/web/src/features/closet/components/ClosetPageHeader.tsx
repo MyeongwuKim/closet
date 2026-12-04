@@ -1,7 +1,6 @@
 import { CollectionSearchButton } from '../../../components/CollectionSearchButton'
 import type { ReactNode, Ref } from 'react'
 import { CollectionAddButton } from '../../../components/CollectionAddButton'
-import { CollectionHeading } from '../../../components/CollectionHeading'
 
 interface ClosetPageHeaderProps {
   analyzingCount: number
@@ -10,9 +9,11 @@ interface ClosetPageHeaderProps {
   onAddItem: () => void
   addButtonRef?: Ref<HTMLButtonElement>
   filterControl?: ReactNode
+  countLabel: string
+  subcategoryControl?: ReactNode
 }
 
-/** 조회 전부터 옷장 제목과 검색·필터·추가 도구의 자리를 유지한다. 분석 중에는 추가 동작을 실행하지 않는다. */
+/** 페이지 제목은 접근성 이름으로 유지하고 목록 개수·필터·검색·추가를 한 도구 행에 묶는다. 분석 중에는 추가 동작을 실행하지 않는다. */
 export function ClosetPageHeader({
   analyzingCount,
   isSearchOpen,
@@ -20,11 +21,17 @@ export function ClosetPageHeader({
   onAddItem,
   addButtonRef,
   filterControl,
+  countLabel,
+  subcategoryControl,
 }: ClosetPageHeaderProps) {
   return (
-    <CollectionHeading
-      title="내 옷장"
-      actions={<>
+    <header className="closet-results-toolbar">
+      <h1 className="sr-only">내 옷장</h1>
+      <div className="closet-results-context">
+        <span className="closet-results-count" aria-live="polite">{countLabel}</span>
+        {subcategoryControl}
+      </div>
+      <div className="closet-results-actions">
         <CollectionSearchButton label="옷장 검색" isOpen={isSearchOpen} onToggle={onToggleSearch} />
         {filterControl}
         <CollectionAddButton
@@ -36,7 +43,7 @@ export function ClosetPageHeader({
           }
           title={analyzingCount > 0 ? '옷 분석 중' : '옷 추가'}
         />
-      </>}
-    />
+      </div>
+    </header>
   )
 }

@@ -4,11 +4,17 @@
 @theme {
   --color-canvas: #f8f5ef;
   --color-surface: #fffdf9;
-  --color-ink: #25352b;
-  --color-muted: #556259;
-  --color-line: #d4dcd1;
-  --color-accent: #365d46;
-  --color-sage: #e2ebdf;
+  --color-ink: #45332e;
+  --color-muted: #6c5c55;
+  --color-line: #e1d7cf;
+  --color-accent: #725349;
+  /* 기존 sage 유틸리티는 주색의 연한 선택 배경으로 사용한다. */
+  --color-sage: #eadfd7;
+  --color-brand-secondary: #d99380;
+  --color-brand-secondary-ink: #8d4333;
+  --color-brand-secondary-soft: #f3ded5;
+  --color-success: #365d46;
+  --color-success-soft: #e2ebdf;
   --color-wood: #bca990;
   --color-danger: #a54235;
   --color-danger-soft: #faeee9;
@@ -21,10 +27,7 @@
   --studio-ease: cubic-bezier(.2,.8,.2,1);
   --studio-motion: 210ms;
   --studio-photo: #f0f1eb;
-  --studio-signal: #d9f578;
-  --studio-lavender: #e7e3f7;
-  --studio-sky: #e2eaf4;
-  --studio-peach: #f6e0cc;
+  --studio-signal: var(--color-brand-secondary);
   --app-header-height: 3.5rem;
   --app-shell-offset: 4px;
   --app-bottom-space: calc(4.5rem + env(safe-area-inset-bottom));
@@ -120,7 +123,7 @@ textarea:focus-visible {
   border: 1px solid var(--color-line);
   border-radius: 999px;
   background: var(--color-surface);
-  color: var(--color-muted);
+  color: var(--color-brand-secondary-ink);
   font-size: .75rem;
   font-weight: 700;
   line-height: 1rem;
@@ -131,7 +134,7 @@ textarea:focus-visible {
 .catalog-entry-action > svg { flex-shrink: 0; }
 .catalog-entry-action > span { min-width: 0; flex: 1; word-break: keep-all; }
 @media (hover: hover) {
-  .catalog-entry-action:hover { border-color: var(--color-accent); color: var(--color-accent); }
+  .catalog-entry-action:hover { border-color: var(--color-brand-secondary-ink); color: var(--color-brand-secondary-ink); }
 }
 @media (prefers-reduced-motion: reduce) { .catalog-entry-action { transition: none; } }
 
@@ -296,7 +299,7 @@ textarea:focus-visible {
 @keyframes toast-enter {
   from {
     opacity: 0;
-    transform: translateY(1.25rem);
+    transform: translateY(-0.5rem);
   }
 
   to {
@@ -313,7 +316,7 @@ textarea:focus-visible {
 
   to {
     opacity: 0;
-    transform: translateY(1.25rem);
+    transform: translateY(-0.5rem);
   }
 }
 

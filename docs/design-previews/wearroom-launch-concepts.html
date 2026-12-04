@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wearroom. — 브랜드 런치 시안</title>
+<style>
+@font-face{font-family:Pretendard;src:url("../../apps/web/node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+:root{--canvas:#f8f5ef;--surface:#fffdf9;--ink:#25352b;--accent:#365d46;--muted:#556259;--line:#d4dcd1;--sage:#e2ebdf}
+body{margin:0;background:var(--canvas);color:var(--ink);font:14px Pretendard,-apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:1040px;margin:auto;padding:36px 26px}
+.eyebrow{font:700 12px Georgia,serif;letter-spacing:.09em;color:var(--accent)}
+h1{font-size:32px;letter-spacing:-.035em;margin:6px 0 8px}
+header p{margin:0;color:var(--muted);line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;margin-top:24px}
+article{min-width:0}
+h2{font-size:17px;letter-spacing:-.02em;margin:0 0 5px}
+h2 small{font-size:11px;color:var(--accent)}
+.desc{min-height:42px;font-size:13px;line-height:1.5;margin:0 0 12px;color:var(--muted)}
+.icon-row{display:flex;gap:16px;align-items:center;margin-bottom:16px;padding:10px 0}
+.icon{display:grid;place-items:center;border-radius:23%;width:96px;height:96px;flex:none;background:var(--icon-bg);color:var(--icon-fg);border:1px solid var(--line)}
+.icon svg{width:74%;height:74%}
+.icon.mini{width:46px;height:46px}
+.icon.mini svg{width:80%;height:80%}
+.icon-size{display:grid;gap:5px;font-size:10px;color:var(--muted)}
+.phone{position:relative;isolation:isolate;width:min(100%,265px);aspect-ratio:390/795;background:var(--splash-bg);border:1px solid var(--line);border-radius:29px;overflow:hidden;margin:auto}
+.phone .app{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;opacity:0}
+.launch{position:absolute;inset:0;background:var(--splash-bg);display:grid;place-items:center}
+.lockup{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--splash-fg);transform:translateY(-8px)}
+.mark{display:block;width:99px;height:99px;overflow:visible;color:var(--mark-fg)}
+.wordmark{margin:0;font:700 31px/1 Georgia,serif;letter-spacing:-1.65px;color:var(--splash-fg)}
+.wordmark span{color:var(--word-dot)}
+.home-indicator{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);height:4px;width:31%;background:var(--splash-fg);opacity:.6;border-radius:4px;z-index:4}
+.caption{margin:10px 0 0;display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--muted);font-size:11px}
+.replay{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:650 12px Pretendard;cursor:pointer}
+.replay:hover{border-color:var(--accent)}
+.replay:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.replay svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.a{--icon-bg:var(--ink);--icon-fg:var(--surface);--splash-bg:var(--canvas);--splash-fg:var(--ink);--mark-fg:var(--ink);--word-dot:var(--accent);--mark-dot:var(--accent);--icon-dot:var(--sage)}
+.b{--icon-bg:var(--surface);--icon-fg:var(--ink);--splash-bg:var(--canvas);--splash-fg:var(--ink);--mark-fg:var(--ink);--word-dot:var(--accent);--mark-dot:var(--accent);--icon-dot:var(--accent)}
+.c{--icon-bg:var(--sage);--icon-fg:var(--ink);--splash-bg:var(--ink);--splash-fg:var(--surface);--mark-fg:var(--surface);--word-dot:var(--sage);--mark-dot:var(--sage);--icon-dot:var(--accent)}
+.icon .dot{fill:var(--icon-dot)}
+.mark .dot{fill:var(--mark-dot)}
+.icon .shape,.mark .shape{stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.phone.playing .app{animation:app-in .42s .54s both}
+.phone.playing .launch{animation:launch-out .42s .54s both}
+.phone.playing .lockup{animation:lockup-move .82s cubic-bezier(.2,.8,.2,1) both}
+.a .phone.playing .fold-left,.a .phone.playing .fold-right{transform-origin:60px 48px;animation:fold-wing .48s cubic-bezier(.2,.8,.2,1) both}.a .phone.playing .fold-right{--direction:1}.a .phone.playing .fold-left{--direction:-1}
+.b .phone.playing .mark{animation:tag .48s cubic-bezier(.2,.8,.2,1) both}
+.c .phone.playing .mark{animation:hang .48s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fold-wing{0%,100%{transform:none}44%{transform:rotate(calc(var(--direction)*6deg)) translateX(calc(var(--direction)*2px))}}
+@keyframes tag{0%{transform:none}42%{transform:rotate(-7deg) translateY(-4px)}100%{transform:none}}
+@keyframes hang{0%{transform:none}38%{transform:rotate(7deg)}74%{transform:rotate(-3deg)}100%{transform:none}}
+@keyframes lockup-move{0%,57%{transform:translateY(-8px);opacity:1}100%{transform:translateY(-22px);opacity:0}}
+@keyframes launch-out{from{opacity:1}to{opacity:0}}
+@keyframes app-in{from{opacity:0}to{opacity:1}}
+.rules{border-top:1px solid var(--line);margin-top:24px;padding-top:14px;color:var(--muted);font-size:12px;line-height:1.6}
+.rules b{color:var(--ink)}
+@media(max-width:720px){main{padding:22px 18px}.grid{grid-template-columns:1fr;max-width:390px;margin:20px auto;gap:30px}.phone{width:100%;max-width:320px}.desc{min-height:0}}
+@media(prefers-reduced-motion:reduce){.phone.playing .mark,.phone.playing .lockup,.a .phone.playing .fold-left,.a .phone.playing .fold-right{animation:none}.phone.playing .app,.phone.playing .launch{animation-duration:1ms;animation-delay:0ms}}
+</style>
+</head>
+<body><main>
+<header><div class="eyebrow">WEARROOM / BRAND STUDIES</div><h1>아이콘에서 첫 화면까지.</h1><p>현재의 그린·크림 색 체계로 정리한 3가지 브랜드 마크. 각 시안에서 정적 스플래시와 실행 전환을 재생할 수 있어요.</p></header>
+<div class="grid" id="concepts"></div>
+<p class="rules"><b>실행 원칙</b>　정적 스플래시와 앱의 첫 프레임은 같은 마크·배경·중앙 좌표를 사용합니다. 실제 준비가 끝나면 짧게 전환하고, 느린 네트워크에서 연출을 반복하거나 인위적으로 대기시키지 않습니다.</p>
+</main>
+<script>
+const concepts=[
+ {key:'a',title:'A. Folded W',rec:'추천',desc:'옷의 접힌 실루엣과 브랜드 첫 글자를 하나의 마크로. 차분하고 패션 브랜드 같은 인상.',mark:'<path class="fold-left" fill="currentColor" d="M13 31H28L43 69 55 43H60V60L46 86H36Z"/><path class="fold-right" fill="currentColor" d="M60 43H65L78 69 92 31H107L85 86H74L60 60Z"/><circle class="dot" cx="104" cy="93" r="5.5"/>',motion:'접히고 펼쳐지는 W'},
+ {key:'b',title:'B. Studio Label',desc:'패션 라벨을 닮은 정제된 태그와 W. 소유한 옷의 아카이브라는 의미를 강조.',mark:'<path class="shape" d="M43 20h34l18 19v59H25V39Z" stroke-width="7"/><circle class="dot" cx="60" cy="38" r="5"/><path class="shape" d="m39 56 8 25 13-17 13 17 8-25" stroke-width="5"/>',motion:'라벨이 가볍게 정렬'},
+ {key:'c',title:'C. Studio Rail',desc:'옷걸이를 단순한 선과 브랜드의 점으로 재해석. 옷장 앱이라는 의미가 가장 명확.',mark:'<path class="shape" d="M60 43v-5c0-8 11-8 11-18a11 11 0 0 0-22 0" stroke-width="7"/><path class="shape" d="m60 43-38 30q-5 4-1 9 2 2 5 2h68q3 0 5-2 4-5-1-9L60 43Z" stroke-width="7"/><circle class="dot" cx="102" cy="92" r="5"/>',motion:'옷걸이의 짧은 흔들림'}
+];
+const svg=(mark,cls='')=>'<svg class="'+cls+'" viewBox="0 0 120 120" aria-hidden="true">'+mark+'</svg>';
+document.querySelector('#concepts').innerHTML=concepts.map(c=>'<article class="'+c.key+'"><h2>'+c.title+(c.rec?' <small>'+c.rec+'</small>':'')+'</h2><p class="desc">'+c.desc+'</p><div class="icon-row"><div class="icon">'+svg(c.mark)+'</div><div class="icon-size"><div class="icon mini">'+svg(c.mark)+'</div>작은 홈 아이콘</div></div><div class="phone"><img class="app" src="planner-index-daily-390.png" alt=""><div class="launch"><div class="lockup">'+svg(c.mark,'mark')+'<p class="wordmark">wearroom<span>.</span></p></div></div><span class="home-indicator"></span></div><div class="caption"><span>'+c.motion+'</span><button class="replay" aria-label="'+c.title+' 실행 애니메이션 재생"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7-11-7Z"/></svg>실행 재생</button></div></article>').join('');
+for(const article of document.querySelectorAll('article')){
+ const phone=article.querySelector('.phone'),button=article.querySelector('.replay');
+ let timer;
+ button.onclick=()=>{
+  clearTimeout(timer);phone.classList.remove('playing');void phone.offsetWidth;phone.classList.add('playing');
+  button.textContent='재생 중…';timer=setTimeout(()=>{button.innerHTML='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7-11-7Z"/></svg>다시 재생'},1000);
+ };
+}
+</script>
+</body></html>

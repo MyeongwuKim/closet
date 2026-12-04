@@ -44,7 +44,9 @@ export function PlanDateWearHistoryAction({ entry, today, isEntryLoading, foreca
           <strong>기온별 착용 코디</strong>
           <small id={descriptionId}>{description}</small>
         </span>
-        <ChevronRight className="plan-date-history-arrow" size={19} strokeWidth={1.7} aria-hidden="true" />
+        <span className="plan-date-history-cta" aria-hidden="true">
+          코디 보기 <ChevronRight size={15} strokeWidth={2} />
+        </span>
       </button>
       {isOpen && <PlanWearHistorySheet date={entry.date} from={`${location.pathname}${location.search}`} temperature={temperature}
         temperaturePending={temperaturePending} temperatureSource={temperatureSource} onClose={close} />}

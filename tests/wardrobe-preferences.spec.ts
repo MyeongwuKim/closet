@@ -31,6 +31,7 @@ for (const width of [390, 1440]) {
     await page.getByRole('searchbox', { name: '옷장 검색어' }).fill('본가')
     await expect(page.getByRole('button', { name: '보관한 셔츠 옷 상세 보기' })).toBeVisible()
     await page.getByRole('button', { name: '보관한 셔츠 옷 상세 보기' }).click()
+    await page.getByRole('dialog', { name: '옷 빠른 보기' }).getByRole('button', { name: '상세 보기', exact: true }).click()
     await page.getByRole('button', { name: '사이즈 문제로 추천 보류 중' }).click()
     await preference.getByRole('radio', { name: /사유 지우기/ }).click()
     await preference.getByRole('button', { name: '이유 저장' }).click()

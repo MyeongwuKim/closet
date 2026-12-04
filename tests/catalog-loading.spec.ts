@@ -82,9 +82,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
             expect(Math.abs(value - loadedTop), `${stage}: ${JSON.stringify(positions)}`).toBeLessThanOrEqual(4)
           }
           if (moduleSecondRowTop !== null && pendingSecondRowTop !== null) {
-            const loadedSecondRowTop = await secondRowTop()
-            expect(Math.abs(moduleSecondRowTop - loadedSecondRowTop), '코드 로딩 둘째 줄').toBeLessThanOrEqual(4)
-            expect(Math.abs(pendingSecondRowTop - loadedSecondRowTop), '목록 로딩 둘째 줄').toBeLessThanOrEqual(4)
+            // 실제 옷 종류·캡션이 도착하면 Masonry의 열 높이가 결정된다. 로딩 단계끼리의 위치는 동일해야 하고,
+            // 실제 배치의 겹침·열 개수는 closet-masonry.spec.ts에서 카드 전체를 확인한다.
+            expect(Math.abs(moduleSecondRowTop - pendingSecondRowTop), '코드와 목록 로딩 둘째 줄').toBeLessThanOrEqual(4)
+            expect(await secondRowTop()).toBeGreaterThan(loadedTop)
           }
         } finally {
           releaseModule()
