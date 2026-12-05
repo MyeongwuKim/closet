@@ -8,6 +8,10 @@ import type {
   NativeCancelGraphqlRequest,
   NativeCaptureWardrobePhotoRequest,
   NativeSelectWardrobePhotosRequest,
+  NativeGetSharedWardrobePhotosRequest,
+  NativeGetSharedWardrobePhotoInboxRequest,
+  NativeGetSharedWardrobePhotoThumbnailsRequest,
+  NativeAcknowledgeSharedWardrobePhotosRequest,
   NativeCurrentLocationRequest,
   NativeGraphqlRequest,
   NativeOpenAppSettingsRequest,
@@ -125,6 +129,43 @@ export function isNativeSelectWardrobePhotosRequest(
   return isRecord(value) && value.type === 'closet:native-select-wardrobe-photos' && hasRequestId(value)
 }
 
+/** 공유 사진은 앱에 내장된 웹 문서의 origin에서만 읽거나 정리할 수 있다. */
+export function isTrustedSharedWardrobePhotoOrigin(url: unknown) {
+  if (typeof url !== 'string') return false
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' && parsed.origin === 'https://closet.native' && !parsed.username && !parsed.password
+  } catch {
+    return false
+  }
+}
+
+/** 파일 경로 대신 공유 저장소가 발급한 UUID와 요청별 최대 개수만 허용한다. */
+function hasSharedPhotoIds(ids: unknown, maximum: number): ids is string[] {
+  return Array.isArray(ids) && ids.length > 0 && ids.length <= maximum
+    && ids.every((id) => typeof id === 'string' && /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(id))
+}
+
+export function isNativeGetSharedWardrobePhotosRequest(value: unknown): value is NativeGetSharedWardrobePhotosRequest {
+  return isRecord(value) && value.type === 'closet:native-get-shared-wardrobe-photos' && hasRequestId(value)
+    && (value.ids === undefined || hasSharedPhotoIds(value.ids, 40))
+}
+
+export function isNativeGetSharedWardrobePhotoInboxRequest(value: unknown): value is NativeGetSharedWardrobePhotoInboxRequest {
+  return isRecord(value) && value.type === 'closet:native-get-shared-wardrobe-photo-inbox' && hasRequestId(value)
+}
+
+export function isNativeGetSharedWardrobePhotoThumbnailsRequest(value: unknown): value is NativeGetSharedWardrobePhotoThumbnailsRequest {
+  return isRecord(value) && value.type === 'closet:native-get-shared-wardrobe-photo-thumbnails' && hasRequestId(value)
+    && hasSharedPhotoIds(value.ids, 12)
+}
+
+/** 파일 경로 대신 공유 저장소가 발급한 ID만 허용한다. */
+export function isNativeAcknowledgeSharedWardrobePhotosRequest(value: unknown): value is NativeAcknowledgeSharedWardrobePhotosRequest {
+  return isRecord(value) && value.type === 'closet:native-acknowledge-shared-wardrobe-photos' && hasRequestId(value)
+    && hasSharedPhotoIds(value.ids, 100)
+}
+
 export function isNativeAuthSessionRequest(
   value: unknown,
 ): value is NativeAuthSessionRequest {
@@ -152,6 +193,10 @@ export function parseNativeBridgeRequest(
     if (isNativeCurrentLocationRequest(value)) return value
     if (isNativeCaptureWardrobePhotoRequest(value)) return value
     if (isNativeSelectWardrobePhotosRequest(value)) return value
+    if (isNativeGetSharedWardrobePhotosRequest(value)) return value
+    if (isNativeGetSharedWardrobePhotoInboxRequest(value)) return value
+    if (isNativeGetSharedWardrobePhotoThumbnailsRequest(value)) return value
+    if (isNativeAcknowledgeSharedWardrobePhotosRequest(value)) return value
     if (isNativeWardrobeCutoutRequest(value)) return value
     if (isNativeOpenExternalUrlRequest(value)) return value
     if (isNativeAuthSessionRequest(value)) return value

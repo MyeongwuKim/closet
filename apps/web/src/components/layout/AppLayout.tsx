@@ -2,6 +2,9 @@ import { useEffect } from 'react'
 import { matchPath, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { GlobalUi } from '../GlobalUi'
 import { getAccessToken } from '../../lib/auth'
+import { markLegacySharedPhotosPending, resetLegacySharedPhotoSignal } from '../../features/closet/utils/sharedWardrobePhotoInbox'
+import { resetSharedPhotoSession } from '../../features/closet/utils/sharedWardrobePhotoReceipt'
+import { useUiStore } from '../../stores/useUiStore'
 import { useWardrobeImageAnalysis } from '../../features/closet/hooks/useWardrobeImageAnalysis'
 import { useClosetStore } from '../../features/closet/stores/useClosetStore'
 import { OutfitRecommendationActions } from '../../features/plan/components/OutfitRecommendationActions'
@@ -21,6 +24,7 @@ export function AppLayout() {
     '/plan/:date',
     '/plan/:date/item/:itemId',
     '/closet/:itemId',
+    '/closet/inbox',
     '/lookbook/new',
     '/wear-history',
     '/settings/style-profile',
@@ -38,6 +42,18 @@ export function AppLayout() {
     (state) => state.disposeUploadedImages,
   )
   const resetAnalysis = useWardrobeImageAnalysis((state) => state.resetAnalysis)
+  const pushToast = useUiStore((state) => state.pushToast)
+
+  // 네이티브는 상세·작성 중인 하위 경로를 유지한다. 공유 원본은 옷장을 열 때 확인할 수 있다.
+  useEffect(() => {
+    if (location.pathname === '/closet/inbox' || location.pathname.split('/').filter(Boolean).length <= 1) return
+    const notify = () => {
+      if (!window.ClosetNative?.getSharedWardrobePhotoInbox) markLegacySharedPhotosPending()
+      pushToast('공유한 사진은 옷장에서 확인할 수 있어요.', 'info')
+    }
+    window.addEventListener('closet:native-shared-wardrobe-photos', notify)
+    return () => window.removeEventListener('closet:native-shared-wardrobe-photos', notify)
+  }, [location.pathname, pushToast])
 
   // 탭 간 로그인 변경과 보호된 화면 종료에서 이전 계정의 사진을 정리한다.
   useEffect(() => {
@@ -47,12 +63,16 @@ export function AppLayout() {
       if (nextAccessToken === accessToken) return
       accessToken = nextAccessToken
       resetAnalysis()
+      resetSharedPhotoSession()
+      resetLegacySharedPhotoSignal()
     }
     window.addEventListener('storage', handleStorage)
     return () => {
       window.removeEventListener('storage', handleStorage)
       disposeUploadedImages()
       resetAnalysis()
+      resetSharedPhotoSession()
+      resetLegacySharedPhotoSignal()
     }
   }, [disposeUploadedImages, resetAnalysis])
 

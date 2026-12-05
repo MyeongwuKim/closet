@@ -2,5 +2,5 @@ src/generated/webBundle.ts
 /ios/
 ios-dev/
 ios-prod/
-android/
+/android/
 .native-web-build/

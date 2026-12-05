@@ -26,6 +26,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       { name: 'first.png', mimeType: 'image/png', buffer: png },
       { name: 'second.png', mimeType: 'image/png', buffer: png },
     ])
+    await page.getByRole('dialog', { name: '사진 자르기' }).getByRole('button', { name: '이대로 분석' }).click()
     const dialog = page.getByRole('dialog', { name: '옷 여러 벌 등록' })
     await expect(dialog.getByRole('textbox', { name: '아이템 이름' })).toHaveCount(2)
     await dialog.getByRole('textbox', { name: '아이템 이름' }).nth(0).fill('첫 셔츠')
@@ -62,6 +63,7 @@ test('뒤늦은 분석 결과가 편집한 이름을 덮지 않고 현재 저장
     await page.locator('input[type=file][multiple]').setInputFiles([
       { name: 'early.png', mimeType: 'image/png', buffer: png }, { name: 'late.png', mimeType: 'image/png', buffer: png },
     ])
+    await page.getByRole('dialog', { name: '사진 자르기' }).getByRole('button', { name: '이대로 분석' }).click()
     const dialog = page.getByRole('dialog', { name: '옷 여러 벌 등록' })
     await dialog.getByRole('textbox', { name: '아이템 이름' }).fill('먼저 수정한 셔츠')
     await dialog.getByRole('group', { name: '선택한 옷의 계절' }).getByRole('button', { name: '봄', exact: true }).click()
@@ -85,6 +87,7 @@ test('공통 계절은 선택한 행만 바꾸고 제외한 행은 기존 값을
   await page.locator('input[type=file][multiple]').setInputFiles([
     { name: 'selected.png', mimeType: 'image/png', buffer: png }, { name: 'excluded.png', mimeType: 'image/png', buffer: png },
   ])
+  await page.getByRole('dialog', { name: '사진 자르기' }).getByRole('button', { name: '이대로 분석' }).click()
   const dialog = page.getByRole('dialog', { name: '옷 여러 벌 등록' })
   await expect(dialog.getByRole('textbox', { name: '아이템 이름' })).toHaveCount(2)
   const selected = dialog.getByRole('article', { name: 'selected.png 등록 정보' })

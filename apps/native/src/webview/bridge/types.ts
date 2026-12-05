@@ -54,6 +54,30 @@ export interface NativeSelectWardrobePhotosRequest {
   id: string
 }
 
+export interface NativeGetSharedWardrobePhotosRequest {
+  type: 'closet:native-get-shared-wardrobe-photos'
+  id: string
+  /** 선택한 공유 ID만 원본으로 읽는다. 이전 웹 번들은 생략하고 전체를 읽는다. */
+  ids?: string[]
+}
+
+export interface NativeGetSharedWardrobePhotoInboxRequest {
+  type: 'closet:native-get-shared-wardrobe-photo-inbox'
+  id: string
+}
+
+export interface NativeGetSharedWardrobePhotoThumbnailsRequest {
+  type: 'closet:native-get-shared-wardrobe-photo-thumbnails'
+  id: string
+  ids: string[]
+}
+
+export interface NativeAcknowledgeSharedWardrobePhotosRequest {
+  type: 'closet:native-acknowledge-shared-wardrobe-photos'
+  id: string
+  ids: string[]
+}
+
 export interface NativeWardrobeCutoutRequest {
   type: 'closet:native-wardrobe-cutout'
   id: string
@@ -112,6 +136,10 @@ export type NativeBridgeRequest =
   | NativeCurrentLocationRequest
   | NativeCaptureWardrobePhotoRequest
   | NativeSelectWardrobePhotosRequest
+  | NativeGetSharedWardrobePhotosRequest
+  | NativeGetSharedWardrobePhotoInboxRequest
+  | NativeGetSharedWardrobePhotoThumbnailsRequest
+  | NativeAcknowledgeSharedWardrobePhotosRequest
   | NativeWardrobeCutoutRequest
   | NativeOpenExternalUrlRequest
   | NativeAuthSessionRequest

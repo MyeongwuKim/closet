@@ -5,6 +5,8 @@ import { handleNativeOpenAppSettingsRequest } from './appSettingsBridge'
 import { handleNativeAuthSessionRequest } from './authSessionBridge'
 import { handleNativeCaptureWardrobePhoto } from './cameraBridge'
 import { handleNativeSelectWardrobePhotos } from './wardrobeAlbumBridge'
+import { handleNativeGetSharedWardrobePhotos, handleNativeGetSharedWardrobePhotoInbox, handleNativeGetSharedWardrobePhotoThumbnails, handleNativeAcknowledgeSharedWardrobePhotos } from './sharedWardrobePhotoBridge'
+import { postNativeBridgeResponse } from './responses'
 import { handleNativeWardrobeCutout } from './wardrobeCutoutBridge'
 import { cancelNativeGraphqlRequest, handleNativeGraphqlRequest } from './graphqlBridge'
 import { handleNativeOpenExternalUrlRequest } from './externalLinkBridge'
@@ -20,6 +22,11 @@ import {
   isNativeCancelGraphqlRequest,
   isNativeCaptureWardrobePhotoRequest,
   isNativeSelectWardrobePhotosRequest,
+  isNativeGetSharedWardrobePhotosRequest,
+  isNativeGetSharedWardrobePhotoInboxRequest,
+  isNativeGetSharedWardrobePhotoThumbnailsRequest,
+  isNativeAcknowledgeSharedWardrobePhotosRequest,
+  isTrustedSharedWardrobePhotoOrigin,
   isNativeCurrentLocationRequest,
   isNativeGraphqlRequest,
   isNativeOpenAppSettingsRequest,
@@ -106,6 +113,19 @@ export async function handleNativeBridgeMessage(
 
   if (isNativeSelectWardrobePhotosRequest(request)) {
     await handleNativeSelectWardrobePhotos(request, webViewRef)
+    return
+  }
+
+  if (isNativeGetSharedWardrobePhotosRequest(request) || isNativeGetSharedWardrobePhotoInboxRequest(request) || isNativeGetSharedWardrobePhotoThumbnailsRequest(request) || isNativeAcknowledgeSharedWardrobePhotosRequest(request)) {
+    if (!isTrustedSharedWardrobePhotoOrigin(event.nativeEvent.url)) return
+    if (!handlers.accessToken) {
+      postNativeBridgeResponse(webViewRef, request.id, { ok: false, error: '로그인 후 공유 사진을 확인해주세요.' })
+      return
+    }
+    if (isNativeGetSharedWardrobePhotosRequest(request)) await handleNativeGetSharedWardrobePhotos(request, webViewRef)
+    else if (isNativeGetSharedWardrobePhotoInboxRequest(request)) await handleNativeGetSharedWardrobePhotoInbox(request, webViewRef)
+    else if (isNativeGetSharedWardrobePhotoThumbnailsRequest(request)) await handleNativeGetSharedWardrobePhotoThumbnails(request, webViewRef)
+    else await handleNativeAcknowledgeSharedWardrobePhotos(request, webViewRef)
     return
   }
 

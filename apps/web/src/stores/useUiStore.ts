@@ -5,12 +5,15 @@ import type {
   ColorMode,
   FashionItemAttributes,
 } from '@closet/types'
+import { deferSharedPhoto, type SharedWardrobePhotoReference } from '../features/closet/utils/sharedWardrobePhotoReceipt'
 import type { RecentWearReminderRequest } from '../features/plan/utils/recentWearReminder'
 
 export interface ClassificationCandidate {
   /** 여러 사진을 함께 고른 등록 묶음인지 표시한다. 마지막 한 벌만 남아도 목록 확인 화면을 유지한다. */
   isBatch?: boolean
   itemId: string
+  /** 다른 앱에서 공유된 경우 저장 완료 전까지 기기에 남아 있는 원본의 식별 정보다. */
+  sharedPhoto?: SharedWardrobePhotoReference
   imageUrl: string
   originalImageUrl?: string
   /** 분석에 사용한 잘린 사진. 누끼를 취소할 때도 이 영역으로 돌아간다. */
@@ -100,14 +103,23 @@ export const useUiStore = create<UiState>((set, get) => ({
     })),
   cancelClassification: (itemId) => {
     const candidate = get().classificationQueue.find((entry) => entry.itemId === itemId)
-    if (candidate) revokeClassificationImages(candidate)
+    if (candidate) {
+      revokeClassificationImages(candidate)
+      if (candidate.sharedPhoto) {
+        deferSharedPhoto(candidate.sharedPhoto)
+        get().pushToast('공유한 사진은 기기에 남겨뒀어요. 옷장을 다시 열면 불러올 수 있어요.', 'info')
+      }
+    }
 
     set((state) => ({
       classificationQueue: state.classificationQueue.filter((entry) => entry.itemId !== itemId),
     }))
   },
   disposeClassificationImages: () => {
-    get().classificationQueue.forEach((candidate) => revokeClassificationImages(candidate))
+    get().classificationQueue.forEach((candidate) => {
+      revokeClassificationImages(candidate)
+      if (candidate.sharedPhoto) deferSharedPhoto(candidate.sharedPhoto)
+    })
     set({ classificationQueue: [] })
   },
   pushToast: (message, variant = 'info') => {

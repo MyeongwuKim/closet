@@ -15,6 +15,7 @@ import {
 import { RequireAuth } from '../features/auth/components/RequireAuth'
 import { LoginPage } from '../features/auth/pages/LoginPage'
 import { ClosetDetailPage } from '../features/closet/pages/ClosetDetailPage'
+import { SharedWardrobePhotoInboxPage } from '../features/closet/pages/SharedWardrobePhotoInboxPage'
 import { WardrobeRediscoveryPage } from '../features/closet/pages/WardrobeRediscoveryPage'
 import { OutfitComposerPage } from '../features/lookbook/pages/OutfitComposerPage'
 import { PlanDetailPage } from '../features/plan/pages/PlanDetailPage'
@@ -61,6 +62,7 @@ export const router = createRouter([
             element: <Suspense fallback={<ClosetRouteSkeleton />}><ClosetPage /></Suspense>,
             children: [{ path: ':itemId', element: <ClosetDetailPage /> }],
           },
+          { path: 'closet/inbox', element: <SharedWardrobePhotoInboxPage /> },
           { path: 'closet/rediscovery', element: <WardrobeRediscoveryPage /> },
           {
             path: 'lookbook',

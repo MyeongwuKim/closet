@@ -37,7 +37,6 @@ export function useWardrobeImagePicker({
   const [pickerStep, setPickerStep] =
     useState<WardrobeImagePickerStep>(initiallyOpen ? 'source' : 'closed')
   const [editingPhotos, setEditingPhotos] = useState<{ files: File[]; fromCamera: boolean } | null>(null)
-
   const restoreAddButtonFocus = useCallback(() => {
     window.requestAnimationFrame(() => {
       const opener = openerRef.current
@@ -143,11 +142,13 @@ export function useWardrobeImagePicker({
     setPickerStep('source')
   }
 
-  const closePicker = () => {
+  const resetPicker = () => {
     setEditingPhotos(null)
     setPickerStep('closed')
     restoreAddButtonFocus()
   }
+
+  const closePicker = resetPicker
 
   /** 앱에서 시스템 앨범을 열고 선택한 사진 묶음을 자르기 화면에 전달한다. */
   const chooseAlbum = async () => {
@@ -215,7 +216,7 @@ export function useWardrobeImagePicker({
   }
 
   const analyzeEditedPhotos = (photos: PreparedWardrobePhoto[]) => {
-    if (onImagesPrepared(photos)) closePicker()
+    if (onImagesPrepared(photos)) resetPicker()
   }
 
   return {

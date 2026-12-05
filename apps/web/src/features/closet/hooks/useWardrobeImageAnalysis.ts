@@ -7,6 +7,7 @@ import {
   classifyClothing,
 } from '../api/classifyClothing'
 import { isWardrobePhotoFile, type PreparedWardrobePhoto } from '../utils/wardrobePhotoCrop'
+import { deferSharedPhoto, finalizeSharedPhotos, reserveSharedPhoto, type SharedWardrobePhotoReference } from '../utils/sharedWardrobePhotoReceipt'
 
 const rejectedImageCodes = new Set([
   'PERSON_DETECTED',
@@ -50,7 +51,7 @@ interface WardrobeImageAnalysis {
   analyzeImages: (photos: PreparedWardrobePhoto[]) => boolean
   retryPhoto: (id: string) => void
   dismissPhoto: (id: string) => void
-  resetAnalysis: () => void
+  resetAnalysis: (discardSharedPhotos?: boolean) => void
 }
 
 /** 편집한 영역으로 사진을 분류하고, 일시적인 분류 오류는 수동 입력으로 이어간다. */
@@ -107,6 +108,7 @@ export const useWardrobeImageAnalysis = create<WardrobeImageAnalysis>((set, get)
       enqueueClassification({
         isBatch: photo.isBatch,
         itemId: photo.id,
+        sharedPhoto: photo.sharedPhoto,
         imageUrl: preparedImageUrl ?? originalImageUrl,
         originalImageUrl,
         preparedImageUrl,
@@ -140,7 +142,7 @@ export const useWardrobeImageAnalysis = create<WardrobeImageAnalysis>((set, get)
       if (!isCurrentSession(session)) return
 
       const message = error instanceof Error ? error.message : '사진을 분석하지 못했어요.'
-      if (error instanceof ClothingAnalysisError && error.code && rejectedImageCodes.has(error.code)) {
+      if (!photo.sharedPhoto && error instanceof ClothingAnalysisError && error.code && rejectedImageCodes.has(error.code)) {
         pushToast(`${photo.file.name}: ${message}`, 'error')
         return
       }
@@ -188,8 +190,10 @@ export const useWardrobeImageAnalysis = create<WardrobeImageAnalysis>((set, get)
     analyzeImages: (photos) => {
       if (photos.length === 0) return false
 
-      const validPhotos = photos.filter(({ file, originalFile }) =>
-        isWardrobePhotoFile(file) && (!originalFile || isWardrobePhotoFile(originalFile)))
+      const accessToken = getAccessToken()
+      const validPhotos = photos.filter(({ file, originalFile, sharedPhoto }) =>
+        isWardrobePhotoFile(file) && (!originalFile || isWardrobePhotoFile(originalFile)) &&
+        (!sharedPhoto || sharedPhoto.accessToken === accessToken))
       const { pushToast } = useUiStore.getState()
       if (validPhotos.length === 0) {
         pushToast('10MB 이하의 JPEG, PNG, WEBP만 추가할 수 있어요.', 'error')
@@ -199,7 +203,11 @@ export const useWardrobeImageAnalysis = create<WardrobeImageAnalysis>((set, get)
         pushToast('일부 파일은 형식 또는 10MB 제한 때문에 제외했어요.', 'error')
       }
 
-      return queuePhotos(validPhotos.map((photo) => ({ ...photo, id: crypto.randomUUID(), isBatch: validPhotos.length > 1 })))
+      // 공유 원본의 UUID를 기존 저장 요청 키로 사용해 저장 후 응답을 잃어도 같은 옷을 중복 생성하지 않는다.
+      const queued = validPhotos.map((photo) => ({ ...photo, id: photo.sharedPhoto?.id ?? crypto.randomUUID(), isBatch: validPhotos.length > 1 }))
+      const accepted = queuePhotos(queued)
+      if (accepted) queued.forEach((photo) => { if (photo.sharedPhoto) reserveSharedPhoto(photo.sharedPhoto) })
+      return accepted
     },
     /** 실패 목록의 원본을 그대로 다시 대기열에 넣는다. 성공한 사진과 다른 실패 사진은 건드리지 않는다. */
     retryPhoto: (id) => {
@@ -207,15 +215,32 @@ export const useWardrobeImageAnalysis = create<WardrobeImageAnalysis>((set, get)
       const photo = get().failedPhotos.find((entry) => entry.id === id)
       if (!photo) return
 
-      get().dismissPhoto(id)
-      queuePhotos([{ id, file: photo.file, originalFile: photo.originalFile, isBatch: photo.isBatch }])
+      set((state) => {
+        const failedPhotos = state.failedPhotos.filter((photo) => photo.id !== id)
+        return { failedPhotos, isFailureDialogOpen: state.isFailureDialogOpen && failedPhotos.length > 0 }
+      })
+      queuePhotos([photo])
     },
-    dismissPhoto: (id) => set((state) => {
-      const failedPhotos = state.failedPhotos.filter((photo) => photo.id !== id)
-      return { failedPhotos, isFailureDialogOpen: state.isFailureDialogOpen && failedPhotos.length > 0 }
-    }),
+    dismissPhoto: (id) => {
+      const photo = get().failedPhotos.find((entry) => entry.id === id)
+      if (photo?.sharedPhoto) {
+        deferSharedPhoto(photo.sharedPhoto)
+        useUiStore.getState().pushToast('공유한 사진은 기기에 남겨뒀어요. 옷장을 다시 열면 불러올 수 있어요.', 'info')
+      }
+      set((state) => {
+        const failedPhotos = state.failedPhotos.filter((photo) => photo.id !== id)
+        return { failedPhotos, isFailureDialogOpen: state.isFailureDialogOpen && failedPhotos.length > 0 }
+      })
+    },
     /** 로그아웃·계정 변경 시 진행 중 요청을 중단하고 대기 중이거나 실패한 원본을 비운다. */
-    resetAnalysis: () => {
+    resetAnalysis: (discardSharedPhotos = false) => {
+      const references = [...(currentSession?.photos ?? []), ...get().failedPhotos, ...useUiStore.getState().classificationQueue]
+        .flatMap((photo): SharedWardrobePhotoReference[] => photo.sharedPhoto ? [photo.sharedPhoto] : [])
+      if (discardSharedPhotos && references.length > 0) {
+        void finalizeSharedPhotos(references).catch(() => useUiStore.getState().pushToast('공유 원본 정리에 실패했어요.', 'error'))
+      } else {
+        references.forEach(deferSharedPhoto)
+      }
       if (currentSession) {
         currentSession.photos.length = 0
         currentSession.controller.abort()

@@ -1,11 +1,12 @@
 import { MAX_CLOTHING_IMAGE_SIZE, SUPPORTED_CLOTHING_IMAGE_TYPES } from '../constants'
+import type { SharedWardrobePhotoReference } from './sharedWardrobePhotoReceipt'
 
 export interface PhotoSize { width: number; height: number }
 export interface PhotoPoint { x: number; y: number }
 /** 사진 좌상단을 기준으로 각 축을 0~1로 표시한다. */
 export interface PhotoCrop extends PhotoSize, PhotoPoint {}
 export type CropHandle = 'move' | 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
-export interface PreparedWardrobePhoto { file: File; originalFile?: File }
+export interface PreparedWardrobePhoto { file: File; originalFile?: File; sharedPhoto?: SharedWardrobePhotoReference }
 
 export const FULL_PHOTO: PhotoCrop = { x: 0, y: 0, width: 1, height: 1 }
 export const MAX_CROP_ZOOM = 8

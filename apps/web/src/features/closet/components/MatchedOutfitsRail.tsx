@@ -7,6 +7,7 @@ import type { SavedOutfit } from '../../lookbook/types'
 import { getSavedOutfitItems } from '../../lookbook/utils/savedOutfitItems'
 
 interface MatchedOutfitsRailProps {
+  className?: string
   items: WardrobeItem[]
   outfits: SavedOutfit[]
   isLoading?: boolean
@@ -14,10 +15,11 @@ interface MatchedOutfitsRailProps {
   onViewAll: () => void
 }
 
-const railClassName = 'scrollbar-hidden mt-3 grid auto-cols-[160px] grid-flow-col gap-2.5 overflow-x-auto pb-2 sm:auto-cols-[180px]'
+const railClassName = 'scrollbar-hidden mt-2 grid auto-cols-[48%] grid-flow-col gap-3 overflow-x-auto pb-2 sm:auto-cols-[180px]'
 
 /** 옷 상세 아래에 해당 옷의 코디를 표시한다. 조회 중과 빈 상태는 같은 높이의 안내를 사용하며 카드 선택·전체보기는 부모에 맡긴다. */
 export function MatchedOutfitsRail({
+  className = '',
   items,
   outfits,
   isLoading = false,
@@ -27,12 +29,12 @@ export function MatchedOutfitsRail({
   const showOutfits = !isLoading && outfits.length > 0
 
   return (
-    <section aria-labelledby="matched-outfits-title">
+    <section className={`min-w-0 text-ink ${className}`} aria-labelledby="matched-outfits-title">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2
             id="matched-outfits-title"
-            className="text-sm font-semibold tracking-tight"
+            className="text-base font-bold tracking-tight"
           >
             이 아이템이 포함된 코디
           </h2>
@@ -42,7 +44,7 @@ export function MatchedOutfitsRail({
           <button
             type="button"
             onClick={onViewAll}
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 px-2 text-xs font-medium text-muted hover:text-ink"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 px-2 text-xs font-semibold text-accent hover:text-ink"
           >
             전체보기 <ChevronRight size={14} />
           </button>
@@ -55,7 +57,7 @@ export function MatchedOutfitsRail({
             <button
               type="button"
               onClick={() => onOutfitClick(outfit)}
-              className="group overflow-hidden rounded-2xl border border-line bg-surface p-1.5 text-left transition hover:-translate-y-0.5 hover:border-ink focus-visible:outline-2 focus-visible:outline-accent"
+              className="group min-w-0 overflow-hidden rounded-xl text-left focus-visible:outline-2 focus-visible:outline-accent"
               aria-label={`${outfit.name} 코디 상세 보기`}
               key={outfit.id}
             >
@@ -63,13 +65,13 @@ export function MatchedOutfitsRail({
                 items={getSavedOutfitItems(outfit, items)}
                 layers={outfit.layers}
                 showArchivedStatus
-                className="aspect-[4/3] w-full"
+                className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-[var(--studio-photo)]!"
               />
-              <span className="block px-1 pt-2 pb-1">
-                <span className="inline-flex rounded-full bg-sage px-2 py-0.5 text-xs font-medium">
+              <span className="block px-1 pt-1 pb-1">
+                <span className="text-[11px] font-medium text-muted">
                   {getOutfitStyleLabel(outfit.style)}
                 </span>
-                <strong className="mt-1 block truncate text-xs font-medium">
+                <strong className="mt-0.5 block truncate text-sm font-semibold">
                   {outfit.name}
                 </strong>
                 <span className="mt-1 block text-xs text-muted">

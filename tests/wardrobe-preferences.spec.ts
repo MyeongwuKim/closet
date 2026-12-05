@@ -11,6 +11,7 @@ for (const width of [390, 1440]) {
     await edit.getByRole('textbox', { name: '보관 위치' }).fill('본가 겨울옷 박스')
     await edit.getByRole('button', { name: '변경사항 저장' }).click()
     await expect(edit).toHaveCount(0)
+    await page.getByRole('button', { name: '상세 정보', exact: true }).click()
     await expect(page.getByText('본가 겨울옷 박스')).toBeVisible()
     await expect(page.getByText('옷 정보를 수정했어요.', { exact: true })).toHaveCount(0)
     await page.getByText('본가 겨울옷 박스').scrollIntoViewIfNeeded()

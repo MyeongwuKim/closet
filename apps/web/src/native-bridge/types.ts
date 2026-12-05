@@ -25,6 +25,23 @@ export interface NativeWardrobePhotoFile {
   mimeType: string
 }
 
+export interface NativeSharedWardrobePhoto extends NativeWardrobePhotoFile {
+  /** 네이티브가 공유 대기 파일을 보관하는 동안 유지되는 식별값이다. */
+  shareId: string
+}
+
+/** 수집함 목록은 사진 원본이나 네이티브 파일 경로 대신 표시용 정보만 반환한다. */
+export interface NativeSharedWardrobePhotoSummary {
+  shareId: string
+  fileName: string
+  mimeType: string
+}
+
+export interface NativeSharedWardrobePhotoThumbnail {
+  shareId: string
+  thumbnailDataUrl: string
+}
+
 export interface NativeWardrobePhotoAsset extends NativeWardrobePhotoFile {
   mimeType: 'image/jpeg'
   width: number
@@ -80,6 +97,18 @@ export interface ClosetNativeBridge {
     onPhoto: (photo: NativeWardrobePhotoFile) => void,
     signal?: AbortSignal,
   ) => Promise<NativeSelectWardrobePhotosResult>
+  /** 수집함 대기 사진의 메타데이터를 조회한다. */
+  getSharedWardrobePhotoInbox?: (signal?: AbortSignal) => Promise<{ photos: NativeSharedWardrobePhotoSummary[] }>
+  /** 작은 썸네일만 최대 12장씩 요청한다. */
+  getSharedWardrobePhotoThumbnails?: (ids: string[], signal?: AbortSignal) => Promise<{ photos: NativeSharedWardrobePhotoThumbnail[] }>
+  /** 분석할 공유 사진의 원본을 삭제하지 않고 한 장씩 받는다. ids가 없으면 구버전과 같이 전체를 받는다. */
+  getSharedWardrobePhotos?: (
+    onPhoto: (photo: NativeSharedWardrobePhoto) => void,
+    signal?: AbortSignal,
+    ids?: string[],
+  ) => Promise<NativeSelectWardrobePhotosResult>
+  /** 옷장 저장 완료 또는 사용자가 삭제를 확인한 공유 사진만 네이티브 대기함에서 제거한다. */
+  acknowledgeSharedWardrobePhotos?: (ids: string[]) => Promise<void>
   removeWardrobePhotoBackground?: (imageBase64: string, signal?: AbortSignal) => Promise<{ imageBase64: string }>
 }
 

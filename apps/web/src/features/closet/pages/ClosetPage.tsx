@@ -32,6 +32,8 @@ import { ClosetMultiSelectBar } from '../components/ClosetMultiSelectBar'
 import { ClosetPageHeader } from '../components/ClosetPageHeader'
 import { WardrobeRediscoveryButton } from '../components/WardrobeRediscoveryButton'
 import { WardrobeImageDropDialog } from '../components/WardrobeImageDropDialog'
+import { SharedWardrobePhotoInboxBanner } from '../components/SharedWardrobePhotoInboxBanner'
+import { useSharedWardrobePhotoInbox } from '../hooks/useSharedWardrobePhotoInbox'
 import { WardrobePhotoAnalysisStatus } from '../components/WardrobePhotoAnalysisStatus'
 import { WardrobeImageSourceDialog } from '../components/WardrobeImagePickerDialogs'
 import { WardrobePhotoCropDialog } from '../components/WardrobePhotoCropDialog'
@@ -52,6 +54,9 @@ export function ClosetPage() {
   const pushToast = useUiStore((state) => state.pushToast)
   const analyzeImages = useWardrobeImageAnalysis((state) => state.analyzeImages)
   const analyzingCount = useWardrobeImageAnalysis((state) => state.analyzingCount)
+  const [focusedItem, setFocusedItem] = useState<{ id: string; originRect: DOMRect } | null>(null)
+  const sharedPhotosRequested = isWardrobeList && searchParams.get('sharedPhotos') === '1'
+  const shareInbox = useSharedWardrobePhotoInbox({ enabled: isWardrobeList, requested: sharedPhotosRequested, previewLimit: 3 })
   const openWardrobePhotoPicker = (location.state as { openWardrobePhotoPicker?: boolean } | null)?.openWardrobePhotoPicker === true
   const {
     isNativeApp,
@@ -84,8 +89,16 @@ export function ClosetPage() {
       })
     }
   }, [location.hash, location.pathname, location.search, navigate, openWardrobePhotoPicker])
+  // 네이티브 이동의 공유 신호만 한 번 사용하고 기존 검색·필터는 그대로 유지한다.
+  useEffect(() => {
+    if (!isNativeApp || !sharedPhotosRequested) return
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params)
+      next.delete('sharedPhotos')
+      return next
+    }, { replace: true, preventScrollReset: true })
+  }, [isNativeApp, sharedPhotosRequested, setSearchParams])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [focusedItem, setFocusedItem] = useState<{ id: string; originRect: DOMRect } | null>(null)
   const focusTriggerRef = useRef<HTMLButtonElement>(null)
   // 목록 필터와 무관한 Store의 삭제·초기화에만 선택을 맞춰, 보관 삭제한 옷이 슬롯을 차지하지 않게 한다.
   useEffect(() => useClosetStore.subscribe((state) => {
@@ -340,6 +353,18 @@ export function ClosetPage() {
         aria-label="카메라로 옷 사진 촬영"
       />
 
+      {isWardrobeList && shareInbox.supported && <SharedWardrobePhotoInboxBanner
+        photos={shareInbox.photos}
+        thumbnails={shareInbox.thumbnails}
+        hasLegacySignal={shareInbox.hasLegacySignal}
+        error={shareInbox.error}
+        onOpen={() => {
+          const params = new URLSearchParams(searchParams)
+          params.delete('sharedPhotos')
+          const query = params.toString()
+          navigate(`/closet/inbox${query ? `?${query}` : ''}`, { state: { fromCloset: true } })
+        }}
+      />}
       <SeasonFilter
         presentation="closet"
         className="mt-1"

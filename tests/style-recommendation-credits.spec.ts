@@ -203,6 +203,7 @@ test('옷 수정·보관 후 예전 스타일 후보를 숨기며 다음 클릭 
   await returnToCloset()
   await page.getByRole('button', { name: '수정한 바지 옷 상세 보기' }).click()
   await page.getByRole('dialog', { name: '옷 빠른 보기' }).getByRole('button', { name: '상세 보기', exact: true }).click()
+  await page.getByRole('button', { name: '더보기', exact: true }).click()
   await page.getByRole('button', { name: '옷장에서 삭제', exact: true }).click()
   await page.getByRole('alertdialog', { name: '옷장에서 삭제할까요?' }).getByRole('button', { name: '옷장에서 삭제' }).click()
   await expect(page.getByRole('button', { name: '수정한 바지 옷 상세 보기' })).toHaveCount(0)

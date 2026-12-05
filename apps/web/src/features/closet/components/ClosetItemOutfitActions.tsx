@@ -31,7 +31,7 @@ export function ClosetItemOutfitActions({
   return (
     <>
       <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(27,27,24,0.06)]">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-2">
+        <div className="mx-auto grid max-w-5xl grid-cols-2 gap-2 sm:px-4">
           <button
             type="button"
             onClick={() => onRecommendationOpenChange(true)}

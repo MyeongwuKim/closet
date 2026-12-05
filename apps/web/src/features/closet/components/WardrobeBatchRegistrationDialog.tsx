@@ -78,6 +78,6 @@ export function WardrobeBatchRegistrationDialog({ candidates, wardrobeItems, war
       wardrobeItems={wardrobeItems} wardrobeComparison={wardrobeComparison} onDismiss={() => setEditingId(null)}
       onConfirm={async (id, draft) => { registration.actions.edit(id, draft); setEditingId(null) }} />}
     {confirmClose && <div ref={confirmation} onKeyDown={(event) => trapDialogFocus(event, confirmation.current)}><ConfirmDialog title="옷 등록을 그만할까요?" description="저장한 옷은 유지하고, 아직 저장하지 않은 사진과 입력값은 지워요." confirmLabel="미저장 사진 지우기"
-      onCancel={() => setConfirmClose(false)} onConfirm={() => useWardrobeImageAnalysis.getState().resetAnalysis()} /></div>}
+      onCancel={() => setConfirmClose(false)} onConfirm={() => useWardrobeImageAnalysis.getState().resetAnalysis(true)} /></div>}
   </>
 }

@@ -40,6 +40,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await page.goto('/closet')
     await page.getByRole('button', { name: 'B 코트 옷 상세 보기' }).click()
     await page.getByRole('dialog', { name: '옷 빠른 보기' }).getByRole('button', { name: '상세 보기', exact: true }).click()
+    await page.getByRole('button', { name: '더보기', exact: true }).click()
     await page.getByRole('button', { name: '옷장에서 삭제', exact: true }).click()
     await page.getByRole('alertdialog', { name: '옷장에서 삭제할까요?' }).getByRole('button', { name: '옷장에서 삭제', exact: true }).click()
     await expect(page).toHaveURL('/closet')

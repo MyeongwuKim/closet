@@ -63,6 +63,7 @@ test.describe('옷장', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     mockApi.wardrobeItems = [createWardrobeItem({ colorName: '올리브', colorHex: null })]
     await page.goto('/closet/item-1')
+    await page.getByRole('button', { name: '상세 정보', exact: true }).click()
     await expect(page.getByText('미등록', { exact: true })).toHaveCount(2)
     const openEditor = page.getByRole('button', { name: '옷 정보 수정' })
     await openEditor.click()
@@ -84,6 +85,7 @@ test.describe('옷장', () => {
     await save.click()
     await expect(editor).toHaveCount(0)
     await page.reload()
+    await page.getByRole('button', { name: '상세 정보', exact: true }).click()
     await expect(page.getByText('#555845', { exact: true })).toBeVisible()
 
     await openEditor.click()
@@ -92,6 +94,7 @@ test.describe('옷장', () => {
     await save.click()
     await expect(editor).toHaveCount(0)
     expect(mockApi.wardrobeItems[0].colorHex).toBeNull()
+    await page.getByRole('button', { name: '상세 정보', exact: true }).click()
     await expect(page.getByText('미등록', { exact: true })).toHaveCount(2)
   })
 
@@ -210,6 +213,7 @@ test.describe('옷장', () => {
     await page.goto('/closet')
     await page.getByRole('button', { name: '테스트 셔츠 옷 상세 보기' }).click()
     await page.getByRole('dialog', { name: '옷 빠른 보기' }).getByRole('button', { name: '상세 보기', exact: true }).click()
+    await page.getByRole('button', { name: '더보기', exact: true }).click()
     await page.getByRole('button', { name: '옷장에서 삭제', exact: true }).click()
     const confirm = page.getByRole('alertdialog', { name: '옷장에서 삭제할까요?' })
     await expect(confirm).toBeVisible()
@@ -234,6 +238,7 @@ test.describe('옷장', () => {
     await expect(page.getByRole('button', { name: '선택한 옷 모두 해제' })).toBeVisible()
     await page.getByRole('button', { name: '삭제할 셔츠 옷 상세 보기' }).click()
     await page.getByRole('dialog', { name: '옷 빠른 보기' }).getByRole('button', { name: '상세 보기', exact: true }).click()
+    await page.getByRole('button', { name: '더보기', exact: true }).click()
     await page.getByRole('button', { name: '옷장에서 삭제', exact: true }).click()
     await page.getByRole('alertdialog', { name: '옷장에서 삭제할까요?' }).getByRole('button', { name: '옷장에서 삭제' }).click()
     await expect(page).toHaveURL('/closet')

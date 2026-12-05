@@ -17,4 +17,7 @@ export type {
   NativePermissionStatus,
   NativeWardrobePhotoAsset,
   NativeWardrobePhotoFile,
+  NativeSharedWardrobePhoto,
+  NativeSharedWardrobePhotoSummary,
+  NativeSharedWardrobePhotoThumbnail,
 } from './types'

@@ -25,6 +25,9 @@ import {
 } from '../../webview/bridge/externalLinkBridge'
 import { supportsPreviewSubmissionInBackground } from '../../webview/bridge/previewSubmissionBackgroundTask'
 import { supportsWardrobeCutout } from '../../webview/bridge/wardrobeCutoutBridge'
+import { supportsSharedWardrobePhotos, supportsSharedWardrobePhotoInbox } from '../../webview/bridge/sharedWardrobePhotoBridge'
+import { useSharedWardrobePhotoNavigation } from '../../wardrobeShare/useSharedWardrobePhotoNavigation'
+import { createSharedWardrobePhotoNavigationScript } from '../../wardrobeShare/sharedWardrobePhotoNavigation'
 import { INITIAL_WEB_BUNDLE_PROGRESS } from '../../webBundle/webBundleProgress'
 import type { WebBundleProgress } from '../../webBundle/webBundleTypes'
 import { NativeWebViewLoading } from './NativeWebViewLoading'
@@ -83,7 +86,7 @@ export function NativeWebViewScreen({
           ${JSON.stringify(accessToken)}
         );
       } catch (error) {}
-      ${createClosetWebViewBridgeScript(supportsPreviewSubmissionInBackground, supportsWardrobeCutout)}
+      ${createClosetWebViewBridgeScript(supportsPreviewSubmissionInBackground, supportsWardrobeCutout, supportsSharedWardrobePhotos, supportsSharedWardrobePhotoInbox)}
     `,
     [accessToken, loadKey],
   )
@@ -144,6 +147,12 @@ export function NativeWebViewScreen({
     webNavigation.enqueue(path)
     flushWebNavigation()
   }, [flushWebNavigation, webNavigation])
+
+  const notifySharedWardrobePhotos = useCallback(() => {
+    if (!webReadyRef.current || AppState.currentState !== 'active') return
+    webViewRef.current?.injectJavaScript(createSharedWardrobePhotoNavigationScript(loadKey))
+  }, [loadKey])
+  useSharedWardrobePhotoNavigation(!isLoading && !loadError, loadKey, notifySharedWardrobePhotos)
 
   useDeepLinkNavigation(navigateToWebPath)
 

@@ -8,7 +8,8 @@ import type {
   Season,
   WardrobeItem,
 } from '@closet/types'
-import { revokeClassificationImages, type ClassificationCandidate } from '../../../stores/useUiStore'
+import { finalizeSharedPhotos } from '../utils/sharedWardrobePhotoReceipt'
+import { useUiStore, revokeClassificationImages, type ClassificationCandidate } from '../../../stores/useUiStore'
 import { graphqlRequest } from '../../../lib/graphql'
 import { queryKeys } from '../../../lib/queryKeys'
 
@@ -211,6 +212,9 @@ export async function saveWardrobeItem(
 ): Promise<WardrobeItem> {
   const session: SaveSession = { token: getAccessToken(), signal }
   assertSaveSession(session)
+  if (candidate.sharedPhoto && candidate.sharedPhoto.accessToken !== session.token) {
+    throw new WardrobeSaveError('로그인 상태가 바뀌어 등록을 중단했어요.', 'REGISTRATION_SESSION_CHANGED')
+  }
   if (!candidate.originalImageUrl) {
     throw new WardrobeSaveError(
       '원본 사진을 읽지 못했어요. 사진을 다시 추가해주세요.',
@@ -325,6 +329,13 @@ export function useSaveWardrobeItemMutation(options: { deferInvalidation?: boole
       saveWardrobeItem(candidate, input, signal),
     onSuccess: (item, variables, session) => {
       if (session?.token !== getAccessToken()) return
+      // 저장 응답을 받은 뒤에만 공유 원본을 지운다. 정리 실패는 성공한 서버 저장을 실패시키지 않는다.
+      if (variables.candidate.sharedPhoto) {
+        const reference = variables.candidate.sharedPhoto
+        void finalizeSharedPhotos([reference]).catch(() => {
+          if (reference.accessToken === getAccessToken()) useUiStore.getState().pushToast('옷은 저장했지만 공유 원본 정리에 실패했어요. 다음에 다시 정리해요.', 'info')
+        })
+      }
       revokeClassificationImages(variables.candidate, item.imageUrl)
       advanceOutfitRecommendationRevision(queryClient)
       queryClient.setQueryData<WardrobeItem[]>(

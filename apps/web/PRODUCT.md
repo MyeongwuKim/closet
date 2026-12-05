@@ -8,11 +8,11 @@ web
 
 ## Users
 
-People deciding what to wear today from their personal wardrobe. The user confirmed the daily outfit decision is the primary job; browsing saved outfits and wardrobe administration support it.
+People who want to keep track of the clothes they own, rediscover clothing they have not worn recently, and reduce the effort of deciding what to wear.
 
 ## Product Purpose
 
-Help someone decide what to wear today using their real wardrobe and weather context. Registering clothing, saving outfits, planning and recording past wear support that decision.
+Make it easy to collect and organize clothes in a personal wardrobe, and help users rediscover and use what they own. Outfit suggestions, lookbook, weather and planning reduce the friction of deciding what to wear; they support the wardrobe rather than replace it.
 
 ## Operating Context
 
@@ -28,7 +28,9 @@ Wearroom (웨어룸) is the existing product name. Existing wardrobe artwork and
 
 ## Product Principles
 
+- Make collecting clothes easy, including from other apps; do not require every item to be photographed or registered before the wardrobe can be useful.
 - Make personal clothing and saved outfits the content, not interface decoration.
+- Remind users of clothes they already own and have not worn recently.
 - Keep everyday actions legible and immediate; do not trade an existing action for a decorative interaction.
 - Preserve actual wardrobe and planner records and disclose real loading/error states.
 - Give each major screen a distinct composition within a coherent navigation system.

@@ -47,6 +47,10 @@
 
 여러 사진을 함께 고르면 `WardrobeBatchRegistrationDialog`에서 확인 결과를 목록으로 표시한다. `useWardrobeRegistration`은 후보 ID별 초안·선택·공통 계절·부분 실패만 관리하고 분석 사진은 기존 확인 대기열을 참조한다. 저장 클릭 시 대상 ID를 고정해 기존 한 벌 저장 함수를 순서대로 호출하며 성공한 항목만 제거한다. 분석이 진행 중이면 목록이 잠시 비어도 창과 공통 계절을 유지한다. 세부 수정·유사도 비교는 `ClassificationConfirmModal`을 입력 확인 모드로 재사용하며, 이 모드에서는 서버 저장이나 후보 제거를 하지 않는다. 한 장 등록은 기존 확인 화면을 사용한다. 검사는 `tests/wardrobe-batch-registration.spec.ts`, `tests/registration.spec.ts`다.
 
+네이티브 공유 수신 모듈이 있는 앱에서는 `useSharedWardrobePhotoInbox`가 로그인 후 옷장 진입과 새 공유 이벤트에서 수집함을 확인한다. 옷장 상단에 대기 사진 수와 최대 세 장의 썸네일을 표시하고, `/closet/inbox`에서 전체 선택된 사진을 선택·해제하거나 정리한다. 원본은 사용자가 선택한 사진의 분석을 요청할 때만 읽으며, 기존 자르기 화면에서 확인해야 AI 분류가 시작된다. 목록 조회 API가 없는 이전 공유 지원 앱은 공유 알림 후 사용자가 수집함을 열었을 때만 기존 원본 조회를 사용한다. 기존 편집·분석·등록 확인이 진행 중이면 새 자동 분석을 시작하지 않는다. 공유 파일의 UUID를 기존 계정별 등록 요청 ID로 사용하고, 서버 저장 성공 또는 명시적인 원본 삭제 때에만 기기 대기함의 해당 ID를 정리한다. 자르기·등록 취소나 분석·저장 실패 시 원본은 기기에 남는다. 검사: `tests/wardrobe-share-intake.spec.ts`.
+
+전체 옷 상세는 `ClosetDetailSummary`에서 기본 정보·착용 기록을, `MatchedOutfitsRail`에서 저장된 코디를, `ClosetDetailInformation`에서 펼침형 등록·소재·사이즈·색상·태그 정보를 표시한다. 삭제는 헤더 더보기에서 기존 확인창을 열며 하단 코디 행동을 유지한다. 검사는 `tests/closet-detail-design.spec.ts`다.
+
 옷 등록·정보 수정은 선택적인 `storageLocation`을 저장하고 상세·간단 상세에서 표시한다. 서버 목록 검색과 `wardrobeItemMatchesSearch`에 보관 위치를 함께 포함한다. 태그와 장소는 별개이며 장소 관리 테이블이나 필터 탭은 추가하지 않는다. `WardrobeWearPreferenceSheet`는 재발견 카드와 옷 상세에서 최신 미착용 사유·재개일을 수정한다. 보류 설정 저장은 기존 옷 수정 mutation을 사용하고, 보류 해제도 이 창에서 한다. 검사는 `tests/wardrobe-preferences.spec.ts`다.
 
 ## 공통 팝업과 상태
