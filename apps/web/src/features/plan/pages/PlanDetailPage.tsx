@@ -40,7 +40,6 @@ import {
   createEmptyWeeklyPlan,
   getCurrentWeekStart,
 } from '../data/weeklyPlan'
-import { useRecentWearReminder } from '../hooks/useRecentWearReminder'
 import { usePlanStore } from '../stores/usePlanStore'
 import { PlannerOutfitPicker } from '../components/PlannerOutfitPicker'
 import { PlannerWearAction } from '../components/PlannerWearAction'
@@ -90,8 +89,6 @@ export function PlanDetailPage() {
   const previewRequestVersionRef = useRef(0)
   const previewInFlightRef = useRef<string | null>(null)
   const setDirectPlannerEntry = useSetDirectPlannerEntryMutation()
-  const { confirmRecentWear, isCheckingRecentWear } =
-    useRecentWearReminder()
   const clearPlannerEntry = useClearPlannerEntryMutation()
   const saveToLookbook = useSavePlannerOutfitToLookbookMutation()
   const parsedDate = date ? new Date(`${date}T00:00:00`) : null
@@ -159,7 +156,7 @@ export function PlanDetailPage() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       if (event.defaultPrevented || detailDialogRef.current?.inert) return
-      if (useUiStore.getState().recentWearConfirmation) return
+
       if (previewDialog.isOpen) {
         setPreviewDialog((current) => ({ ...current, isOpen: false }))
         return
@@ -173,7 +170,7 @@ export function PlanDetailPage() {
         return
       }
       if (isEditing) {
-        if (!setDirectPlannerEntry.isPending && !isCheckingRecentWear) cancelEdit()
+        if (!setDirectPlannerEntry.isPending) cancelEdit()
         return
       }
       navigate(backPath)
@@ -185,7 +182,7 @@ export function PlanDetailPage() {
       document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [backPath, isCheckingRecentWear, isEditing, isLookbookOpen, isRemoveConfirmOpen, navigate, previewDialog.isOpen, setDirectPlannerEntry.isPending])
+  }, [backPath, isEditing, isLookbookOpen, isRemoveConfirmOpen, navigate, previewDialog.isOpen, setDirectPlannerEntry.isPending])
 
   if (!entry || !savedEntry) return null
 
@@ -220,7 +217,7 @@ export function PlanDetailPage() {
     day: 'numeric',
   }).format(entryDate)
   const entryTitle = entry.title || '코디를 설정해주세요'
-  const isSavingEdit = isCheckingRecentWear || setDirectPlannerEntry.isPending
+  const isSavingEdit = setDirectPlannerEntry.isPending
   const canEdit = !isWearProtected && !plannerWeekQuery.isPending && !plannerWeekQuery.isError &&
     !isSavingEdit && !saveToLookbook.isPending && !clearPlannerEntry.isPending
 
@@ -324,13 +321,7 @@ export function PlanDetailPage() {
     }
 
     const itemIds = outfitItems.map((item) => item.id)
-    const confirmed = await confirmRecentWear({
-      itemIds,
-      targetDate: entry.date,
-      confirmLabel: '그래도 저장',
-      cancelLabel: '코디 다시 고르기',
-    })
-    if (!confirmed || sessionToken !== getAccessToken()) return false
+    if (sessionToken !== getAccessToken()) return false
 
     try {
       const nextEntries = await setDirectPlannerEntry.mutateAsync({
@@ -550,12 +541,12 @@ export function PlanDetailPage() {
               type="button"
               onClick={() => void (isDateSaved ? copyToLookbook() : saveDirectOutfit())}
               disabled={isEmpty || hasArchivedItems || (!isDateSaved && Boolean(outfitCompletionMessage)) ||
-                isCheckingRecentWear || setDirectPlannerEntry.isPending || saveToLookbook.isPending ||
+                setDirectPlannerEntry.isPending || saveToLookbook.isPending ||
                 (isDateSaved && lookbook.isPending)}
               className="flex items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
             >
               {isDateSaved && <BookHeart size={15} aria-hidden="true" />}
-              {isCheckingRecentWear || setDirectPlannerEntry.isPending || saveToLookbook.isPending
+              {setDirectPlannerEntry.isPending || saveToLookbook.isPending
                 ? '저장 중…'
                 : isDateSaved ? '코디북에 추가' : '변경사항 저장'}
             </button>
@@ -611,7 +602,7 @@ export function PlanDetailPage() {
         }}
         primaryLabel="이 날짜에 저장"
         primaryAction="save"
-        isPrimaryPending={isCheckingRecentWear || setDirectPlannerEntry.isPending || saveToLookbook.isPending}
+        isPrimaryPending={setDirectPlannerEntry.isPending || saveToLookbook.isPending}
       />
     </section>,
     document.body,

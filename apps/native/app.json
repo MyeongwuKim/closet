@@ -20,7 +20,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#45332E",
+          "backgroundColor": "#D99380",
           "image": "./assets/studio-rail-splash.png",
           "imageWidth": 280,
           "resizeMode": "contain"

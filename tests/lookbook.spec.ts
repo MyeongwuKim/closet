@@ -132,7 +132,7 @@ test.describe('코디북', () => {
       expect(mockApi.outfits[0].items.filter(item => item.isBaseLayer).map(item => item.wardrobeItemId)).toEqual(['black-tee', 'white-tee'])
       await page.getByRole('button', { name: '이너 조합 코디 상세 보기' }).click()
       const details = page.getByRole('dialog', { name: '이너 조합 코디 상세', exact: true })
-      await expect(details.getByRole('region', { name: '이 코디에 담은 옷' }).getByText('받쳐 입는 옷', { exact: true })).toHaveCount(2)
+      await expect(details.getByRole('region', { name: '코디 구성' }).getByText('받쳐 입는 옷', { exact: true })).toHaveCount(2)
     })
   }
 
@@ -528,12 +528,14 @@ test.describe('코디북', () => {
     await page.getByRole('button', { name: '기본 코디 코디 상세 보기' }).click()
     const detail = page.getByRole('dialog', { name: '기본 코디 코디 상세' })
 
+    await detail.getByRole('button', { name: '더보기' }).click()
     await detail.getByRole('button', { name: '코디북에서 삭제' }).click()
     const confirmDialog = page.getByRole('alertdialog', { name: '코디북에서 삭제할까요?' })
     await confirmDialog.getByRole('button', { name: '취소' }).click()
     await expect(detail).toBeVisible()
     expect(mockApi.outfits).toHaveLength(1)
 
+    await detail.getByRole('button', { name: '더보기' }).click()
     await detail.getByRole('button', { name: '코디북에서 삭제' }).click()
     await confirmDialog.getByRole('button', { name: '코디 삭제' }).click()
     await expect(page.getByRole('button', { name: '기본 코디 코디 상세 보기' })).toHaveCount(0)

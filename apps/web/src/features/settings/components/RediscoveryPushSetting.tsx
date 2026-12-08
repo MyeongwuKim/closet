@@ -6,6 +6,6 @@ export function RediscoveryPushSetting(props: PushPermissionProps) {
   const update = useSetRediscoveryPushEnabledMutation()
   return (
     <PushPreferenceSetting {...props} preference="rediscoveryPushEnabled" title="잊고 있던 옷 알림"
-      description="착용 기록 없는 옷 · 주 1회" update={update} />
+      description="30일 이상 착용 기록이 없는 계절 옷 · 주 1회" update={update} />
   )
 }

@@ -1,0 +1,106 @@
+/* 통계는 요약과 분포가 먼저 읽히는 편집 지면으로 구성한다. */
+.statistics-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.statistics-summary > div { min-width: 0; padding-inline: 12px; }
+.statistics-summary > div:first-child { padding-inline-start: 0; }
+.statistics-summary > div + div { border-left: 1px solid var(--color-line); }
+.statistics-summary > div > p:first-child { color: var(--color-muted); font-size: 12px; line-height: 1.35; }
+.statistics-summary-number { margin-top: 4px; font-size: 25px; line-height: 1.2; font-weight: 750; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.statistics-summary-number small { margin-inline-start: 3px; color: var(--color-muted); font-size: 11px; font-weight: 500; }
+.statistics-date { padding-top: 8px; text-align: end; color: var(--color-muted); font-size: 11px; line-height: 1.5; }
+
+.statistics-report-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; border-bottom: 1px solid var(--color-line); }
+.statistics-report-tab { position: relative; min-height: 44px; padding: 10px 2px; color: var(--color-muted); font-size: 14px; font-weight: 600; }
+.statistics-report-tab[aria-selected='true'] { color: var(--color-ink); font-weight: 750; }
+.statistics-report-tab[aria-selected='true']::after { position: absolute; inset: auto 0 -1px; height: 3px; border-radius: 2px 2px 0 0; background: var(--color-accent); content: ''; }
+.statistics-report-tab:focus-visible, .statistics-rank-tab:focus-visible, .statistics-rank-row:focus-visible, .statistics-expand-colors:focus-visible, .statistics-planner-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+
+.statistics-overview, .statistics-wear-panel { display: grid; gap: 20px; min-width: 0; }
+.statistics-report-section { min-width: 0; padding-bottom: 20px; border-bottom: 1px solid var(--color-line); }
+.statistics-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.statistics-section-heading h2, .statistics-utilization h2 { font-size: 16px; font-weight: 750; line-height: 1.4; letter-spacing: -.015em; }
+.statistics-section-heading > span { flex-shrink: 0; color: var(--color-muted); font-size: 11px; }
+.statistics-section-description { margin-top: 6px; color: var(--color-muted); font-size: 12px; line-height: 1.5; }
+.statistics-category-insight { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-block: 14px 16px; }
+.statistics-category-insight strong { font-size: 27px; font-weight: 780; line-height: 1.2; letter-spacing: -.025em; }
+.statistics-category-insight span { color: var(--color-muted); font-size: 12px; }
+
+/* 보유 수가 실제 분할 비율을 결정한다. 색상 팔레트는 같은 비율에 실제 색을 표시한다. */
+.statistics-share-strip { display: flex; gap: 3px; height: 20px; overflow: hidden; border-radius: 5px; background: var(--color-sage); }
+.statistics-share-strip > span { flex-basis: 0; min-width: 0; height: 100%; }
+.statistics-share-strip--palette { margin-top: 14px; height: 55px; gap: 4px; overflow: visible; border-radius: 0; background: transparent; }
+.statistics-share-strip--palette > span { border-radius: 7px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 10%, transparent); }
+.statistics-distribution-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin-top: 15px; }
+.statistics-distribution-legend > li { display: flex; min-width: 0; align-items: center; gap: 5px; font-size: 12px; line-height: 1.4; }
+.statistics-legend-chip { flex: none; width: 10px; height: 10px; border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 10%, transparent); }
+.statistics-legend-label { min-width: 0; flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.statistics-legend-count { flex: none; margin-inline-start: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.statistics-legend-percentage { flex: none; color: var(--color-muted); font-size: 11px; font-variant-numeric: tabular-nums; text-align: end; }
+.statistics-distribution-legend--palette { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 12px; }
+.statistics-distribution-legend--palette > li { min-height: 28px; gap: 8px; }
+.statistics-distribution-legend--palette .statistics-legend-chip { width: 13px; height: 13px; border-radius: 50%; }
+.statistics-distribution-legend--palette .statistics-legend-percentage { min-width: 34px; }
+.statistics-expand-colors { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin-top: 8px; border-top: 1px solid var(--color-line); color: var(--color-accent); font-size: 12px; font-weight: 650; }
+
+.statistics-utilization { min-width: 0; padding: 16px; border-radius: 14px; background: var(--color-sage); }
+.statistics-usage-hero { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-block: 8px 10px; }
+.statistics-usage-hero > strong { font-size: 38px; font-weight: 800; letter-spacing: -.035em; line-height: 1; }
+.statistics-usage-hero > strong > small { font-size: 15px; color: var(--color-muted); font-weight: 500; letter-spacing: 0; }
+.statistics-usage-hero > span { color: var(--color-muted); font-size: 12px; }
+.statistics-progress-track { display: block; min-width: 0; height: 8px; border-radius: 999px; overflow: hidden; background: var(--color-sage); }
+.statistics-progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
+.statistics-utilization .statistics-progress-track { background: var(--color-surface); }
+.statistics-utilization > .statistics-progress-track { height: 10px; }
+.statistics-usage-copy { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; color: var(--color-muted); font-size: 11px; }
+.statistics-usage-copy b { color: var(--color-ink); }
+.statistics-usage-outfits { display: flex; align-items: center; gap: 10px; padding-top: 12px; margin-top: 14px; border-top: 1px solid color-mix(in srgb, var(--color-accent) 20%, transparent); font-size: 12px; }
+.statistics-usage-outfits > strong { flex: none; font-weight: 650; }
+.statistics-usage-outfits .statistics-progress-track { flex: 1; height: 6px; }
+.statistics-usage-outfits .statistics-progress-track > span { background: #aa8978; }
+.statistics-usage-outfits > span { color: var(--color-muted); flex: none; font-size: 11px; }
+.statistics-utilization-caption { margin-top: 8px; color: var(--color-muted); font-size: 11px; }
+.statistics-wear-ranking .statistics-section-heading { align-items: center; }
+.statistics-rank-tabs { display: flex; flex-shrink: 0; align-items: center; gap: 3px; padding: 3px; border-radius: 10px; background: var(--color-sage); }
+.statistics-rank-tab { min-height: 44px; min-width: 48px; border-radius: 7px; padding: 5px 10px; font-size: 12px; font-weight: 600; color: var(--color-muted); }
+.statistics-rank-tab[aria-selected='true'] { background: var(--color-surface); color: var(--color-ink); font-weight: 700; }
+.statistics-rank-list { margin-top: 6px; }
+.statistics-rank-list > li + li { border-top: 1px solid var(--color-line); }
+.statistics-rank-row { display: flex; width: 100%; min-height: 62px; align-items: center; gap: 10px; padding-block: 8px; text-align: left; border-radius: 6px; }
+.statistics-rank-row:hover { background: color-mix(in srgb, var(--color-surface) 65%, transparent); }
+.statistics-rank-number { width: 13px; flex: none; color: var(--color-muted); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.statistics-rank-photo { display: grid; width: 46px; height: 46px; flex-shrink: 0; place-items: center; overflow: hidden; border-radius: 8px; background: var(--studio-photo); color: var(--color-accent); }
+.statistics-rank-name { min-width: 0; flex: 1; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.statistics-rank-count { flex: none; font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.statistics-rank-count small { font-size: 11px; font-weight: 500; color: var(--color-muted); }
+.statistics-rank-list > li:first-child :is(.statistics-rank-number, .statistics-rank-count) { color: var(--color-brand-secondary-ink); }
+.statistics-style-list { display: grid; gap: 13px; margin-top: 14px; }
+.statistics-style-list > li { display: grid; grid-template-columns: minmax(64px, .75fr) minmax(45px, 1fr) auto minmax(30px, auto); align-items: center; gap: 8px; font-size: 12px; }
+.statistics-style-list > li > span:first-child { overflow-wrap: anywhere; font-weight: 600; }
+.statistics-style-list > li > strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.statistics-empty { padding-block: 22px; font-size: 13px; color: var(--color-muted); text-align: center; line-height: 1.6; }
+.statistics-footnote { color: var(--color-muted); font-size: 11px; line-height: 1.65; }
+.statistics-rank-list + .statistics-footnote { margin-top: 8px; }
+.statistics-planner-link { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 8px; padding: 14px; border-radius: 12px; background: var(--color-sage); font-size: 13px; font-weight: 700; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .statistics-share-strip > span { animation: statistics-reveal .7s cubic-bezier(.22,1,.36,1) both; }
+  .statistics-progress-track > span { transform-origin: left center; animation: statistics-grow .7s cubic-bezier(.22,1,.36,1) both; }
+}
+@keyframes statistics-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes statistics-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (max-width: 355px) {
+  .statistics-summary > div { padding-inline: 8px; }
+  .statistics-distribution-legend { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+}
+@media (min-width: 768px) {
+  .statistics-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 30px; }
+  .statistics-overview > .statistics-footnote { grid-column: 1 / -1; }
+  .statistics-wear-panel { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: start; gap: 24px; }
+  .statistics-wear-panel > :is(.statistics-utilization, .statistics-footnote, .statistics-planner-link) { grid-column: 1 / -1; }
+}

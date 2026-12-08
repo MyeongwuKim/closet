@@ -91,7 +91,7 @@ function RecommendationHistoryCard({
   )
 }
 
-/** AI 추천과 같은 높이의 하단 시트에 최근 추천 기록을 표시한다. 목록만 내부에서 스크롤하며 카드 선택은 부모의 추천 설명 열기에 맡긴다. */
+/** 최근 추천 기록 수에 맞춰 시트 높이를 조정한다. 최대 높이를 넘긴 목록만 내부에서 스크롤하며 카드 선택은 부모의 추천 설명 열기에 맡긴다. */
 export function RecommendationHistorySheet({
   entries,
   isLoading,
@@ -129,7 +129,7 @@ export function RecommendationHistorySheet({
       }}
     >
       <section
-        className={`ai-recommendation-sheet ${view === 'cards' ? 'ai-recommendation-sheet--history-deck' : ''} flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-2xl`}
+        className={`ai-recommendation-sheet ai-recommendation-sheet--history ${view === 'cards' ? 'ai-recommendation-sheet--history-deck' : ''} flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-2xl`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="recommendation-history-title"
@@ -163,7 +163,7 @@ export function RecommendationHistorySheet({
           <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={17} aria-hidden="true" /> 목록 보기</button>
           <button type="button" aria-pressed={view === 'cards'} onClick={() => setView('cards')}><Layers size={17} aria-hidden="true" /> 카드로 보기</button>
         </div>}
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-4">
+        <div className="min-h-0 flex-auto space-y-2 overflow-y-auto overscroll-contain px-4 py-4">
           {errorMessage ? (
             <div className="rounded-2xl border border-line bg-canvas px-5 py-8 text-center">
               <p className="text-sm font-black">추천 기록을 불러오지 못했어요</p>

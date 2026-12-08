@@ -1,7 +1,7 @@
 import { requestAiJson } from '../../lib/ai/ai-http.js'
 import type { ClothingCategory } from '@closet/types'
 import { ServiceError } from '../../graphql/errors.js'
-import { getOpenAiClassificationModel } from './openAiWardrobeClassifier.js'
+import { getOpenAiRequestConfig } from '../../lib/ai/openai-model.js'
 
 export interface GarmentSizeChartRow {
   sizeLabel: string
@@ -119,7 +119,7 @@ export async function analyzeGarmentSizeChartWithOpenAi(
     )
   }
 
-  const model = getOpenAiClassificationModel()
+  const { model, reasoning } = getOpenAiRequestConfig()
   const payload = await requestAiJson('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: {
@@ -129,7 +129,7 @@ export async function analyzeGarmentSizeChartWithOpenAi(
     body: JSON.stringify({
       model,
       store: false,
-      reasoning: { effort: 'low' },
+      reasoning,
       input: [
         {
           role: 'system',

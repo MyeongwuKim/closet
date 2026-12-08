@@ -70,7 +70,7 @@ export function NativeWebViewScreen({
   const [reloadKey, setReloadKey] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [firstFrameKey, setFirstFrameKey] = useState<string | null>(null)
-  const [showUpdateSteps, setShowUpdateSteps] = useState(false)
+  const [isUpdatingBundle, setIsUpdatingBundle] = useState(false)
   const [bundleProgress, setBundleProgress] = useState<WebBundleProgress>(INITIAL_WEB_BUNDLE_PROGRESS)
   const [loadError, setLoadError] = useState<string | null>(null)
   const bundleKey = bundle?.key ?? null
@@ -181,11 +181,11 @@ export function NativeWebViewScreen({
     setIsLoading(true)
     setLoadError(null)
     setBundleProgress(INITIAL_WEB_BUNDLE_PROGRESS)
-    setShowUpdateSteps(false)
+    setIsUpdatingBundle(false)
     void resolveWebBundle(progress => {
       if (cancelled) return
       setBundleProgress(progress)
-      if (progress.stage === 'downloading') setShowUpdateSteps(true)
+      if (['downloading', 'verifying', 'extracting', 'applying'].includes(progress.stage)) setIsUpdatingBundle(true)
     }).then((resolved) => {
       if (!cancelled) {
         setBundleProgress({ stage: 'loading', progress: 0.94, message: '옷장을 열고 있어요' })
@@ -321,7 +321,8 @@ export function NativeWebViewScreen({
         onInitialFrameReady={onInitialFrameReady}
         visible={!isSplashHidden || isLoading || Boolean(loadError) || firstFrameKey !== loadKey}
         stage={firstFrameKey !== loadKey && bundleProgress.stage === 'ready' ? 'loading' : bundleProgress.stage}
-        showUpdateSteps={showUpdateSteps}
+        bundleProgress={bundleProgress.progress}
+        isUpdatingBundle={isUpdatingBundle}
         error={loadError}
         onRetry={retry}
       />

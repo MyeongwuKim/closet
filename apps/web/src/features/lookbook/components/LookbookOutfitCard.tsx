@@ -64,6 +64,7 @@ export function LookbookOutfitCard({
           outfit={outfit}
           items={items}
           viewMode={viewMode}
+          catalog={isArchive}
           className="size-full"
         />
         {isArchive && masthead}

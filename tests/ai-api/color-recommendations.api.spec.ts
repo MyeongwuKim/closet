@@ -17,8 +17,8 @@ for (const fixture of colorApiCases) {
       expect(result.items.map((item: { id: string }) => item.id).sort()).toEqual(fixture.items.map((item) => item.id).sort())
       expect(result.items.some((item: { id: string }) => item.id === fixture.selectedId)).toBe(true)
       expect(result.colorSchemeApplied, 'API 응답 성공과 별개로 요청한 색감 조건 적용 여부를 검사합니다.').toBe(fixture.expectedApplied)
-      if (fixture.expectedApplied) expect([result.summary, ...result.reasons].join(' ')).toContain(fixture.expectedPhrase)
-      else expect(result.summary).toContain('선택한 색감 조건을 충족하지 못해')
+      if (fixture.expectedApplied) expect(result.headline).toContain(`${fixture.expectedPhrase} · `)
+      else expect(result.headline).toContain('기본 추천 · ')
     } else {
       const candidate = fixture.items.find((item) => item.id !== fixture.selectedId)!
       expect(result.candidates).toHaveLength(1)

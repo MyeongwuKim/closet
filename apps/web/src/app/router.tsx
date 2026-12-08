@@ -24,7 +24,6 @@ import { AccountSettingsPage } from '../features/settings/pages/AccountSettingsP
 import { WardrobeStatisticsPage } from '../features/settings/pages/WardrobeStatisticsPage'
 import { NotificationsPage } from '../features/settings/pages/NotificationsPage'
 import { WeatherLocationPage } from '../features/settings/pages/WeatherLocationPage'
-import { WearReminderSettingsPage } from '../features/settings/pages/WearReminderSettingsPage'
 import { isNativeWebViewRuntime } from '../native-bridge'
 import { WearHistoryPage } from '../features/wear-history/pages/WearHistoryPage'
 import {
@@ -82,7 +81,7 @@ export const router = createRouter([
           },
           {
             path: 'settings/wear-reminder',
-            element: <WearReminderSettingsPage />,
+            element: <Navigate to="/settings" replace />,
           },
           {
             path: 'settings/notifications-weather',

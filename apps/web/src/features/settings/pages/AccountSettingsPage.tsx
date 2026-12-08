@@ -1,4 +1,4 @@
-import { LogOut } from 'lucide-react'
+import { AtSign, ChevronRight, LogOut, Mail, UserRound, UserRoundX } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLogoutMutation } from '../../auth/api/authQueries'
@@ -7,7 +7,7 @@ import { SettingsDetailLayout } from '../components/SettingsDetailLayout'
 import { AccountDeletionDialog } from '../components/AccountDeletionDialog'
 import { ViewerSessionChangedError } from '../api/profileQueries'
 import { useUiStore } from '../../../stores/useUiStore'
-import './AccountSettingsPage.css'
+import './SettingsIdentity.css'
 
 /** 설정 → 계정 관리에서 로그인 정보를 확인한다. 로그아웃과 최종 확인을 거친 서버 회원탈퇴를 제공하며 실패 시 현재 계정을 유지한다. */
 export function AccountSettingsPage() {
@@ -38,7 +38,7 @@ export function AccountSettingsPage() {
   }
 
   return (
-    <SettingsDetailLayout title="계정 관리" description="" entryTo="/settings/account">
+    <SettingsDetailLayout title="계정 관리" description="로그인 정보와 계정을 관리해요." className="settings-detail-identity" entryTo="/settings/account">
       <section aria-labelledby="account-info-heading">
         <h2 id="account-info-heading" className="settings-detail-section-heading">로그인 정보</h2>
         {me.isPending ? <p role="status" className="settings-account-loading">계정 정보를 불러오는 중…</p> : me.isError ? (
@@ -48,21 +48,44 @@ export function AccountSettingsPage() {
           </div>
         ) : (
           <dl className="settings-detail-group settings-account-info">
-            <div><dt>이름</dt><dd>{me.data.displayName || '등록된 이름 없음'}</dd></div>
-            {me.data.loginId && <div><dt>로그인 ID</dt><dd>{me.data.loginId}</dd></div>}
-            {me.data.email && <div><dt>이메일</dt><dd>{me.data.email}</dd></div>}
+            <div className="settings-identity-hero">
+              <dt><span className="settings-identity-avatar" aria-hidden="true"><UserRound size={29} strokeWidth={1.6} /></span>이름</dt>
+              <dd>{me.data.displayName || '등록된 이름 없음'}</dd>
+            </div>
+            {me.data.loginId && <div className="settings-identity-data-row"><dt><AtSign size={18} strokeWidth={1.7} aria-hidden="true" />로그인 ID</dt><dd>{me.data.loginId}</dd></div>}
+            {me.data.email && <div className="settings-identity-data-row"><dt><Mail size={18} strokeWidth={1.7} aria-hidden="true" />이메일</dt><dd>{me.data.email}</dd></div>}
           </dl>
         )}
       </section>
-      <div className="settings-account-actions">
-        <button type="button" disabled={logout.isPending || deletion.isPending} className="settings-account-logout"
-          onClick={() => void signOut()}>
-          <LogOut size={20} strokeWidth={1.6} aria-hidden="true" />
-          {logout.isPending ? '로그아웃 중…' : '로그아웃'}
-        </button>
-        <button type="button" className="settings-account-delete" disabled={me.isPending || me.isError || logout.isPending || deletion.isPending}
-          onClick={() => setDeleteOpen(true)}>회원탈퇴</button>
-      </div>
+      <section aria-labelledby="account-session-heading">
+        <h2 id="account-session-heading" className="settings-detail-section-heading">계정 이용</h2>
+        <div className="settings-detail-group">
+          <button type="button" disabled={logout.isPending || deletion.isPending} className="settings-identity-action"
+            onClick={() => void signOut()}>
+            <span className="settings-identity-icon" aria-hidden="true"><LogOut size={21} strokeWidth={1.7} /></span>
+            <span className="settings-identity-copy">
+              <span className="settings-detail-row-title">{logout.isPending ? '로그아웃 중…' : '로그아웃'}</span>
+            </span>
+            <ChevronRight size={18} strokeWidth={1.7} className="settings-identity-chevron" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+      <section aria-labelledby="account-delete-heading">
+        <h2 id="account-delete-heading" className="settings-detail-section-heading">계정 삭제</h2>
+        <div className="settings-detail-group">
+          <button type="button" className="settings-identity-action settings-account-delete"
+            aria-label="회원탈퇴" aria-describedby="account-delete-note"
+            disabled={me.isPending || me.isError || logout.isPending || deletion.isPending}
+            onClick={() => setDeleteOpen(true)}>
+            <span className="settings-identity-icon" aria-hidden="true"><UserRoundX size={21} strokeWidth={1.7} /></span>
+            <span className="settings-identity-copy">
+              <span className="settings-detail-row-title">회원탈퇴</span>
+              <span id="account-delete-note" className="settings-detail-description">옷장, 코디와 착용 기록이 모두 삭제돼요.</span>
+            </span>
+            <ChevronRight size={18} strokeWidth={1.7} className="settings-identity-chevron" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
       {deleteOpen && <AccountDeletionDialog pending={deletion.isPending} onCancel={closeDeletion} onConfirm={() => void deleteAccount()} />}
     </SettingsDetailLayout>
   )

@@ -5,7 +5,7 @@ import { PushPreferenceSetting, type PushPermissionProps } from './PushPreferenc
 export function CompletionPushSetting(props: PushPermissionProps) {
   const update = useSetCompletionPushEnabledMutation()
   return (
-    <PushPreferenceSetting {...props} preference="completionPushEnabled" title="작업 완료 알림"
-      description="AI 작업 완료·실패" update={update} />
+    <PushPreferenceSetting {...props} preference="completionPushEnabled" title="AI 작업 완료 알림"
+      description="옷 분석·추천·룩북 생성 완료 및 실패" update={update} />
   )
 }

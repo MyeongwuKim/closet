@@ -16,6 +16,8 @@ const expoCli = require.resolve('expo/bin/cli')
 const { variant, env, envFile } = loadBuildEnvironment(process.argv[2])
 env.CLOSET_BUILD_PLATFORM = 'ios'
 const device = process.argv.slice(3).includes('--device')
+const simulator = process.argv.slice(3).includes('--simulator')
+if (device && simulator) throw new Error('실기기와 시뮬레이터 빌드는 동시에 선택할 수 없습니다.')
 const versions = JSON.parse(readFileSync(new URL('../app-versions.json', import.meta.url), 'utf8'))
 const channel = variant.environment === 'production' ? 'prod' : 'dev'
 const version = versions[channel].ios
@@ -32,6 +34,9 @@ function run(command, args, { refreshProvisioning = false, cwd = nativeRoot } = 
   const spawn = refreshProvisioning ? runWithIosProvisioning : spawnSync
   const result = spawn(command, args, { cwd, env, encoding: 'utf8', stdio: 'inherit' })
   if (result.error) throw result.error
+  if (['SIGINT', 'SIGTERM'].includes(result.signal) || [130, 143].includes(result.status)) {
+    throw Object.assign(new Error('iOS 실행을 중단했습니다.'), { code: 'IOS_INTERRUPTED', exitCode: result.signal === 'SIGTERM' || result.status === 143 ? 143 : 130 })
+  }
   if (result.status !== 0) throw new Error(`${command} 실행 실패 (${result.status ?? result.signal ?? 'unknown'})`)
 }
 
@@ -58,15 +63,26 @@ if (isRelease) {
     ? publishDevWorkspace(localIosRoot, variant.xcodeScheme)
     : workspace
   console.log(`Xcode 워크스페이스: ${path.relative(nativeRoot, openWorkspace)}`)
-} else if (device) {
-  selectNamedIosWorkspace(iosRoot)
+} else if (device || simulator) {
+  // Metro 중단 시에도 finally에서 개발용 워크스페이스를 복원한다.
+  const handleInterrupt = () => { process.exitCode = 130 }
+  const handleTerminate = () => { process.exitCode = 143 }
+  process.on('SIGINT', handleInterrupt)
+  process.on('SIGTERM', handleTerminate)
   try {
+    selectNamedIosWorkspace(iosRoot)
     const restoredDefaultProject = ['웨어룸(T)', '웨어룸', 'wearroomT'].some(name => renameIosProject(iosRoot, name, 'closet'))
     prebuild(nativeRoot)
     syncXcodeEnvironment(iosRoot, env)
     if (restoredDefaultProject) run('pod', ['install'], { cwd: iosRoot })
-    run(process.execPath, [expoCli, 'run:ios', '--scheme', variant.xcodeScheme, '--configuration', 'Debug', '--device'], { refreshProvisioning: true })
+    // Expo 54는 명시한 Debug 구성에서 --no-bundler를 무시한다. 시뮬레이터는 기본 Debug 구성으로 설치만 한다.
+    run(process.execPath, [expoCli, 'run:ios', '--scheme', variant.xcodeScheme, ...(device ? ['--configuration', 'Debug', '--device'] : ['--no-bundler'])], { refreshProvisioning: device })
+  } catch (error) {
+    if (error.code !== 'IOS_INTERRUPTED') throw error
+    process.exitCode = error.exitCode
   } finally {
+    process.off('SIGINT', handleInterrupt)
+    process.off('SIGTERM', handleTerminate)
     if (existsSync(path.join(nativeRoot, 'ios-dev', '웨어룸(T).xcworkspace'))) {
       publishDevWorkspace(localIosRoot, '웨어룸(T)')
     }

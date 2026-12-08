@@ -197,7 +197,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await screenshot('lookbook-editorial-next')
     await editorial.getByRole('button', { name: '목록 보기', exact: true }).click()
     await nav.getByRole('link', { name: '설정', exact: true }).click()
-    await expect(page.getByRole('link', { name: /스타일 프로필/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /AI 룩북 프로필/ })).toBeVisible()
     await screenshot('settings')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
   })

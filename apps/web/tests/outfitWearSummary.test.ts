@@ -17,6 +17,8 @@ test('착용을 확인한 오늘·지난 날짜만 중복 없이 횟수와 평�
     completed('2026-11-04', -99),
   ], today)
   assert.equal(summary?.label, '오늘 착용 · 3회')
+  assert.equal(summary?.wornCount, 3)
+  assert.equal(summary?.latestWornDate, today)
   assert.equal(summary?.temperatureLabel, '16~21℃에 입었어요')
 })
 
@@ -79,6 +81,8 @@ test('오늘 배정은 예정으로 표시하고 날짜가 지나도 자동으�
   const records = [{ date: today, temperatureC: null }]
   const planned = createOutfitWearSummary(records, today)
   assert.equal(planned?.label, '착용 예정 · 11월 3일')
+  assert.equal(planned?.wornCount, 0)
+  assert.equal(planned?.latestWornDate, undefined)
   assert.equal(planned?.temperatureLabel, undefined)
   assert.equal(createOutfitWearSummary(records, '2026-11-04'), null)
 })

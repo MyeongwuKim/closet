@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
-import { useUiStore } from '../../../stores/useUiStore'
 import { trapDialogFocus } from '../../../lib/dialogFocus'
 import type { OutfitWardrobeItem, SavedOutfit } from '../../lookbook/types'
 import { usePlannerEntriesQuery } from '../api/plannerQueries'
@@ -38,7 +37,7 @@ export function PlannerOutfitAssignmentDialog({ outfit, items, onClose, trapFocu
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || isBusy || useUiStore.getState().recentWearConfirmation) return
+      if (event.key !== 'Escape' || event.defaultPrevented || isBusy) return
       event.preventDefault()
       if (replacement) cancelReplacement()
       else onClose()

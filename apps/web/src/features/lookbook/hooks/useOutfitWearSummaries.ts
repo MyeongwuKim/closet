@@ -50,6 +50,7 @@ export function useOutfitWearSummaries(
   for (const outfitId of persistedOutfitIds) {
     if (!summariesWithUnworn.has(outfitId)) {
       summariesWithUnworn.set(outfitId, {
+        wornCount: 0,
         label: '착용 0회',
         title: '아직 착용 기록이 없어요.',
       })

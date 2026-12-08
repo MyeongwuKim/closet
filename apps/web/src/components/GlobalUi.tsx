@@ -18,7 +18,6 @@ import { useOutfitsQuery } from '../features/lookbook/api/lookbookQueries'
 import { useLookbookStore } from '../features/lookbook/stores/useLookbookStore'
 import { useUiStore } from '../stores/useUiStore'
 import type { GarmentSizeInput } from '../features/closet/utils/garmentSize'
-import { RecentWearReminderDialog } from '../features/plan/components/RecentWearReminderDialog'
 import { PreviewCreditDialog } from '../features/lookbook/components/PreviewCreditDialog'
 import { getAccessToken } from '../lib/auth'
 import { useWardrobeImageAnalysis } from '../features/closet/hooks/useWardrobeImageAnalysis'
@@ -120,7 +119,6 @@ export function GlobalUi() {
           onConfirm={handleConfirm}
         />
       )}
-      <RecentWearReminderDialog />
       <PreviewCreditDialog />
       <OutfitPreviewJobDialog />
       <ToastViewport />

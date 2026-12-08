@@ -12,7 +12,7 @@ import { useWardrobeImageAnalysis } from '../hooks/useWardrobeImageAnalysis'
 import { readSharedWardrobePhotoFiles } from '../utils/sharedWardrobePhotoInbox'
 import { finalizeSharedPhotos, flushFinalizedSharedPhotos, isSharedPhotoAvailable, type SharedWardrobePhotoReceipt } from '../utils/sharedWardrobePhotoReceipt'
 import { type PreparedWardrobePhoto } from '../utils/wardrobePhotoCrop'
-import type { NativeSharedWardrobePhotoSummary } from '../../../native-bridge'
+import { isNativeWebViewRuntime, type NativeSharedWardrobePhotoSummary } from '../../../native-bridge'
 
 const quietButton = 'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-accent hover:bg-sage focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40'
 
@@ -139,7 +139,8 @@ export function SharedWardrobePhotoInboxPage() {
   }
 
   const goBack = () => {
-    if ((location.state as { fromCloset?: boolean } | null)?.fromCloset) navigate(-1)
+    // WebView에서는 방문 기록 이동에 의존하지 않고 옷장 경로로 직접 복귀한다.
+    if (!isNativeWebViewRuntime() && (location.state as { fromCloset?: boolean } | null)?.fromCloset) navigate(-1)
     else navigate(backPath, { replace: true })
   }
 

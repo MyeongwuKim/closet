@@ -1,3 +1,4 @@
+import { getOpenAiRequestConfig } from '../../lib/ai/openai-model.js'
 import { aiExecutor } from '../../lib/ai/ai-execution.js'
 /**
  * 용도:
@@ -39,7 +40,7 @@ export const classificationResolvers = {
       try {
         const viewer = await context.getViewer()
         return await aiExecutor.run(viewer.id, 'classification', {
-          image: input.imageBase64, mimeType: input.mimeType,
+          ...getOpenAiRequestConfig(), image: input.imageBase64, mimeType: input.mimeType,
           ...(input.includeCutout === false ? { includeCutout: false } : {}),
         }, async () => {
           const classification = await classificationService.classify(input)
@@ -61,7 +62,7 @@ export const classificationResolvers = {
     ) => {
       try {
         const viewer = await context.getViewer()
-        return await aiExecutor.run(viewer.id, 'size-chart', input, () => classificationService.analyzeSizeChart(input), 5 * 60_000)
+        return await aiExecutor.run(viewer.id, 'size-chart', { ...input, ...getOpenAiRequestConfig() }, () => classificationService.analyzeSizeChart(input), 5 * 60_000)
       } catch (error) {
         throw toGraphQLError(
           error,

@@ -334,7 +334,7 @@ export interface OutfitComposerSession {
   outfitSeasons: Season[]
   styleOptions: Array<{ label: string; value: string }>
   includesPreview: boolean
-  /** 최근 착용 확인부터 실제 저장 요청까지 중복 저장과 닫기를 막는 상태. */
+  /** 실제 저장 요청 중 중복 저장과 닫기를 막는 상태. */
   isSaving: boolean
   /** 실제 코디 저장 요청이 진행 중일 때 true. 착용 기록 확인 중에는 false다. */
   isPersisting: boolean

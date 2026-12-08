@@ -91,3 +91,44 @@
   .rediscovery-controls { margin-top: .375rem; padding-bottom: 0; }
   .rediscovery-notification-link { min-height: 2.75rem; margin-top: .375rem; padding-block: .375rem; }
 }
+
+/* 높이가 충분한 화면에서는 옷 사진을 확대하고 알림 설정을 아래에 놓는다.
+   짧은 화면은 기존 축소 레이아웃을 그대로 사용해 조작 영역이 잘리지 않게 한다. */
+@media (min-height: 741px) {
+  .rediscovery-content {
+    display: flex;
+    min-height: 100%;
+    flex-direction: column;
+  }
+
+  .rediscovery-carousel { flex-shrink: 0; }
+
+  .rediscovery-card-visual {
+    height: clamp(12rem, calc(100dvh - 29rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 54dvh);
+  }
+
+  .rediscovery-carousel[data-single='true'] .rediscovery-card-visual {
+    height: clamp(12rem, calc(100dvh - 26rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 54dvh);
+  }
+
+  .rediscovery-content > .rediscovery-notification-link { margin-top: auto; }
+
+  .rediscovery-message {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* 넓은 화면에서는 카드의 정보 영역과 하단 설정 링크에 필요한 높이를 확보한다. */
+@media (min-width: 640px) and (min-height: 741px) {
+  .rediscovery-card-visual {
+    height: clamp(12rem, calc(100dvh - 34rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 54dvh);
+  }
+
+  .rediscovery-carousel[data-single='true'] .rediscovery-card-visual {
+    height: clamp(12rem, calc(100dvh - 31rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 54dvh);
+  }
+}

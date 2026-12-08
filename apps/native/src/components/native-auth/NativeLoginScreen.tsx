@@ -11,10 +11,8 @@ import { wearroomColors } from '../../theme/wearroomTheme'
 import { useEffect, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
-  Animated,
   Image,
   SafeAreaView,
-  Easing,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -33,7 +31,7 @@ import type {
 } from '../../auth/nativeAuthTypes'
 import { WearroomWordmark } from '../branding/WearroomWordmark'
 import { WardrobeProgressHero } from '../wardrobe/WardrobeProgressHero'
-import { getWardrobeSplashBottomInset, WARDROBE_LOADING_STATUS_BOTTOM } from '../wardrobe/wardrobeSplashLayout'
+import { getWardrobeSplashBottomInset } from '../wardrobe/wardrobeSplashLayout'
 
 const LOGIN_CONTENT_TOP = 16
 const HANGER_IMAGE = require('../../../assets/studio-rail-hanger.png')
@@ -59,9 +57,7 @@ export function NativeLoginScreen({
   const [viewport, setViewport] = useState<{ top: number; height: number } | null>(null)
   /** 첫 로고 이미지가 실제로 로드됐는지 확인해 빈 프레임에서 스플래시를 닫지 않는다. */
   const [isLogoLoaded, setIsLogoLoaded] = useState(false)
-  const entrance = useRef(new Animated.Value(0)).current
-  /** 준비 중에는 정적 로고를 유지하고, 준비 완료 후 옷걸이를 작게 흔든다. */
-  const progress = useRef(new Animated.Value(0)).current
+  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null)
   const [isLaunchPresented, setIsLaunchPresented] = useState(true)
   const [loginId, setLoginId] = useState('native_test')
   const [password, setPassword] = useState('1234')
@@ -84,40 +80,21 @@ export function NativeLoginScreen({
   }, [isLogoLoaded, onInitialFrameReady, screenHeight, viewport])
 
   useEffect(() => {
-    if (isPreparing) {
-      entrance.setValue(0)
-      progress.setValue(0)
-      setIsLaunchPresented(true)
-      return
-    }
-
-    // 인증 확인이 끝나면 별도 대기 없이 로고를 걷어내고 로그인으로 전환한다.
     let active = true
-    const finish = (reduceMotion: boolean) => {
-      if (!active) return
-      if (reduceMotion) {
-        entrance.setValue(1)
-        progress.setValue(1)
-        setIsLaunchPresented(false)
-        return
-      }
-      Animated.parallel([
-        Animated.timing(progress, {
-          toValue: 1,
-          duration: 240,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(entrance, {
-          toValue: 1,
-          duration: 240,
-          useNativeDriver: true,
-        }),
-      ]).start(({ finished }) => { if (active && finished) setIsLaunchPresented(false) })
-    }
-    void AccessibilityInfo.isReduceMotionEnabled().then(finish).catch(() => finish(true))
-    return () => { active = false; entrance.stopAnimation(); progress.stopAnimation() }
-  }, [entrance, isPreparing, progress])
+    let changed = false
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => {
+      changed = true
+      setReduceMotion(value)
+    })
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      if (active && !changed) setReduceMotion(value)
+    }).catch(() => { if (active && !changed) setReduceMotion(true) })
+    return () => { active = false; subscription.remove() }
+  }, [])
+
+  useEffect(() => {
+    if (isPreparing) setIsLaunchPresented(true)
+  }, [isPreparing])
 
   /** 선택한 소셜 서비스의 인증을 시작한다. 시작에 실패하면 화면에 오류를 표시한다. */
   const handleProviderLogin = async (provider: NativeAuthProvider) => {
@@ -154,7 +131,7 @@ export function NativeLoginScreen({
 
   return (
     <View style={styles.screen}>
-      <StatusBar style={isLaunchPresented ? 'light' : 'dark'} />
+      <StatusBar style="dark" />
       <SafeAreaView style={styles.screen}>
         <View onLayout={handleViewportLayout} ref={viewportRef} style={styles.screen}>
           <KeyboardAvoidingView
@@ -162,8 +139,8 @@ export function NativeLoginScreen({
             style={styles.screen}
           >
             <ScrollView
-              accessibilityElementsHidden={isPreparing}
-              importantForAccessibility={isPreparing ? 'no-hide-descendants' : 'auto'}
+              accessibilityElementsHidden={isLaunchPresented}
+              importantForAccessibility={isLaunchPresented ? 'no-hide-descendants' : 'auto'}
               contentContainerStyle={styles.content}
               keyboardShouldPersistTaps="handled"
             >
@@ -172,7 +149,7 @@ export function NativeLoginScreen({
                 <WearroomWordmark accessibilityRole="header" width={186} />
               </View>
 
-              <View pointerEvents={isPreparing ? 'none' : 'auto'} style={styles.loginContent}>
+              <View pointerEvents={isLaunchPresented ? 'none' : 'auto'} style={styles.loginContent}>
                 <Text style={styles.tagline}>어디서든 여는 내 작은 옷장</Text>
 
                 <View style={styles.providerGroup}>
@@ -273,17 +250,17 @@ export function NativeLoginScreen({
         </View>
       </SafeAreaView>
       {isLaunchPresented ? (
-        <Animated.View
-          pointerEvents={isPreparing ? 'auto' : 'none'}
-          style={[styles.launch, { opacity: entrance.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
-        >
-          <WardrobeProgressHero progress={progress} onImageLoad={() => setIsLogoLoaded(true)} />
-          {showStartupStatus ? (
-            <View style={[styles.loadingStatus, { bottom: WARDROBE_LOADING_STATUS_BOTTOM + (viewport ? getWardrobeSplashBottomInset(screenHeight, viewport.top, viewport.height) : 0) }]}>
-              <Text accessibilityLiveRegion="polite" style={styles.loadingCaption}>오늘은 뭐 입을까요?</Text>
-            </View>
-          ) : null}
-        </Animated.View>
+        <View style={styles.launch} accessibilityViewIsModal>
+          <WardrobeProgressHero
+            reveal={0}
+            open={!isPreparing}
+            reduceMotion={reduceMotion}
+            caption={showStartupStatus && isPreparing ? '오늘은 뭐 입을까요?' : undefined}
+            bottomInset={viewport ? getWardrobeSplashBottomInset(screenHeight, viewport.top, viewport.height) : null}
+            onImageLoad={() => setIsLogoLoaded(true)}
+            onOpened={() => setIsLaunchPresented(false)}
+          />
+        </View>
       ) : null}
     </View>
   )
@@ -302,7 +279,7 @@ const styles = StyleSheet.create({
   },
   hero: { alignItems: 'center', paddingTop: 24, paddingBottom: 20 },
   hanger: { width: 104, height: 104 },
-  launch: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: wearroomColors.ink },
+  launch: { ...StyleSheet.absoluteFillObject },
   loginContent: {
     width: '100%',
     maxWidth: 440,
@@ -312,19 +289,6 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 18,
     backgroundColor: wearroomColors.surface,
-  },
-  loadingStatus: {
-    position: 'absolute',
-    right: 0,
-    bottom: WARDROBE_LOADING_STATUS_BOTTOM,
-    left: 0,
-    alignItems: 'center',
-  },
-  loadingCaption: {
-    marginTop: 8,
-    color: wearroomColors.soft,
-    fontSize: 13,
-    letterSpacing: -0.2,
   },
   tagline: {
     marginTop: 12,

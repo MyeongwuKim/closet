@@ -15,6 +15,7 @@
     "android": "pnpm run bundle:web && node scripts/with-app-env.mjs local env CLOSET_BUILD_PLATFORM=android expo prebuild --platform android --no-install && node scripts/with-app-env.mjs local expo run:android",
     "ios": "pnpm run ios:local",
     "ios:local": "node scripts/run-ios.mjs local",
+    "ios:simulator": "node scripts/run-ios.mjs local --simulator",
     "ios:device": "node scripts/run-ios.mjs local --device",
     "web": "expo start --web",
     "typecheck": "pnpm run bundle:web && tsc --noEmit",

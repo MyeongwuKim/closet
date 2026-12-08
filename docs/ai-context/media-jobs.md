@@ -12,6 +12,10 @@
 
 묶음 등록도 `saveWardrobeItem`의 업로드·한 벌 생성 경로를 재사용한다. 같은 후보의 업로드 완료 자산은 현재 로그인 세션의 메모리에 두고 실패 재시도에서 재사용하며, `registrationRequestId`로 서버의 중복 옷 생성을 막는다. 업로드 준비·전송·확인·생성과 결과 반영 사이에서 로그인 토큰과 취소 신호를 확인한다. 묶음 화면 종료·계정 전환은 진행 요청을 중단하며 다음 옷을 새 계정으로 저장하지 않는다. 영속 URL로 교체한 사진의 object URL은 성공 후 정리한다. 미저장 사진과 초안은 새로고침·앱 종료 후 복원하지 않는다.
 
+## 목록 사진 전달
+
+옷장 목록과 코디북 표지는 [CatalogImage](../../apps/web/src/components/CatalogImage.tsx)를 사용한다. Cloudflare 공개 `public` 전달 URL만 `thumbnail`로 바꾸며 실패 시 기존 URL로 복구한다. 공유 IntersectionObserver로 화면 근처 사진만 요청하고 보이는 사진을 우선한다. 상세·화보와 저장된 전달 URL은 기존대로 유지한다.
+
 ## 생성 작업과 복구
 
 | 역할 | 진입점 |

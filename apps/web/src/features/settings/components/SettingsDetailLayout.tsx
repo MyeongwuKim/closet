@@ -13,17 +13,18 @@ interface Props {
   backLabel?: string
   refreshing?: boolean
   onRefresh?: () => void
+  className?: string
   children: ReactNode
 }
 
 /** 설정 상세의 제목·복귀 경로·화면 내 초점 순환을 공통으로 제공한다. 권한 화면은 onRefresh를 전달해 권한 새로고침을 추가한다. */
 export function SettingsDetailLayout({
   title, description, entryTo, backTo = '/settings', backLabel,
-  refreshing, onRefresh, children,
+  refreshing, onRefresh, className, children,
 }: Props) {
   const { dialogRef, handleKeyDown } = useSettingsDetailFocus(backTo, entryTo)
   return (
-    <section ref={dialogRef} className="settings-detail-page classification-page-enter"
+    <section ref={dialogRef} className={`settings-detail-page classification-page-enter${className ? ` ${className}` : ''}`}
       role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={handleKeyDown}>
       <header className="settings-detail-header">
         <div className="settings-detail-header-inner">

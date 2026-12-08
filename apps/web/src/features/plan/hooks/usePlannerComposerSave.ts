@@ -7,7 +7,6 @@ import type { OutfitPreviewImageInput } from '../../lookbook/utils/outfitPreview
 import { useSavePlannerOutfitToLookbookMutation, useSetDirectPlannerEntryMutation } from '../api/plannerQueries'
 import { getCurrentWeekStart } from '../data/weeklyPlan'
 import { useKoreaPlannerToday } from './useKoreaPlannerToday'
-import { useRecentWearReminder } from './useRecentWearReminder'
 
 /** 코디 만들기에서 날짜 배정을 먼저 완료하고, 코디북에 없는 경우에만 저장한 날짜 코디의 복사를 제안한다. */
 export function usePlannerComposerSave(date: string | null, onFinish: () => void) {
@@ -17,7 +16,6 @@ export function usePlannerComposerSave(date: string | null, onFinish: () => void
   const [copyTarget, setCopyTarget] = useState<{ id: string; token: string | null } | null>(null)
   const isWorking = useRef(false)
   const pushToast = useUiStore((state) => state.pushToast)
-  const { confirmRecentWear } = useRecentWearReminder()
   const setEntry = useSetDirectPlannerEntryMutation()
   const copyOutfit = useSavePlannerOutfitToLookbookMutation()
   const lookbook = useOutfitsQuery(Boolean(date))
@@ -36,10 +34,7 @@ export function usePlannerComposerSave(date: string | null, onFinish: () => void
     setIsSaving(true)
 
     try {
-      const confirmed = await confirmRecentWear({
-        itemIds, targetDate: date, confirmLabel: '그래도 저장', cancelLabel: '계속 편집',
-      })
-      if (!confirmed || getAccessToken() !== token) return
+      if (getAccessToken() !== token) return
 
       const worn = confirmWorn && date <= today
       const entries = await setEntry.mutateAsync({

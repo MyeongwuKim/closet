@@ -1,4 +1,4 @@
-import { BarChart3, Bell, ChevronRight, CloudSun, History, Info, Shirt, UserRound, type LucideIcon } from 'lucide-react'
+import { BarChart3, Bell, ChevronRight, CloudSun, Info, Shirt, UserRound, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useSettingsDrawerNavigation } from '../hooks/useSettingsDrawerNavigation'
 import './SettingsDrawerList.css'
@@ -9,28 +9,33 @@ interface SettingsMenuItem {
   icon: LucideIcon
 }
 
-const menuGroups: Array<{ kind: 'wardrobe' | 'app'; title: string; items: SettingsMenuItem[] }> = [
+const menuGroups: Array<{ kind: 'wardrobe' | 'environment' | 'account'; title: string; items: SettingsMenuItem[] }> = [
   {
     title: '옷장 관리',
     kind: 'wardrobe',
     items: [
-      { path: '/settings/wear-reminder', title: '최근 착용 알림', icon: History },
       { path: '/settings/statistics', title: '옷장 통계', icon: BarChart3 },
     ],
   },
   {
-    title: '앱 설정',
-    kind: 'app',
+    title: '알림 및 환경',
+    kind: 'environment',
     items: [
-      { path: '/settings/notifications', title: '알림', icon: Bell },
+      { path: '/settings/notifications', title: '푸시 알림', icon: Bell },
       { path: '/settings/weather-location', title: '날씨 및 위치', icon: CloudSun },
-      { path: '/settings/app-info', title: '앱 정보', icon: Info },
+    ],
+  },
+  {
+    title: '계정 및 앱',
+    kind: 'account',
+    items: [
       { path: '/settings/account', title: '계정 관리', icon: UserRound },
+      { path: '/settings/app-info', title: '앱 정보', icon: Info },
     ],
   },
 ]
 
-/** 스타일 프로필을 첫 카드로 표시하고 나머지 설정은 옷장 관리와 앱 설정으로 묶는다. 각 항목의 이동은 기존 메뉴 전환 훅에 맡긴다. */
+/** AI 룩북 프로필을 첫 카드로 표시하고 나머지 설정은 옷장 관리·알림 및 환경·계정 및 앱으로 묶는다. 각 항목의 이동은 기존 메뉴 전환 훅에 맡긴다. */
 export function SettingsDrawerList() {
   const { openingPath, openDrawer } = useSettingsDrawerNavigation()
   const profilePath = '/settings/style-profile'
@@ -43,9 +48,9 @@ export function SettingsDrawerList() {
         data-opening={openingPath === profilePath ? 'true' : undefined}
         onClick={(event) => openDrawer(event, profilePath)}
       >
-        <span className="settings-profile-icon"><Shirt size={28} strokeWidth={1.55} aria-hidden="true" /></span>
+        <span className="settings-profile-icon"><Shirt size={24} strokeWidth={1.55} aria-hidden="true" /></span>
         <span className="settings-profile-copy">
-          <strong>스타일 프로필</strong>
+          <strong>AI 룩북 프로필</strong>
           <span>체형 · 치수 · 선호 핏</span>
         </span>
         <ChevronRight className="settings-menu-arrow" size={20} strokeWidth={1.6} aria-hidden="true" />
@@ -63,9 +68,9 @@ export function SettingsDrawerList() {
                 data-opening={openingPath === path ? 'true' : undefined}
                 onClick={(event) => openDrawer(event, path)}
               >
-                <Icon className="settings-menu-icon" size={22} strokeWidth={1.6} aria-hidden="true" />
+                <Icon className="settings-menu-icon" size={20} strokeWidth={1.6} aria-hidden="true" />
                 <span>{title}</span>
-                <ChevronRight className="settings-menu-arrow" size={19} strokeWidth={1.6} aria-hidden="true" />
+                <ChevronRight className="settings-menu-arrow" size={17} strokeWidth={1.6} aria-hidden="true" />
               </Link>
             ))}
           </div>

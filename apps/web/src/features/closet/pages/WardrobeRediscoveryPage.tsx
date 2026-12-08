@@ -71,11 +71,11 @@ export function WardrobeRediscoveryPage() {
               <p className="mt-2 text-sm leading-6 text-muted">이번 계절에 어울리는 옷 중<br className="sm:hidden" /> 최근 착용 기록이 없는 옷을 모았어요.</p>
             </div>
             {isPending ? <WardrobeRediscoverySkeleton />
-              : isError ? <div className="px-5 py-16 text-center"><p role="alert" className="text-sm text-muted">잊고 있던 옷을 불러오지 못했어요.</p><button type="button" onClick={retry} disabled={isRetrying} className="mt-5 min-h-11 rounded-xl border border-line bg-surface px-5 text-sm font-semibold disabled:opacity-50">{isRetrying ? '다시 불러오는 중…' : '다시 시도'}</button></div>
+              : isError ? <div className="rediscovery-message px-5 py-16 text-center"><p role="alert" className="text-sm text-muted">잊고 있던 옷을 불러오지 못했어요.</p><button type="button" onClick={retry} disabled={isRetrying} className="mt-5 min-h-11 rounded-xl border border-line bg-surface px-5 text-sm font-semibold disabled:opacity-50">{isRetrying ? '다시 불러오는 중…' : '다시 시도'}</button></div>
                 : query.data?.items.length && viewerId ? <WardrobeRediscoveryCarousel key={`${viewerId}:${query.data.day}:${query.data.items.map((entry) => entry.item.id).join(',')}`} data={query.data} viewerId={viewerId} enabled={!baseItem} initialItemId={params.get('item')}
                   onOpen={(itemId) => navigate(`/closet/${encodeURIComponent(itemId)}?from=${encodeURIComponent(`/closet/rediscovery?item=${encodeURIComponent(itemId)}`)}`)}
                   onRecommend={(item) => setSelection({ viewerId, item })} />
-                  : <div className="px-6 py-14 text-center"><RotateCcw size={30} strokeWidth={1.3} className="mx-auto text-accent" aria-hidden="true" /><h2 className="mt-5 text-lg font-semibold">지금 다시 꺼낼 옷이 없어요</h2><p className="mx-auto mt-3 max-w-sm text-sm leading-7 text-muted">등록 후 30일이 지나고 최근 30일간 착용 기록이 없는 이번 계절의 옷을 보여드려요. 보류한 옷은 제외해요.</p><button type="button" onClick={() => navigate('/closet')} className="mt-6 min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">내 옷장 보기</button></div>}
+                  : <div className="rediscovery-message px-6 py-14 text-center"><RotateCcw size={30} strokeWidth={1.3} className="mx-auto text-accent" aria-hidden="true" /><h2 className="mt-5 text-lg font-semibold">지금 다시 꺼낼 옷이 없어요</h2><p className="mx-auto mt-3 max-w-sm text-sm leading-7 text-muted">등록 후 30일이 지나고 최근 30일간 착용 기록이 없는 이번 계절의 옷을 보여드려요. 보류한 옷은 제외해요.</p><button type="button" onClick={() => navigate('/closet')} className="mt-6 min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">내 옷장 보기</button></div>}
             {!isPending && (isError || !query.data?.items.length) && <RediscoveryNotificationLink />}
           </div>
         </div>

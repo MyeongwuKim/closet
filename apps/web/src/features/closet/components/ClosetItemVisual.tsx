@@ -1,16 +1,20 @@
 import type { WardrobeItem } from '@closet/types'
 import { Footprints, Shirt } from 'lucide-react'
+import { CatalogImage } from '../../../components/CatalogImage'
 
 interface ClosetItemVisualProps {
   item: WardrobeItem
   compact?: boolean
+  catalog?: boolean
 }
 
 export function ClosetItemVisual({
   item,
   compact = false,
+  catalog = false,
 }: ClosetItemVisualProps) {
   if (item.imageUrl) {
+    if (catalog) return <CatalogImage src={item.imageUrl} alt={item.name} className="h-full w-full object-contain p-2" />
     return (
       <img
         src={item.imageUrl}

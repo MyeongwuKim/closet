@@ -79,7 +79,7 @@ export default function App() {
       <View style={styles.screen}>
         <NativeLoginScreen
           isPreparing
-          showStartupStatus={isSplashHidden}
+          showStartupStatus={isSplashHidden && isPermissionFlowComplete}
           onInitialFrameReady={releaseLoginSplash}
           onTestLogin={auth.loginWithTestAccount}
         />

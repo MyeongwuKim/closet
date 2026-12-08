@@ -1,6 +1,7 @@
 import { MAX_OUTFIT_ITEMS } from '@closet/types/outfit-items'
 import { isRecommendationText } from './recommendation-text.js'
 import { aiExecutor } from '../../lib/ai/ai-execution.js'
+import { getOpenAiRequestConfig } from '../../lib/ai/openai-model.js'
 import { requestAiJson } from '../../lib/ai/ai-http.js'
 import { createHash } from 'node:crypto'
 import type {
@@ -146,7 +147,7 @@ async function requestOpenAiRecommendation(
   const apiKey = process.env.OPENAI_API_KEY?.trim()
   if (!apiKey) return null
 
-  const model = process.env.OPENAI_MODEL?.trim() || 'gpt-5-mini'
+  const { model, reasoning } = getOpenAiRequestConfig()
   const candidateIds = candidates.map((item) => item.id)
   const grounded = createFallbackRecommendation(selectedItems, candidates, targetCategory)
   const colorNames = [...new Set(grounded.recommendedColors.map((color) => color.name))]
@@ -208,7 +209,7 @@ async function requestOpenAiRecommendation(
       },
     },
   }
-  return aiExecutor.run(userId, 'recommendation', { colorRulesVersion: COLOR_RULES_VERSION, model, selectedItems: selectedItems.map(getRecommendationEvidence), candidates: candidates.map(getRecommendationEvidence), targetCategory }, async () => {
+  return aiExecutor.run(userId, 'recommendation', { colorRulesVersion: COLOR_RULES_VERSION, model, reasoning, selectedItems: selectedItems.map(getRecommendationEvidence), candidates: candidates.map(getRecommendationEvidence), targetCategory }, async () => {
     const payload = await requestAiJson('https://api.openai.com/v1/responses', {
       method: 'POST',
       headers: {
@@ -219,7 +220,7 @@ async function requestOpenAiRecommendation(
         model,
         store: false,
         safety_identifier: createHash('sha256').update(userId).digest('hex'),
-        reasoning: { effort: 'minimal' },
+        reasoning,
         input: [
           {
             role: 'system',
@@ -352,7 +353,7 @@ export const outfitRecommendationService = {
 
     const aiResult = await withRecommendationCredit(userId, {
       feature: `style-assist-${COLOR_RULES_VERSION}`,
-      model: process.env.OPENAI_MODEL?.trim() || 'gpt-5-mini',
+      ...getOpenAiRequestConfig(),
       targetCategory: input.targetCategory,
       selectedItems: selectedItems.map(getRecommendationEvidence),
       candidates: aiCandidates.map(getRecommendationEvidence),

@@ -1,3 +1,4 @@
+import { getOpenAiRequestConfig } from '../../lib/ai/openai-model.js'
 import { requestAiJson } from '../../lib/ai/ai-http.js'
 /**
  * 용도:
@@ -132,7 +133,7 @@ const colorSampleAnalysisGuide = [
 ].join(' ')
 
 export function getOpenAiClassificationModel() {
-  return process.env.OPENAI_MODEL?.trim() || 'gpt-5-mini'
+  return getOpenAiRequestConfig().model
 }
 
 function getOutputText(payload: unknown) {
@@ -343,7 +344,7 @@ export async function classifyWardrobeImageWithOpenAi(
     )
   }
 
-  const model = getOpenAiClassificationModel()
+  const { model, reasoning } = getOpenAiRequestConfig()
   const colorPatches = await createColorReferencePatches(imageBuffer, mimeType)
   const colorReferenceGuide = colorPatches.length ? await createColorReferenceGuide(imageBuffer, mimeType) : null
   const taxonomy = classificationEntries.map(({ key, item }) => ({
@@ -360,7 +361,7 @@ export async function classifyWardrobeImageWithOpenAi(
     body: JSON.stringify({
       model,
       store: false,
-      reasoning: { effort: 'minimal' },
+      reasoning,
       input: [
         {
           role: 'system',

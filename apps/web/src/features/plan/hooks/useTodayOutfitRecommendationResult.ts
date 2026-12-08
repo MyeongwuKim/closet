@@ -1,6 +1,6 @@
 /**
  * 용도:
- * 오늘·내일의 코디 추천 조회, 재추천, 최근 착용 확인과 플래너 저장을 관리한다.
+ * 오늘·내일의 코디 추천 조회, 재추천, 플래너 저장을 관리한다.
  *
  * 동작 방식:
  * 계절·색감·날씨를 포함해 추천을 요청하고 사용자가 확정하면
@@ -27,7 +27,6 @@ import {
 import { formatDateOnly, getCurrentWeekStart } from '../data/weeklyPlan'
 import { usePlanStore } from '../stores/usePlanStore'
 import type { ColorScheme } from '../data/colorSchemes'
-import { useRecentWearReminder } from './useRecentWearReminder'
 import { useThermalRecommendationContextQuery } from '../api/thermalRecommendationQueries'
 import { recommendationDayLabels, type RecommendationMode } from '../components/today-outfit-recommendation/recommendationFlow'
 import { getThermalRecommendationMean } from '../utils/thermalRecommendationContext'
@@ -165,8 +164,6 @@ export function useTodayOutfitRecommendationResult({
     },
   }
   const setDirectPlannerEntry = useSetDirectPlannerEntryMutation()
-  const { confirmRecentWear, isCheckingRecentWear } =
-    useRecentWearReminder()
   const queriedRecommendation = recommendationQuery.data
   const isBaseItemMissing = Boolean(
     baseItemId &&
@@ -213,13 +210,7 @@ export function useTodayOutfitRecommendationResult({
     if (!recommendation?.ready) return false
 
     const token = getAccessToken()
-    const confirmed = await confirmRecentWear({
-      itemIds: selectedItems.map((item) => item.id),
-      targetDate: date,
-      confirmLabel: hasScheduledOutfit ? '그래도 변경' : '그래도 추가',
-      cancelLabel: '추천 코디로 돌아가기',
-    })
-    if (!confirmed || token !== getAccessToken()) return false
+    if (token !== getAccessToken()) return false
 
     try {
       const nextEntries = await setDirectPlannerEntry.mutateAsync({
@@ -264,7 +255,7 @@ export function useTodayOutfitRecommendationResult({
     refreshSourceItems,
     hasOtherCombination,
     errorMessage,
-    isSaving: isCheckingRecentWear || setDirectPlannerEntry.isPending,
+    isSaving: setDirectPlannerEntry.isPending,
     actions: {
       requestAnotherRecommendation,
       applyRecommendation,

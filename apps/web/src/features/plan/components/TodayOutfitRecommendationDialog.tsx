@@ -17,7 +17,6 @@ import { PreviewCreditSummary } from '../../lookbook/components/PreviewCreditSum
 import { useGenerateOutfitPreviewMutation } from '../../lookbook/api/lookbookQueries'
 import type { OutfitPreviewState } from '../../lookbook/contexts/OutfitComposerContext'
 import { getOutfitCompletionMessage } from '../../lookbook/utils/outfitComposition'
-import { useUiStore } from '../../../stores/useUiStore'
 import { useRecommendationPlannerOffer, type ApplyRecommendedOutfit } from '../hooks/useRecommendationPlannerOffer'
 import { RecommendationLookbookSave } from './today-outfit-recommendation/RecommendationLookbookSave'
 import {
@@ -243,8 +242,7 @@ export function TodayOutfitRecommendationDialog({
       if (
         event.key === 'Escape' &&
         !isSaving &&
-        !event.defaultPrevented &&
-        !useUiStore.getState().recentWearConfirmation
+        !event.defaultPrevented
       ) {
         const dialogs = document.querySelectorAll(':is([role="dialog"], [role="alertdialog"])[aria-modal="true"]')
         // 포털로 열린 저장 화면과 옷 선택창은 자체적으로 Escape를 처리한다.

@@ -1,6 +1,6 @@
 /**
  * 용도:
- * 로그인 사용자의 스타일 프로필과 최근 착용 리마인드 설정을 조회하고 저장한다.
+ * 로그인 사용자의 스타일 프로필을 조회·저장하고 기존 최근 착용 숨기기 기간을 조회한다.
  *
  * 동작 방식:
  * Viewer 데이터를 React Query에 보관하고, 저장을 시작한 계정·인증 토큰이 그대로일 때만 결과를 반영한다.
@@ -69,10 +69,6 @@ export interface UpdateStyleProfileVariables {
   preferredFit: PreferredFit
   preferredStyles: OutfitStyle[]
 }
-
-export type UpdateWearReminderPreferencesVariables = WearReminderPreferences
-
-const wearReminderMutationKey = ['updateWearReminderPreferences'] as const
 
 /** 화면을 닫은 뒤 계정이 바뀐 저장 응답이다. 호출 화면은 로컬 프로필 갱신과 성공·실패 토스트를 생략한다. */
 export class ViewerSessionChangedError extends Error {
@@ -201,25 +197,6 @@ export function useUpdateStyleProfileMutation() {
     `, { input })
     return data.updateMyStyleProfile
   }, { updateLocalProfile: true })
-}
-
-/** 최근 착용 리마인드 설정을 저장하고 현재 세션의 Viewer 캐시만 갱신한다. */
-export function useUpdateWearReminderPreferencesMutation() {
-  const pendingSaves = useIsMutating({ mutationKey: wearReminderMutationKey, exact: true })
-  const mutation = useViewerUpdateMutation(async (input: UpdateWearReminderPreferencesVariables) => {
-    const data = await graphqlRequest<
-      { updateWearReminderPreferences: ViewerProfile },
-      { input: UpdateWearReminderPreferencesVariables }
-    >(`
-      mutation UpdateWearReminderPreferences($input: UpdateWearReminderPreferencesInput!) {
-        updateWearReminderPreferences(input: $input) { ${viewerFields} }
-      }
-    `, { input })
-    return data.updateWearReminderPreferences
-  }, { mutationKey: wearReminderMutationKey })
-
-  // 저장 중 화면을 닫았다가 돌아와도 다음 저장을 시작하기 전에 이전 응답을 기다린다.
-  return { mutateAsync: mutation.mutateAsync, isPending: pendingSaves > 0 }
 }
 
 /** 잠든 옷 푸시의 별도 수신 동의를 저장한다. 다른 계정·재로그인 세션의 응답은 기존 Viewer 보호 경로에서 차단한다. */

@@ -136,12 +136,12 @@
   background: var(--studio-photo);
   box-shadow: none;
 }
-.collection-clipped-card .wardrobe-image > img {
+.collection-clipped-card .wardrobe-image img {
   transition: transform var(--studio-motion) var(--studio-ease);
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .collection-clipped-card:hover .collection-photo { border-color: var(--color-muted); }
-  .collection-clipped-card:hover .wardrobe-image > img { transform: scale(1.035); }
+  .collection-clipped-card:hover .wardrobe-image img { transform: scale(1.035); }
 }
 
 /* 작은 룩북 표지를 격자로 모아 여러 코디를 한 화면에서 살펴본다. */
@@ -241,13 +241,14 @@
   grid-column: 1 / -1;
 }
 
-.outfit-item-compartment > img {
+.outfit-item-compartment > img,
+.outfit-item-compartment > .catalog-image > img {
   padding: 4px;
   filter: drop-shadow(0 3px 3px rgb(67 57 47 / 9%));
 }
 
 .outfit-item-compartment > svg,
-.outfit-item-compartment > span:not(.outfit-item-extra-count) {
+.outfit-item-compartment > span:not(.outfit-item-extra-count, .catalog-image) {
   max-width: 84%;
   max-height: 84%;
 }
@@ -737,7 +738,7 @@
   .room-page-enter, .wardrobe-cabinet-contents, .plan-today-card, .room-drawer-sheet {
     animation: none !important;
   }
-  .wardrobe-door, .collection-photo, .wardrobe-image > img, .lookbook-cover-card {
+  .wardrobe-door, .collection-photo, .wardrobe-image img, .lookbook-cover-card {
     transition: none !important;
   }
 }

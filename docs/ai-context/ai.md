@@ -1,5 +1,9 @@
 # AI 기능 맥락
 
+## AI 모델 설정
+
+분류·사이즈표 분석·스타일 및 오늘 코디 추천은 [openai-model.ts](../../apps/api/src/lib/ai/openai-model.ts)의 공통 설정을 사용한다. `OPENAI_MODEL`이 비어 있으면 `gpt-6-luna`를 사용하고 추론 강도는 `low`로 지정한다. 분류·사이즈표와 추천 AI 실행 캐시 및 추천 사용권 재사용 입력에는 모델·추론 설정을 포함한다. 기존 추천 기록은 보존한다. 이미지 생성은 별도 `OPENAI_IMAGE_MODEL`을 유지한다. 운영 서버에서 모델을 명시한 경우 해당 환경 변수도 함께 갱신해야 한다.
+
 ## 옷 분석과 등록
 
 웹의 [useWardrobeImageAnalysis.ts](../../apps/web/src/features/closet/hooks/useWardrobeImageAnalysis.ts)는 이미지 분석 흐름의 진입점이다. 분류·배경 제거 결과는 공통 분류 확인 대기열로 이어지고, 사용자 확인·수정 후 업로드·옷장 저장을 수행한다.

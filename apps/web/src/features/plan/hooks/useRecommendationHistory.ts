@@ -18,7 +18,6 @@ import {
 } from '../api/todayOutfitQueries'
 import { getCurrentWeekStart } from '../data/weeklyPlan'
 import { usePlanStore } from '../stores/usePlanStore'
-import { useRecentWearReminder } from './useRecentWearReminder'
 
 interface RecommendationHistoryOptions {
   date: string
@@ -43,8 +42,6 @@ export function useRecommendationHistory({
   const pushToast = useUiStore((state) => state.pushToast)
   const hydrateEntries = usePlanStore((state) => state.hydrateEntries)
   const setDirectPlannerEntry = useSetDirectPlannerEntryMutation()
-  const { confirmRecentWear, isCheckingRecentWear } =
-    useRecentWearReminder()
   const hasTodayOutfit = Boolean(
     plannerWeekQuery.data?.find((entry) => entry.date === date)?.itemIds.length,
   )
@@ -92,13 +89,7 @@ export function useRecommendationHistory({
     }
 
     const token = getAccessToken()
-    const confirmed = await confirmRecentWear({
-      itemIds: selectedItems.map((item) => item.id),
-      targetDate: date,
-      confirmLabel: hasTodayOutfit ? '그래도 변경' : '그래도 추가',
-      cancelLabel: '추천 기록으로 돌아가기',
-    })
-    if (!confirmed || token !== getAccessToken()) return false
+    if (token !== getAccessToken()) return false
 
     try {
       const nextEntries = await setDirectPlannerEntry.mutateAsync({
@@ -141,7 +132,7 @@ export function useRecommendationHistory({
     isLoading,
     errorMessage,
     isRetrying: isFetching,
-    isSaving: isCheckingRecentWear || setDirectPlannerEntry.isPending,
+    isSaving: setDirectPlannerEntry.isPending,
     actions: {
       selectEntry: (entry: TodayRecommendationHistoryEntry) => {
         setSelectedEntryKey(getHistoryEntryKey(entry))

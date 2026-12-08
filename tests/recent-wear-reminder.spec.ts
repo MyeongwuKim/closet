@@ -1,4 +1,3 @@
-import { mkdirSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixture'
 
@@ -74,161 +73,38 @@ async function openSave(page: Page) {
   return save
 }
 
-test('설정을 저장·다시 불러온 뒤 같은 코디 경고에서 취소·Esc·계속 저장을 구분한다', async ({ page, mockApi }) => {
+test('기존 알림 설정이 켜져 있어도 저장을 중단하지 않고 설정 메뉴에서 제거한다', async ({ page, mockApi }) => {
   mockApi.outfits = []
-  await page.setViewportSize({ width: 390, height: 844 })
-  const state = await installReminder(page, { preferences: { enabled: false } })
+  const state = await installReminder(page)
   await page.goto('/settings/wear-reminder')
-  const enabledSwitch = page.getByRole('switch', { name: '최근 착용 확인 끄기', exact: true })
-  await page.getByRole('switch', { name: '최근 착용 확인 켜기', exact: true }).click()
-  await expect(enabledSwitch).toHaveAttribute('aria-checked', 'true')
-  await expect(page.getByRole('button', { name: '변경사항 저장', exact: true })).toHaveCount(0)
-  await expect.poll(() => state.preferences).toEqual(enabledPreferences)
-  await page.reload()
-  await expect(enabledSwitch).toHaveAttribute('aria-checked', 'true')
-
-  await page.getByRole('button', { name: '3일', exact: true }).click()
-  await expect.poll(() => state.preferences.intervalDays).toBe(3)
-  await page.reload()
-  await expect(enabledSwitch).toHaveAttribute('aria-checked', 'true')
-  await expect(page.getByRole('button', { name: '3일', exact: true })).toHaveAttribute('aria-pressed', 'true')
-
-  const save = await openSave(page)
-  const submit = save.getByRole('button', { name: '코디북에 저장', exact: true })
-  const reminder = page.getByRole('alertdialog', { name: '같은 코디를 최근에 입었어요', exact: true })
-  await submit.click()
-  await expect(reminder).toBeVisible()
-  expect(state.queries[0]).toMatchObject({ intervalDays: 3, includeTargetDate: true, combinationReminderEnabled: true, itemReminderEnabled: true })
-  expect(mockApi.outfits).toHaveLength(0)
-  mkdirSync('.playwright-mcp/recent-wear-review', { recursive: true })
-  await page.screenshot({ path: '.playwright-mcp/recent-wear-review/confirmation.png', animations: 'disabled' })
-  await reminder.getByRole('button', { name: '계속 편집', exact: true }).click()
-  await expect(reminder).toHaveCount(0)
-  expect(mockApi.operations).not.toContain('CreateOutfit')
-  await submit.click()
-  await expect(reminder).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(reminder).toHaveCount(0)
-  await expect(save).toBeVisible()
-  await submit.click()
-  await reminder.getByRole('button', { name: '그래도 저장', exact: true }).click()
-  await expect(page).toHaveURL('/lookbook')
-  expect(mockApi.outfits).toHaveLength(1)
-})
-
-test('기존 직접 입력 기간을 유지하고 새 기간을 선택할 수 있다', async ({ page, mockApi: _mockApi }, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  const state = await installReminder(page, { preferences: { intervalDays: 13 } })
-  await page.goto('/settings/wear-reminder')
-  await expect(page.getByText('현재 설정 · 13일', { exact: true })).toBeVisible()
-  await expect(page.getByRole('spinbutton')).toHaveCount(0)
-  await page.screenshot({ path: testInfo.outputPath('wear-reminder-settings.png'), animations: 'disabled' })
-
-  const turnOff = page.getByRole('switch', { name: '최근 착용 확인 끄기', exact: true })
-  const turnOn = page.getByRole('switch', { name: '최근 착용 확인 켜기', exact: true })
-  state.failNextSave = true
-  await turnOff.click()
-  await expect(page.getByText('최근 착용 리마인드 설정을 저장하지 못했어요.', { exact: true })).toBeVisible()
-  await expect(turnOff).toHaveAttribute('aria-checked', 'true')
-  await turnOff.click()
-  await expect(turnOn).toHaveAttribute('aria-checked', 'false')
-  expect(state.preferences).toEqual({ ...enabledPreferences, enabled: false, intervalDays: 13 })
-  await page.reload()
-  await expect(turnOn).toHaveAttribute('aria-checked', 'false')
-  await expect(page.getByText(/리마인드를 다시 켜면/)).toHaveCount(0)
-  await turnOn.click()
-  const preset = page.getByRole('button', { name: '14일', exact: true })
-  await preset.click()
-  await expect(preset).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByText('현재 설정 · 13일', { exact: true })).toHaveCount(0)
-  expect(state.preferences.intervalDays).toBe(14)
-})
-
-for (const [kind, title] of [['combination', '최근에 입은 조합이에요'], ['item', '최근에 입은 옷이에요']] as const) {
-  test(`${kind}: 해당 경고를 표시하고 확인 전에는 코디를 저장하지 않는다`, async ({ page, mockApi }) => {
-    mockApi.outfits = []
-    await installReminder(page, { kind })
-    const save = await openSave(page)
-    await save.getByRole('button', { name: '코디북에 저장', exact: true }).click()
-    const reminder = page.getByRole('alertdialog', { name: title, exact: true })
-    await expect(reminder).toBeVisible()
-    await expect(reminder).toContainText('테스트 셔츠')
-    expect(mockApi.outfits).toHaveLength(0)
-    await reminder.getByRole('button', { name: '그래도 저장', exact: true }).click()
-    await expect(page).toHaveURL('/lookbook')
-    expect(mockApi.outfits).toHaveLength(1)
-  })
-}
-
-for (const preferences of [{ enabled: false }, { combinationReminderEnabled: false, itemReminderEnabled: false }]) {
-  test(`${JSON.stringify(preferences)}이면 최근 착용 조회와 경고 없이 저장한다`, async ({ page, mockApi }) => {
-    mockApi.outfits = []
-    const state = await installReminder(page, { preferences })
-    const save = await openSave(page)
-    await save.getByRole('button', { name: '코디북에 저장', exact: true }).click()
-    await expect(page).toHaveURL('/lookbook')
-    expect(state.queries).toHaveLength(0)
-    expect(mockApi.outfits).toHaveLength(1)
-  })
-}
-
-test('설정 기간보다 오래된 기록에는 경고 없이 저장한다', async ({ page, mockApi }) => {
-  mockApi.outfits = []
-  const state = await installReminder(page, { preferences: { intervalDays: 3 }, daysAgo: 5 })
+  await expect(page).toHaveURL('/settings')
+  await expect(page.getByRole('link', { name: '최근 착용 알림' })).toHaveCount(0)
   const save = await openSave(page)
   await save.getByRole('button', { name: '코디북에 저장', exact: true }).click()
   await expect(page).toHaveURL('/lookbook')
-  expect(state.queries).toHaveLength(1)
-  expect(state.queries[0]?.intervalDays).toBe(3)
+  expect(state.queries).toHaveLength(0)
   expect(mockApi.outfits).toHaveLength(1)
 })
 
-test('기록 조회 오류를 안내하면서 코디 저장은 계속할 수 있다', async ({ page, mockApi }) => {
-  mockApi.outfits = []
-  await installReminder(page, { loadError: true })
-  const save = await openSave(page)
-  await save.getByRole('button', { name: '코디북에 저장', exact: true }).click()
-  await expect(page).toHaveURL('/lookbook')
-  await expect(page.getByText('최근 착용 기록은 확인하지 못했지만 저장은 계속할 수 있어요.', { exact: true })).toBeVisible()
-  expect(mockApi.outfits).toHaveLength(1)
-})
-
-test('주간 플래너도 확인을 취소하면 배정하지 않고 승인하면 배정한다', async ({ page, mockApi }) => {
-  await installReminder(page)
+test('주간 플래너에서 기존 알림 설정과 무관하게 배정한다', async ({ page, mockApi }) => {
+  const state = await installReminder(page)
   await page.goto('/plan?view=week')
   await page.getByRole('button', { name: '일주일 코디 설정', exact: true }).click()
   const editor = page.getByRole('dialog', { name: '주간 코디 편집', exact: true })
-  await expect(editor.getByRole('group', { name: '주간 코디 카드 스택' }).locator('[data-top]')).toContainText('기본 코디')
   await editor.getByRole('button', { name: '월요일에 담기', exact: true }).click()
-  const reminder = page.getByRole('alertdialog', { name: '같은 코디를 최근에 입었어요', exact: true })
-  await expect(reminder).toBeVisible()
-  await reminder.getByRole('button', { name: '다른 코디 고르기', exact: true }).click()
-  expect(mockApi.operations).not.toContain('SetPlannerEntry')
-  await expect(editor.getByRole('group', { name: '주간 코디 카드 스택' }).locator('[data-top]')).toContainText('기본 코디')
-  await editor.getByRole('button', { name: '월요일에 담기', exact: true }).click()
-  await reminder.getByRole('button', { name: '그래도 추가', exact: true }).click()
   await expect.poll(() => mockApi.plannerEntries.length).toBe(1)
-  expect(mockApi.operations).toContain('SetPlannerEntry')
+  expect(state.queries).toHaveLength(0)
 })
 
-test('하루 코디북 배정도 선택한 날짜의 최근 착용 확인을 거친다', async ({ page, mockApi }) => {
+test('하루 플래너에서 선택 날짜에 바로 배정한다', async ({ page, mockApi }) => {
   const date = '2026-11-04'
   const state = await installReminder(page)
   await page.goto(`/plan?view=today&date=${date}`)
   await page.getByRole('button', { name: '코디북에서 고르기', exact: true }).click()
   const picker = page.getByRole('dialog', { name: '코디 고르기' })
-  const outfit = picker.getByRole('button', { name: /기본 코디/ })
-  await outfit.click()
+  await picker.getByRole('button', { name: /기본 코디/ }).click()
   await picker.getByRole('button', { name: /에 담기/ }).click()
-  const reminder = page.getByRole('alertdialog', { name: '같은 코디를 최근에 입었어요', exact: true })
-  await expect(reminder).toBeVisible()
-  expect(state.queries[0]).toMatchObject({ targetDate: date, includeTargetDate: false })
-  await reminder.getByRole('button', { name: '다른 코디 고르기', exact: true }).click()
-  await expect(picker).toBeVisible()
-  expect(mockApi.operations).not.toContain('SetPlannerEntry')
-  await outfit.click()
-  await picker.getByRole('button', { name: /에 담기/ }).click()
-  await reminder.getByRole('button', { name: '그래도 추가', exact: true }).click()
   await expect(picker).toHaveCount(0)
   expect(mockApi.plannerEntries.map((entry) => entry.date)).toEqual([date])
+  expect(state.queries).toHaveLength(0)
 })

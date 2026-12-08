@@ -129,3 +129,30 @@ test('같은 사진의 중복 요청과 캐시 재조회는 분류와 완료 알
   assert.equal((classify.mock.calls[1].arguments[0] as { includeCutout: boolean }).includeCutout, false)
   assert.equal(send.mock.callCount(), 2)
 })
+
+test('같은 사진과 사이즈표도 모델을 변경하면 분석 캐시를 새로 계산한다', async (t) => {
+  t.mock.method(aiExecutor, 'run', createAiExecutor().run)
+  t.mock.method(authService, 'getViewer', async () => ({ id: 'model-cache-viewer' }))
+  t.mock.method(pushService, 'sendCompletion', async () => true)
+  const classify = t.mock.method(classificationService, 'classify', async () => ({ suggestedName: '셔츠', model: process.env.OPENAI_MODEL }) as Awaited<ReturnType<typeof classificationService.classify>>)
+  const analyze = t.mock.method(classificationService, 'analyzeSizeChart', async () => ({ rows: [], notes: [], model: process.env.OPENAI_MODEL! }))
+  const previous = process.env.OPENAI_MODEL
+  t.after(() => {
+    if (previous === undefined) delete process.env.OPENAI_MODEL
+    else process.env.OPENAI_MODEL = previous
+  })
+  const app = await buildApp()
+  t.after(() => app.close())
+  const request = (query: string) => app.inject({ method: 'POST', url: '/graphql', headers: { authorization: 'Bearer local-test' }, payload: { query } })
+  for (const model of ['gpt-6-luna', 'gpt-6.1-terra']) {
+    process.env.OPENAI_MODEL = model
+    for (let repeat = 0; repeat < 2; repeat++) {
+      const classified = await request('mutation { classifyWardrobeImage(input: { imageBase64: "dGVzdA==", mimeType: "image/jpeg" }) { model } }')
+      const chart = await request('mutation { analyzeGarmentSizeChart(input: { imageBase64: "dGVzdA==", mimeType: "image/jpeg", category: top }) { model } }')
+      assert.equal(classified.json().data?.classifyWardrobeImage?.model, model)
+      assert.equal(chart.json().data?.analyzeGarmentSizeChart?.model, model)
+    }
+  }
+  assert.equal(classify.mock.callCount(), 2)
+  assert.equal(analyze.mock.callCount(), 2)
+})

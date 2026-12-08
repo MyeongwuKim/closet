@@ -976,3 +976,36 @@ test('다른 후보에 해당하는 실제 근거를 바꿔 붙인 AI 응답도 
   const result = await outfitRecommendationService.recommend(userId, { selectedItemIds: ['blue-top'], targetCategory: 'bottom' })
   assert.equal(result.source, 'fallback')
 })
+
+test('오늘 추천과 스타일 추천은 실제 모델 설정을 요청·사용권 캐시에 반영한다', async (t) => {
+  const top = createItem('top', 'top')
+  const bottom = createItem('bottom', 'bottom')
+  setupWardrobe(t, [top, bottom])
+  t.mock.method(wardrobeRepository, 'findManyOwnedByIds', async () => [top])
+  const previous = process.env.OPENAI_MODEL
+  delete process.env.OPENAI_MODEL
+  t.after(() => {
+    if (previous === undefined) delete process.env.OPENAI_MODEL
+    else process.env.OPENAI_MODEL = previous
+  })
+  process.env.OPENAI_API_KEY = 'test-key'
+  const reservation = t.mock.method(recommendationCreditRepository, 'reserve', async (_owner: string, _key: unknown) => ({ id: 'credit-test', token: 'token', resultText: null }))
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const body = JSON.parse(String(options.body))
+    assert.equal(body.model, process.env.OPENAI_MODEL || 'gpt-6-luna')
+    assert.deepEqual(body.reasoning, { effort: 'low' })
+    return groundedAiResponse(options)
+  })
+  const today = () => todayOutfitRecommendationService.recommend(userId, input)
+  const style = () => outfitRecommendationService.recommend(userId, { selectedItemIds: ['top'], targetCategory: 'bottom' })
+  for (const model of ['gpt-6-luna', 'gpt-6.1-terra']) {
+    process.env.OPENAI_MODEL = model
+    assert.equal((await today()).model, model)
+    assert.equal((await style()).model, model)
+  }
+  assert.equal(fetch.mock.callCount(), 4)
+  assert.deepEqual(reservation.mock.calls.map(({ arguments: args }) => {
+    const key = args[1] as { model: string; reasoning: { effort: string } }
+    return [key.model, key.reasoning.effort]
+  }), [['gpt-6-luna', 'low'], ['gpt-6-luna', 'low'], ['gpt-6.1-terra', 'low'], ['gpt-6.1-terra', 'low']])
+})

@@ -1,3 +1,4 @@
+import type { OutfitWardrobeItem } from '../types'
 import { isBagItem, type ClothingCategory, type WardrobeItem } from '@closet/types'
 import type { OutfitSelectionCategory } from '../utils/outfitSelection'
 
@@ -61,3 +62,10 @@ export const outfitSlots: OutfitSlot[] = [
     onBody: true,
   },
 ]
+
+/** 저장된 레이어 역할을 우선해서 읽기 화면의 종류 이름을 표시한다. */
+export function outfitReadCategoryLabel(item: OutfitWardrobeItem) {
+  if (item.isBaseLayer) return '받쳐 입는 옷'
+  if (item.category === 'dress') return '원피스'
+  return outfitSlots.find((slot) => slot.matches(item))?.label ?? '기타'
+}

@@ -3,6 +3,7 @@ import test, { type TestContext } from 'node:test'
 import type { FashionItemAttributes } from '@closet/types'
 import { ServiceError } from '../../graphql/errors.js'
 import { RawImage } from '@huggingface/transformers'
+import { analyzeGarmentSizeChartWithOpenAi } from './openAiGarmentSizeAnalyzer.js'
 import { classifyWardrobeImageWithOpenAi } from './openAiWardrobeClassifier.js'
 
 const fashionAttributes: FashionItemAttributes = {
@@ -265,4 +266,26 @@ test('새 분석 응답은 형태 필드 누락을 허용하지 않는다', asyn
       )
     })
   }
+})
+
+test('Luna 분류와 사이즈표는 모두 low 추론이 포함된 요청을 보낸다', async (t) => {
+  const previous = process.env.OPENAI_MODEL
+  delete process.env.OPENAI_MODEL
+  t.after(() => {
+    if (previous === undefined) delete process.env.OPENAI_MODEL
+    else process.env.OPENAI_MODEL = previous
+  })
+  const classification = mockClassification(t, fashionAttributes)
+  const result = await classifyWardrobeImageWithOpenAi(Buffer.from('image'), 'image/png')
+  const body = JSON.parse(String(classification.mock.calls[0].arguments[1]?.body))
+  assert.equal(body.model, 'gpt-6-luna')
+  assert.deepEqual(body.reasoning, { effort: 'low' })
+  assert.equal(result.model, 'gpt-6-luna')
+  classification.mock.restore()
+  const sizeChart = t.mock.method(globalThis, 'fetch', async (_url: unknown, _options?: RequestInit) => Response.json({ output_text: JSON.stringify({ rows: [], notes: [] }) }))
+  const chart = await analyzeGarmentSizeChartWithOpenAi(Buffer.from('image'), 'image/png', 'top')
+  const chartBody = JSON.parse(String(sizeChart.mock.calls[0].arguments[1]?.body))
+  assert.equal(chartBody.model, 'gpt-6-luna')
+  assert.deepEqual(chartBody.reasoning, { effort: 'low' })
+  assert.equal(chart.model, 'gpt-6-luna')
 })

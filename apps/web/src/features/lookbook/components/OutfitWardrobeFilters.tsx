@@ -15,6 +15,7 @@ interface OutfitWardrobeFiltersProps {
   hideRecentlyWorn: boolean
   onSeasonChange: (season: Season | null) => void
   onColorChange: (color: { name: string; hex: string } | null) => void
+  onRecentWearDaysChange: (days: number) => void
   onHideRecentlyWornChange: (value: boolean) => void
   onClear: () => void
 }
@@ -55,6 +56,7 @@ export function OutfitWardrobeFilters({
   hideRecentlyWorn,
   onSeasonChange,
   onColorChange,
+  onRecentWearDaysChange,
   onHideRecentlyWornChange,
   onClear,
 }: OutfitWardrobeFiltersProps) {
@@ -120,6 +122,15 @@ export function OutfitWardrobeFilters({
                 최근 {recentWearDays}일 입은 옷 숨기기
               </CheckboxField>
             </div>
+            {hideRecentlyWorn && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="최근 착용 숨기기 기간">
+                {Array.from(new Set([3, 7, 14, 30, recentWearDays])).sort((a, b) => a - b).map((days) => (
+                  <FilterChip key={days} active={days === recentWearDays} onClick={() => onRecentWearDaysChange(days)}>
+                    {days}일
+                  </FilterChip>
+                ))}
+              </div>
+            )}
           </div>
 
           {(season || color || hideRecentlyWorn) && (

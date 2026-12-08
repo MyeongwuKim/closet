@@ -92,6 +92,7 @@ export const test = base.extend<{ colorApi: ColorApiHarness }, { apiApp: Awaited
       reserve: recommendationCreditRepository.reserve,
       settle: recommendationCreditRepository.settle,
       findPushTokens: pushDeviceRepository.findActiveTokensForUser,
+      isCompletionPushEnabled: pushDeviceRepository.isCompletionPushEnabled,
       fetch: globalThis.fetch,
     }
     installAiExecutor(createAiExecutor())
@@ -117,7 +118,7 @@ export const test = base.extend<{ colorApi: ColorApiHarness }, { apiApp: Awaited
       },
     })
     // 완료 알림 경로도 저장소를 조회하거나 실제 기기에 전송하지 않도록 분리한다.
-    Object.assign(pushDeviceRepository, { findActiveTokensForUser: async () => [] })
+    Object.assign(pushDeviceRepository, { findActiveTokensForUser: async () => [], isCompletionPushEnabled: async () => false })
 
     globalThis.fetch = async (url, options) => {
       if (String(url) !== 'https://api.openai.com/v1/responses') throw new Error('검사 범위 밖 외부 요청을 차단했습니다.')
@@ -161,7 +162,7 @@ export const test = base.extend<{ colorApi: ColorApiHarness }, { apiApp: Awaited
       Object.assign(authService, { getViewer: originals.getViewer })
       Object.assign(wardrobeRepository, { findMany: originals.findMany, findManyOwnedByIds: originals.findManyOwnedByIds })
       Object.assign(recommendationCreditRepository, { reserve: originals.reserve, settle: originals.settle })
-      Object.assign(pushDeviceRepository, { findActiveTokensForUser: originals.findPushTokens })
+      Object.assign(pushDeviceRepository, { findActiveTokensForUser: originals.findPushTokens, isCompletionPushEnabled: originals.isCompletionPushEnabled })
       await testInfo.attach('입력과 기대값', { body: Buffer.from(JSON.stringify({ colorRulesVersion: COLOR_RULES_VERSION,
         mode: '실제 AI API · 인증/저장소/알림 조회는 메모리 대체', repeat: testInfo.repeatEachIndex, requests }, null, 2)), contentType: 'application/json' })
       await testInfo.attach('GraphQL 실제 응답', { body: Buffer.from(JSON.stringify(responses, null, 2)), contentType: 'application/json' })
@@ -183,22 +184,22 @@ export function expectGroundedProviderResponse(calls: ProviderCall[]) {
   const text = response.output_text ?? response.output?.find((entry: JsonObject) => entry.type === 'message')?.content?.find((entry: JsonObject) => entry.type === 'output_text')?.text
   expect(typeof text, '실제 AI의 JSON 텍스트 응답이 필요합니다.').toBe('string')
   const actual = JSON.parse(text) as JsonObject
-  const grounded = prompt.groundedExplanation ?? prompt.groundedRecommendation
+  // 오늘 추천은 서버가 만든 후보의 번호만 선택한다. 설명은 AI 응답이 아니라 서버 결과에서 검증한다.
+  if (call!.request.text?.format?.name === 'today_outfit_selection') {
+    expect(actual).toEqual({ candidateId: expect.any(String) })
+    expect(prompt.candidates.map((candidate: JsonObject) => candidate.id)).toContain(actual.candidateId)
+    return
+  }
+  const grounded = prompt.groundedRecommendation
+  expect(grounded).toBeDefined()
   expect(actual.headline).toBe(grounded.headline)
   expect(actual.summary).toBe(grounded.summary)
-  if (prompt.groundedExplanation) {
-    expect(actual.reasons.length).toBeGreaterThan(0)
-    expect(actual.reasons.length).toBeLessThanOrEqual(3)
-    expect(new Set(actual.reasons).size).toBe(actual.reasons.length)
-    for (const reason of actual.reasons) expect(grounded.reasons).toContain(reason)
-  } else {
-    expect(actual.recommendedColors).toHaveLength(grounded.recommendedColors.length)
-    expect(new Set(actual.recommendedColors.map((color: JsonObject) => color.role)).size).toBe(actual.recommendedColors.length)
-    for (const color of actual.recommendedColors) {
-      const expected = grounded.recommendedColors.find((entry: JsonObject) => entry.role === color.role)
-      expect(expected).toBeDefined()
-      expect(color).toEqual({ name: expected.name, role: expected.role, reason: expected.reason })
-    }
-    for (const candidate of actual.candidates) expect(candidate).toEqual(grounded.candidates.find((entry: JsonObject) => entry.wardrobeItemId === candidate.wardrobeItemId))
+  expect(actual.recommendedColors).toHaveLength(grounded.recommendedColors.length)
+  expect(new Set(actual.recommendedColors.map((color: JsonObject) => color.role)).size).toBe(actual.recommendedColors.length)
+  for (const color of actual.recommendedColors) {
+    const expected = grounded.recommendedColors.find((entry: JsonObject) => entry.role === color.role)
+    expect(expected).toBeDefined()
+    expect(color).toEqual({ name: expected.name, role: expected.role, reason: expected.reason })
   }
+  for (const candidate of actual.candidates) expect(candidate).toEqual(grounded.candidates.find((entry: JsonObject) => entry.wardrobeItemId === candidate.wardrobeItemId))
 }

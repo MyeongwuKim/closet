@@ -82,7 +82,7 @@ for (const choice of ['copy', 'later', 'existing'] as const) {
       expect(mockApi.outfits[0].id).not.toBe(mockApi.plannerEntries[0].outfit?.id)
 
       await page.getByRole('link', { name: /겨울 미니멀 코디, 옷 설정하기/ }).click()
-      const savedItems = page.getByRole('region', { name: '이 코디에 담은 옷' })
+      const savedItems = page.getByRole('region', { name: '코디 구성' })
       const baseLayerName = savedItems.getByText('흰 긴팔', { exact: true })
       const edit = page.getByRole('button', { name: '코디 수정', exact: true })
       await expect(savedItems.getByText('테스트 셔츠', { exact: true })).toBeVisible()

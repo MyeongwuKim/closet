@@ -96,7 +96,7 @@ test('공유 확장 복사는 plist를 입력으로 읽는 기존·추가 CocoaP
   assert.equal(host.dependencies.length, 1)
 })
 
-test('iOS 확장은 이미지 공유만 등록하며 환경별 App Group과 앱 표시명을 사용한다', t => {
+test('iOS 확장은 이미지와 웹 이미지 URL 공유를 등록하며 환경별 App Group과 앱 표시명을 사용한다', t => {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'wearroom-share-'))
   t.after(() => fs.rmSync(temporary, { recursive: true, force: true }))
   for (const environment of ['local', 'development', 'production']) {
@@ -107,7 +107,9 @@ test('iOS 확장은 이미지 공유만 등록하며 환경별 App Group과 앱 
     assert.ok(info.includes(`<string>${variant.name}</string>`))
     assert.match(info, /com\.apple\.share-services/)
     assert.match(info, /NSExtensionActivationSupportsImageWithMaxCount<\/key><integer>20/)
-    assert.doesNotMatch(info, /TRUEPREDICATE|NSExtensionActivationSupportsText/)
+    assert.match(info, /NSExtensionActivationDictionaryVersion<\/key><integer>2/)
+    assert.match(info, /NSExtensionActivationSupportsWebURLWithMaxCount<\/key><integer>1/)
+    assert.doesNotMatch(info, /TRUEPREDICATE|NSExtensionActivationSupportsText|NSExtensionActivationSupportsWebPageWithMaxCount/)
     const entitlements = fs.readFileSync(path.join(root, 'WardrobeShare.entitlements'), 'utf8')
     assert.ok(entitlements.includes(`<string>group.${variant.identifier}.wardrobe-share</string>`))
     assert.ok(fs.existsSync(path.join(root, 'WardrobeShareViewController.swift')))

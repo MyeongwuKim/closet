@@ -34,6 +34,8 @@ import {
   getOutfitCompletionMessage,
 } from '../utils/outfitComposition'
 import { OutfitSlotEditor } from './OutfitSlotEditor'
+import { SavedOutfitReadView } from './SavedOutfitReadView'
+import { WardrobeItemQuickViewModal } from '../../closet/components/WardrobeItemQuickViewModal'
 import { OutfitReadView } from './OutfitReadView'
 import { OutfitDetailHeader } from './OutfitDetailHeader'
 import { OutfitPreviewDialogView } from './OutfitPreviewDialog'
@@ -42,8 +44,6 @@ import { OutfitStyleSelector } from './OutfitStyleSelector'
 import { SavedOutfitPreviewDialog } from './SavedOutfitPreviewDialog'
 import { useWardrobeItemsQuery } from '../../closet/api/wardrobeQueries'
 import { useClosetStore } from '../../closet/stores/useClosetStore'
-import { formatDateOnly } from '../../plan/data/weeklyPlan'
-import { useRecentWearReminder } from '../../plan/hooks/useRecentWearReminder'
 import { PlannerOutfitAssignmentDialog } from '../../plan/components/PlannerOutfitAssignmentDialog'
 import { trapDialogFocus } from '../../../lib/dialogFocus'
 import type { OutfitWearSummary } from '../utils/outfitWearSummary'
@@ -109,8 +109,6 @@ export function OutfitDetailModal({
   const updateOutfit = useUpdateOutfitMutation()
   const createOutfit = useCreateOutfitMutation()
   const savingRef = useRef(false)
-  const { confirmRecentWear, isCheckingRecentWear } =
-    useRecentWearReminder()
   const deleteOutfit = useDeleteOutfitMutation()
   const [draftItems, setDraftItems] = useState(() =>
     getSavedOutfitItems(outfit, items),
@@ -120,6 +118,9 @@ export function OutfitDetailModal({
   const [draftSeasons, setDraftSeasons] = useState<Season[]>(outfit.seasons)
   const [isInfoOpen, setIsInfoOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
+  // 읽기 화면에서 선택한 옷의 간단 상세를 열고 닫을 때 원래 행으로 초점을 돌린다.
+  const [viewedItem, setViewedItem] = useState<WardrobeItem | null>(null)
+  const itemDetailTrigger = useRef<HTMLButtonElement>(null)
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
   const [saveChoice, setSaveChoice] = useState<{ previewImage?: OutfitPreview } | null>(null)
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
@@ -180,7 +181,7 @@ export function OutfitDetailModal({
     draftSeasons.length !== outfit.seasons.length ||
     draftSeasons.some((season) => !outfit.seasons.includes(season))
   const isDirty = itemsChanged || infoChanged
-  const isSaving = isCheckingRecentWear || updateOutfit.isPending || createOutfit.isPending
+  const isSaving = updateOutfit.isPending || createOutfit.isPending
   // 알림에서 열 때는 이전에 저장된 이미지나 최신 조합 조회 결과 대신 알림의 자산을 사용한다.
   const activePreview: OutfitPreviewState = completedPreview ? {
     ...createPreviewState(),
@@ -235,16 +236,6 @@ export function OutfitDetailModal({
     const token = getAccessToken()
     savingRef.current = true
     try {
-      if (itemSetChanged) {
-        const confirmed = await confirmRecentWear({
-          itemIds: draftItems.map((item) => item.id),
-          targetDate: formatDateOnly(new Date()),
-          includeTargetDate: true,
-          confirmLabel: '그래도 저장',
-          cancelLabel: '계속 편집',
-        })
-        if (!confirmed) return false
-      }
       if (getAccessToken() !== token) return false
 
       const saveInput: CreateOutfitVariables = {
@@ -411,6 +402,9 @@ export function OutfitDetailModal({
     })
   }
 
+  const isEditorialRead = !readOnly && !isEditing
+  const description = `${draftSeasons.length ? `${formatSeasonLabels(draftSeasons)} · ` : ''}${getOutfitStyleLabel(draftStyle)} · 옷 ${draftItems.length}개`
+
   return createPortal(
     <section
       className="classification-page-enter fixed inset-0 z-[90] flex h-dvh flex-col overflow-hidden bg-canvas"
@@ -418,22 +412,32 @@ export function OutfitDetailModal({
       aria-modal="true"
       aria-label={`${outfit.name} 코디 상세`}
       onKeyDown={trapFocus ? (event) => { if (event.currentTarget.contains(event.target as Node)) trapDialogFocus(event, event.currentTarget) } : undefined}
-      inert={isPlannerAssignmentOpen}
+      inert={isPlannerAssignmentOpen || Boolean(viewedItem)}
     >
-      <OutfitDetailHeader name={draftName} description={`${draftSeasons.length ? `${formatSeasonLabels(draftSeasons)} · ` : ''}${getOutfitStyleLabel(draftStyle)} · 옷 ${draftItems.length}개`}
+      <OutfitDetailHeader name={draftName} description={description} editorialRead={isEditorialRead}
         isEditing={isEditing} isSaving={isSaving || isReadOnlyBusy} backLabel={backLabel} wearSummary={wearSummary}
         onBack={onClose} onEdit={readOnly ? undefined : () => setIsEditing(true)} onEditInfo={() => setIsInfoOpen(true)} onDelete={readOnly ? undefined : () => setIsDeleteConfirmOpen(true)} />
 
       {hasArchivedItems && <p className="mx-auto w-full max-w-3xl shrink-0 px-4 py-2 text-center text-[11px] text-muted">삭제한 옷도 이 코디의 기록에는 남아 있어요.</p>}
 
       <div className={`min-h-0 flex-1 px-3 py-3 sm:px-6 sm:py-6 ${isEditing ? '' : 'overflow-y-auto'}`}>
-        <div className="relative mx-auto h-full max-w-3xl">
+        <div className={`relative mx-auto max-w-3xl ${isEditing ? 'h-full' : 'min-h-full'}`}>
           {isEditing ? <OutfitSlotEditor
             items={activeItems}
             selectedItems={draftItems}
             lookName={draftName}
             onChange={setDraftItems}
             className="h-full w-full"
+          /> : isEditorialRead ? <SavedOutfitReadView
+            name={draftName}
+            description={description}
+            items={draftItems}
+            wearSummary={wearSummary}
+            history={readDetails}
+            onOpenItem={(item, trigger) => {
+              itemDetailTrigger.current = trigger
+              setViewedItem(outfit.outfitItems?.find(saved => saved.id === item.id) ?? items.find(saved => saved.id === item.id) ?? item)
+            }}
           /> : <>
             {readComposition ?? <OutfitReadView items={draftItems} />}
             {readDetails}
@@ -447,7 +451,7 @@ export function OutfitDetailModal({
       </div>
 
       {(!readOnly || outfit.previewImageUrl || readActions) && <footer className="shrink-0 border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(27,27,24,0.06)]">
-        <div className="mx-auto grid max-w-3xl grid-cols-[0.85fr_1.15fr] gap-2">
+        <div className={`mx-auto grid max-w-3xl gap-2 ${isEditorialRead ? 'grid-cols-2' : 'grid-cols-[0.85fr_1.15fr]'}`}>
           {readOnly ? outfit.previewImageUrl && <button type="button" onClick={() => setIsPreviewOpen(true)} disabled={isReadOnlyBusy}
             className="col-span-2 flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-3 text-xs font-bold disabled:opacity-40">
             <Sparkles size={15} aria-hidden="true" /> AI 룩북 보기
@@ -523,6 +527,10 @@ export function OutfitDetailModal({
         </div>
       </footer>}
 
+      {viewedItem && <WardrobeItemQuickViewModal item={viewedItem} onClose={() => {
+        setViewedItem(null)
+        window.requestAnimationFrame(() => itemDetailTrigger.current?.focus({ preventScroll: true }))
+      }} />}
       {isPlannerAssignmentOpen && createPortal(
         <PlannerOutfitAssignmentDialog outfit={outfit} items={draftItems} trapFocus={trapFocus} onClose={() => {
           setIsPlannerAssignmentOpen(false)

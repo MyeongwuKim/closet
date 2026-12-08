@@ -129,7 +129,7 @@ test('첫 탭 모듈의 메인 스레드 작업 중에도 선택 표시의 이�
     expect(result.moving).toBeGreaterThan(result.before)
     expect(result.remaining).toBeLessThan(4)
     releaseModule()
-    await expect(page.getByRole('link', { name: /스타일 프로필/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /AI 룩북 프로필/ })).toBeVisible()
   } finally {
     releaseModule()
   }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Bug, ChevronLeft, ExternalLink } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { PageTitle } from '../../../components/PageTitle'
+import { Bug, Code2, ExternalLink, Layers, Monitor, MonitorSmartphone, ShieldCheck, Smartphone } from 'lucide-react'
+import { SettingsDetailLayout } from '../components/SettingsDetailLayout'
+import './SettingsIdentity.css'
 import {
   getNativeAppInfo,
   isNativeWebViewRuntime,
@@ -106,80 +106,53 @@ export function AppInfoPage() {
     ['웹 번들 버전', webBundleVersion],
   ]
 
+  const runtimeIcons = [MonitorSmartphone, Smartphone, Layers, Monitor, Code2]
+
   return (
-    <section
-      className="classification-page-enter fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas"
-      role="dialog"
-      aria-modal="true"
-      aria-label="앱 정보"
-    >
-      <header className="shrink-0 border-b border-line bg-canvas/95 backdrop-blur">
-        <div className="mx-auto flex min-h-16 max-w-2xl items-center gap-2 px-3 py-2 sm:min-h-18 sm:px-5">
-          <Link
-            to="/settings"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full transition hover:bg-surface"
-            aria-label="앱 정보 닫기"
-            autoFocus
-          >
-            <ChevronLeft size={24} strokeWidth={2.2} />
-          </Link>
-          <PageTitle
-            title="앱 정보"
-            description="앱 버전과 실행 환경을 확인해요."
-            compact
-          />
-        </div>
-      </header>
+    <SettingsDetailLayout title="앱 정보" description="앱 버전과 실행 환경을 확인해요." entryTo="/settings/app-info" className="settings-detail-identity">
+      <section className="settings-app-brand" aria-label="웨어룸">
+        <div className="settings-app-wordmark font-editorial" aria-hidden="true">wearroom<span>.</span></div>
+        <p>옷장 · 코디 · 착용 기록</p>
+      </section>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto max-w-2xl space-y-5 px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 sm:pb-[calc(2rem+env(safe-area-inset-bottom))]">
-          <section>
-            <h2 className="px-1 text-sm font-semibold">실행 정보</h2>
-            <dl className="mt-3 overflow-hidden rounded-3xl border border-line bg-surface">
-              {runtimeRows.map(([label, value], index) => (
-                <div
-                  className={`flex items-center justify-between gap-5 px-5 py-4 ${
-                    index > 0 ? 'border-t border-line' : ''
-                  }`}
-                  key={label}
-                >
-                  <dt className="text-sm font-bold text-muted">{label}</dt>
-                  <dd className="min-w-0 truncate text-right text-sm font-black">
-                    {isLoading && label !== '웹 번들 버전'
-                      ? '확인 중…'
-                      : value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
+      <section aria-labelledby="app-runtime-heading">
+        <h2 id="app-runtime-heading" className="settings-detail-section-heading">실행 정보</h2>
+        <dl className="settings-detail-group settings-app-runtime">
+          {runtimeRows.map(([label, value], index) => {
+            const Icon = runtimeIcons[index]
+            return (
+              <div className="settings-identity-data-row" key={label}>
+                <dt><Icon size={18} strokeWidth={1.7} aria-hidden="true" />{label}</dt>
+                <dd>{isLoading && label !== '웹 번들 버전' ? '확인 중…' : value}</dd>
+              </div>
+            )
+          })}
+        </dl>
+      </section>
 
-          <section>
-            <h2 className="px-1 text-sm font-semibold">도움말</h2>
-            {appInfo?.capabilities.includes('ad-privacy') && <button type="button" onClick={() => void openAdPrivacy()} className="mt-3 min-h-12 w-full rounded-2xl border border-line bg-surface px-5 py-3 text-left text-sm font-bold">광고 개인정보 설정</button>}
-            <button
-              type="button"
-              onClick={() => void reportIssue()}
-              disabled={isLoading}
-              className="mt-3 flex w-full items-center gap-3 rounded-3xl border border-line bg-surface px-4 py-4 text-left transition hover:border-ink disabled:opacity-50 sm:px-5"
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-canvas text-muted">
-                <Bug size={18} aria-hidden="true" />
+      <section aria-labelledby="app-help-heading">
+        <h2 id="app-help-heading" className="settings-detail-section-heading">도움말</h2>
+        <div className="settings-detail-group">
+          {appInfo?.capabilities.includes('ad-privacy') && (
+            <button type="button" onClick={() => void openAdPrivacy()} className="settings-identity-action">
+              <span className="settings-identity-icon" aria-hidden="true"><ShieldCheck size={21} strokeWidth={1.7} /></span>
+              <span className="settings-identity-copy">
+                <span className="settings-detail-row-title">광고 개인정보 설정</span>
               </span>
-              <span className="min-w-0 flex-1">
-                <strong className="block text-sm font-black">
-                  오류 신고하기
-                </strong>
-                <span className="mt-1 block text-xs leading-5 text-muted">
-                  실행 정보를 첨부해 오류 상황을 알려주세요.
-                </span>
-              </span>
-              <ExternalLink className="shrink-0 text-muted" size={17} />
+              <ExternalLink className="settings-identity-chevron" size={17} strokeWidth={1.7} aria-hidden="true" />
             </button>
-            {error && <p role="alert" className="mt-2 px-1 text-xs text-danger">{error}</p>}
-          </section>
+          )}
+          <button type="button" onClick={() => void reportIssue()} disabled={isLoading} className="settings-identity-action">
+            <span className="settings-identity-icon" aria-hidden="true"><Bug size={21} strokeWidth={1.7} /></span>
+            <span className="settings-identity-copy">
+              <span className="settings-detail-row-title">오류 신고하기</span>
+              <span className="settings-detail-description">실행 정보를 첨부해 오류 상황을 알려주세요.</span>
+            </span>
+            <ExternalLink className="settings-identity-chevron" size={17} strokeWidth={1.7} aria-hidden="true" />
+          </button>
         </div>
-      </div>
-    </section>
+        {error && <p role="alert" className="settings-detail-message settings-detail-error">{error}</p>}
+      </section>
+    </SettingsDetailLayout>
   )
 }

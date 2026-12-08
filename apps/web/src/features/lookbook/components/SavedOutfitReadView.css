@@ -1,0 +1,14 @@
+/* 대표 사진 영역의 기본 옷 실루엣도 작은 목록 썸네일보다 크게 표시한다. */
+.saved-outfit-detail-flatlay .outfit-item-compartment > span[aria-hidden='true'] {
+  height: min(76%, 16rem);
+  width: auto;
+  aspect-ratio: 2 / 3;
+  max-width: 66%;
+}
+
+.saved-outfit-detail-flatlay .outfit-item-compartment > svg {
+  width: 65%;
+  height: 65%;
+  max-width: 10rem;
+  max-height: 10rem;
+}

@@ -1,0 +1,45 @@
+/* 계정과 앱 정보는 같은 상세 화면의 여백·행·아이콘 규칙을 공유한다. */
+.settings-detail-identity .settings-detail-content { gap: 24px; padding-top: 20px; }
+.settings-identity-hero {
+  position: relative; display: grid; align-content: center; min-height: 96px; padding: 20px 16px 20px 86px;
+  background: color-mix(in srgb, var(--color-line) 36%, var(--color-surface));
+}
+.settings-identity-avatar {
+  position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 56px; height: 56px;
+  border-radius: 16px; background: var(--color-surface); color: var(--color-accent);
+}
+.settings-identity-copy { display: block; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.settings-identity-hero dt { margin-bottom: 3px; color: var(--color-muted); font-size: .75rem; }
+.settings-identity-hero dd { font-size: 1.25rem; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
+.settings-identity-data-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 54px; padding: 12px 16px; font-size: .8125rem; line-height: 1.6;
+}
+.settings-identity-data-row dt { display: flex; align-items: center; gap: 9px; flex-shrink: 0; color: var(--color-muted); }
+.settings-identity-data-row dt svg { flex-shrink: 0; color: var(--color-accent); }
+.settings-identity-data-row dd { min-width: 0; color: var(--color-ink); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.settings-account-loading { padding: 16px; color: var(--color-muted); font-size: .8125rem; line-height: 1.7; }
+.settings-identity-action {
+  display: flex; align-items: center; width: 100%; min-height: 66px;
+  gap: 12px; padding: 14px 16px; text-align: left;
+  transition: background-color 160ms ease;
+}
+.settings-identity-icon {
+  display: grid; place-items: center; flex: 0 0 42px; height: 42px;
+  border-radius: 12px; background: color-mix(in srgb, var(--color-line) 32%, var(--color-surface)); color: var(--color-ink);
+}
+.settings-identity-chevron { flex-shrink: 0; color: var(--color-muted); }
+.settings-identity-action:disabled { opacity: .5; cursor: default; }
+.settings-account-delete .settings-detail-row-title, .settings-account-delete .settings-identity-icon { color: var(--color-danger); }
+.settings-account-delete .settings-identity-icon { background: var(--color-danger-soft); }
+.settings-app-brand {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 112px; padding: 18px; border: 1px solid var(--color-line); border-radius: 16px;
+  background: color-mix(in srgb, var(--color-line) 36%, var(--color-surface)); text-align: center;
+}
+.settings-app-wordmark { color: var(--color-ink); font-size: clamp(2rem, 9vw, 2.5rem); font-weight: 700; line-height: 1.12; letter-spacing: -.04em; }
+.settings-app-wordmark span { color: var(--color-brand-secondary-ink); }
+.settings-app-brand p { margin-top: 8px; color: var(--color-muted); font-size: .8125rem; line-height: 1.6; }
+@media (hover: hover) {
+  .settings-identity-action:not(:disabled):hover { background: var(--color-canvas); }
+}

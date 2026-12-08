@@ -57,7 +57,7 @@ test('모바일 주요 화면의 선택 상태와 키보드 탐색, 동작 줄�
   await page.screenshot({ path: testInfo.outputPath('mobile-lookbook.png'), animations: 'disabled' })
 
   await nav.getByRole('link', { name: '설정' }).click()
-  await expect(page.getByRole('link', { name: /스타일 프로필/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /AI 룩북 프로필/ })).toBeVisible()
   await expect(nav.getByRole('link', { name: '설정' })).toHaveAttribute('aria-current', 'page')
   await page.screenshot({ path: testInfo.outputPath('mobile-settings.png'), animations: 'disabled' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)

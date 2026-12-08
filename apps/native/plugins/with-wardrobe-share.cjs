@@ -46,7 +46,11 @@ function writeExtensionFiles(iosRoot, { bundleIdentifier, displayName }) {
     <key>NSExtensionAttributes</key>
     <dict>
       <key>NSExtensionActivationRule</key>
-      <dict><key>NSExtensionActivationSupportsImageWithMaxCount</key><integer>20</integer></dict>
+      <dict>
+        <key>NSExtensionActivationDictionaryVersion</key><integer>2</integer>
+        <key>NSExtensionActivationSupportsImageWithMaxCount</key><integer>20</integer>
+        <key>NSExtensionActivationSupportsWebURLWithMaxCount</key><integer>1</integer>
+      </dict>
     </dict>
   </dict>
 `))

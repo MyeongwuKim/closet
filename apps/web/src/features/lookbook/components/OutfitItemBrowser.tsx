@@ -58,7 +58,7 @@ export function OutfitItemBrowser({
   const [season, setSeason] = useState<Season | null>(null)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
-  const { recentWearDays, today, hideRecentlyWorn, setHideRecentlyWorn } =
+  const { recentWearDays, setRecentWearDays, today, hideRecentlyWorn, setHideRecentlyWorn } =
     useOutfitRecentWearFilter()
   const filterOptions = useMemo(() => getOutfitItemFilterOptions(items), [items])
   const subcategories = [...new Set(items.flatMap((item) => item.subcategory?.trim() || []))]
@@ -195,6 +195,7 @@ export function OutfitItemBrowser({
         season={season}
         color={colorFilter?.name ?? null}
         recentWearDays={recentWearDays}
+        onRecentWearDaysChange={setRecentWearDays}
         hideRecentlyWorn={hideRecentlyWorn}
         onSeasonChange={setSeason}
         onColorChange={onColorFilterChange}

@@ -625,3 +625,32 @@ test('명시적인 삭제의 정리 요청이 실패해도 원본을 보존하�
   expect((await getShareState(page)).reads).toBe(0)
   expect(mockApi.operations).not.toContain('ClassifyWardrobeImage')
 })
+
+test('네이티브 수집함은 이전 방문 기록으로 이동할 수 없어도 옷장으로 닫힌다', async ({ page, mockApi }) => {
+  const shirt = sharedPhoto('no-history-back')
+  await installShareMock(page, [shirt])
+  await page.goto('/#/closet?season=spring')
+  const inbox = await openInbox(page)
+  // WebView에서 방문 기록 이동이 전달되지 않는 조건을 모의한다.
+  await page.evaluate(() => { window.history.go = () => {} })
+  await inbox.getByRole('button', { name: '수집함 닫기' }).click()
+  await expect(page).toHaveURL(/#\/closet\?season=spring$/)
+  await expect(inbox).toHaveCount(0)
+  expect((await getShareState(page)).acknowledged).toEqual([])
+  expect(mockApi.operations).not.toContain('ClassifyWardrobeImage')
+})
+
+test('네이티브 수집함 분석은 방문 기록 이동 없이도 자르기를 닫고 등록 결과를 표시한다', async ({ page, mockApi }) => {
+  const shirt = sharedPhoto('no-history-analysis')
+  await installShareMock(page, [shirt])
+  mockApi.wardrobeItems = []
+  await page.goto('/#/closet?season=spring')
+  const editor = await beginInboxAnalysis(page, 1)
+  await page.evaluate(() => { window.history.go = () => {} })
+  await editor.getByRole('button', { name: '이대로 분석' }).click()
+  await expect(page).toHaveURL(/#\/closet\?season=spring$/)
+  await expect(editor).toHaveCount(0)
+  await expect(confirmation(page)).toBeVisible()
+  expect((await getShareState(page)).acknowledged).toEqual([])
+  expect(mockApi.operations.filter((operation) => operation === 'ClassifyWardrobeImage')).toHaveLength(1)
+})

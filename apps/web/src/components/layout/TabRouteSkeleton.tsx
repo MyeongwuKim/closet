@@ -16,6 +16,7 @@ import { readWardrobeFilterSelection } from '../../features/closet/utils/wardrob
 import { PlanPeriodSkeleton } from '../../features/plan/components/PlanPeriodSkeleton'
 import { PlanWeekBoardHeader } from '../../features/plan/components/PlanWeekBoardHeader'
 import '../../features/settings/components/SettingsDrawerList.css'
+import '../../features/settings/components/StyleProfile.css'
 
 const block = 'rounded-full bg-line/50'
 
@@ -133,7 +134,7 @@ export function LookbookRouteSkeleton() {
   return <CatalogRouteSkeleton variant="outfit" />
 }
 
-/** 설정 코드 로딩 중 스타일 프로필 카드와 옷장 관리·앱 설정 메뉴 그룹을 표시한다. */
+/** 설정 코드 로딩 중 AI 룩북 프로필 카드와 세 메뉴 그룹의 자리를 유지한다. */
 export function SettingsRouteSkeleton() {
   return (
     <section className="settings-page" aria-busy="true">
@@ -145,11 +146,11 @@ export function SettingsRouteSkeleton() {
           <span className="flex-1"><span className={`block h-5 w-28 ${block}`} /><span className={`mt-2 block h-3 w-40 max-w-full ${block}`} /></span>
           <span className="size-5 rounded-full bg-line/40" />
         </div>
-        {[{ label: '옷장 관리', kind: 'wardrobe', count: 2 }, { label: '앱 설정', kind: 'app', count: 4 }].map(({ label, kind, count }) => (
+        {[{ label: '옷장 관리', kind: 'wardrobe' }, { label: '알림 및 환경', kind: 'environment' }, { label: '계정 및 앱', kind: 'account' }].map(({ label, kind }) => (
           <div className="settings-menu-group" data-group={kind} key={label}>
-            <span className={`mb-2.5 block h-3 w-17 ${block}`} aria-hidden="true" />
+            <span className="settings-menu-heading block" aria-hidden="true">{label}</span>
             <div className="settings-menu-card" aria-hidden="true">
-              {Array.from({ length: count }, (_, index) => (
+              {Array.from({ length: kind === 'wardrobe' ? 1 : 2 }, (_, index) => (
                 <div className="settings-menu-row" key={index}>
                   <span className="settings-menu-icon size-6 shrink-0 rounded-lg bg-line/40" />
                   <span className={`block h-4 w-36 max-w-full flex-1 ${block}`} />
@@ -164,29 +165,38 @@ export function SettingsRouteSkeleton() {
   )
 }
 
-/** 스타일 프로필 상세 경로를 직접 열 때 전체 화면 입력 폼과 같은 구조를 표시한다. */
+/** 프로필 상세 조회 중 미리보기·입력·핏과 하단 저장 위치를 유지한다. */
 export function StyleProfileRouteSkeleton() {
   return (
-    <section
-      className="fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas"
-      role="status"
-      aria-label="스타일 프로필을 불러오는 중"
-    >
-      <span className="sr-only">스타일 프로필을 불러오는 중</span>
+    <section className="fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas" role="status" aria-label="AI 룩북 프로필을 불러오는 중">
+      <span className="sr-only">AI 룩북 프로필을 불러오는 중</span>
       <header className="shrink-0 border-b border-line px-5 py-3" aria-hidden="true">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
           <span className="size-10 rounded-full bg-line/40" />
           <span className={`block h-6 w-35 ${block}`} />
         </div>
       </header>
-      <div className="mx-auto w-full max-w-2xl p-5 sm:p-6" aria-hidden="true">
-        <div className="animate-pulse rounded-3xl border border-line bg-surface p-5 sm:p-6">
-          <span className={`block h-5 w-28 ${block}`} />
-          <span className={`mt-3 block h-3 w-55 max-w-full ${block}`} />
-          <div className="mt-6 grid grid-cols-2 gap-3">
-            {Array.from({ length: 8 }, (_, index) => <span className="h-14 rounded-xl bg-line/30" key={index} />)}
+      <div className="style-profile-form motion-safe:animate-pulse" aria-hidden="true">
+        <div className="style-profile-body">
+          <div className="style-profile-preview-dock">
+            <div className="style-profile-preview min-h-36">
+              <div><span className={`block h-4 w-28 ${block}`} /><span className={`mt-3 block h-6 w-36 max-w-full ${block}`} /><span className={`mt-2 block h-3 w-28 ${block}`} /></div>
+              <span className="mx-auto h-32 w-20 rounded-2xl bg-surface/65" />
+            </div>
+          </div>
+          <div className="style-profile-scroll">
+            <div className="style-profile-content">
+            <div className="style-profile-basics">
+              <span className={`block h-5 w-20 ${block}`} />
+              {[0, 1].map(index => <div className="style-profile-field" key={index}><span className={`mb-2 block h-3 w-12 ${block}`} /><span className="block h-13 rounded-xl bg-line/40" /></div>)}
+              <div className="style-profile-basic-measurements">{[0, 1].map(index => <div className="style-profile-field" key={index}><span className={`mb-2 block h-3 w-12 ${block}`} /><span className="block h-11 rounded-xl bg-line/40" /></div>)}</div>
+            </div>
+            <div className="style-profile-measurements flex h-15 items-center"><span className={`block h-4 w-32 ${block}`} /></div>
+            <div className="style-profile-fit"><span className={`mb-4 block h-4 w-24 ${block}`} /><div className="style-profile-fit-grid">{[0, 1, 2].map(index => <span className="h-20 rounded-xl border border-line bg-surface" key={index} />)}</div></div>
+            </div>
           </div>
         </div>
+        <div className="shrink-0 border-t border-line bg-surface px-5 pt-3 pb-[calc(.75rem+env(safe-area-inset-bottom))]"><div className="mx-auto max-w-2xl"><span className={`mx-auto mb-2 block h-3 w-52 max-w-full ${block}`} /><span className="block h-12 rounded-xl bg-line/60" /></div></div>
       </div>
     </section>
   )

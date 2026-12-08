@@ -1,11 +1,13 @@
 import { useId, useRef, useState } from 'react'
-import { BarChart3, ChevronLeft, RefreshCw, Shirt } from 'lucide-react'
+import { ChevronLeft, RefreshCw, Shirt } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { PageTitle } from '../../../components/PageTitle'
+import { CountUp } from '../../../components/react-bits/CountUp'
 import { useWardrobeStatisticsQuery, type WardrobeStatistics } from '../api/statisticsQueries'
 import { StatisticsSkeleton } from '../components/StatisticsSkeleton'
 import { StatisticsOverview } from '../components/StatisticsOverview'
 import { StatisticsWearPanel } from '../components/StatisticsWearPanel'
+import '../components/StatisticsReport.css'
 
 const statisticsTabs = [
   { id: 'closet', label: '옷장 구성' },
@@ -14,22 +16,19 @@ const statisticsTabs = [
 
 type StatisticsTab = (typeof statisticsTabs)[number]['id']
 
-/** 두 통계 탭에서 공통으로 보는 옷, 코디, 착용 기록 수를 간단한 카드로 표시한다. */
+/** 두 통계 탭에서 공통으로 보는 옷·코디·착용 기록 수를 하나의 요약 행으로 표시한다. */
 function StatisticsSummary({ data }: { data: WardrobeStatistics }) {
-  return (
-    <div className="grid grid-cols-3 gap-2 sm:gap-3">
-      {[
-        ['옷장 아이템', data.totalItems, '개'],
-        ['저장한 코디', data.totalOutfits, '개'],
-        ['착용 기록', data.wearRecordCount, '회'],
-      ].map(([label, count, unit]) => (
-        <div key={label} className="rounded-2xl border border-line bg-surface px-3 py-3 sm:px-4">
-          <p className="truncate text-[11px] font-bold text-muted sm:text-xs">{label}</p>
-          <p className="mt-1 text-xl font-black tabular-nums sm:text-2xl">{count}<span className="ml-1 text-[11px] font-medium text-muted">{unit}</span></p>
-        </div>
-      ))}
-    </div>
-  )
+  const metrics = [
+    { label: '보유한 옷', count: data.totalItems, unit: '개' },
+    { label: '저장한 코디', count: data.totalOutfits, unit: '개' },
+    { label: '착용 기록', count: data.wearRecordCount, unit: '회' },
+  ]
+  return <div className="statistics-summary">
+    {metrics.map(({ label, count, unit }) => <div key={label}>
+      <p>{label}</p>
+      <p className="statistics-summary-number"><CountUp value={count} /><small>{unit}</small></p>
+    </div>)}
+  </div>
 }
 
 /** 설정 → 옷장 통계에서 보유 현황과 플래너 착용 기록을 별도 탭으로 표시한다. */
@@ -47,7 +46,7 @@ export function WardrobeStatisticsPage() {
   }
 
   return (
-    <section className="fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas" aria-label="옷장 통계">
+    <section className="statistics-report fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas" aria-label="옷장 통계">
       <header className="shrink-0 border-b border-line bg-canvas/95">
         <div className="mx-auto flex min-h-16 max-w-3xl items-center gap-2 px-3 py-2 sm:px-5">
           <Link to="/settings" aria-label="설정으로 돌아가기" className="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-surface">
@@ -71,11 +70,11 @@ export function WardrobeStatisticsPage() {
         </div>
       ) : data && (
         <>
-          <div className="shrink-0 border-b border-line bg-canvas px-5 pt-4 pb-3 sm:px-6">
-            <div className="mx-auto max-w-3xl">
-              <p className="mb-3 flex items-center gap-2 text-xs font-bold text-muted"><BarChart3 size={16} /> 전체 기록 · {data.throughDate.replaceAll('-', '.')} 기준</p>
+          <div className="shrink-0 bg-canvas pt-4">
+            <div className="mx-auto max-w-3xl px-5 sm:px-6">
               <StatisticsSummary data={data} />
-              <div role="tablist" aria-label="옷장 통계 보기" className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-surface p-1">
+              <p className="statistics-date">전체 기록 · {data.throughDate.replaceAll('-', '.')} 기준</p>
+              <div role="tablist" aria-label="옷장 통계 보기" className="statistics-report-tabs">
                 {statisticsTabs.map((tab, index) => (
                   <button
                     key={tab.id}
@@ -95,14 +94,14 @@ export function WardrobeStatisticsPage() {
                       selectTab(statisticsTabs[nextIndex].id)
                       event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus()
                     }}
-                    className={`min-h-11 rounded-lg px-3 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-accent ${activeTab === tab.id ? 'bg-ink text-white shadow-sm' : 'text-muted hover:text-ink'}`}
+                    className="statistics-report-tab"
                   >{tab.label}</button>
                 ))}
               </div>
             </div>
           </div>
           <div ref={scrollRegionRef} tabIndex={0} role="region" aria-label="옷장 통계 상세" className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline focus-visible:outline-accent">
-            <div className="mx-auto max-w-3xl px-5 py-5 pb-[calc(var(--app-bottom-space)+2rem)] sm:px-6">
+            <div className="mx-auto max-w-3xl px-5 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6">
               <div id={`${tabsId}-closet-panel`} role="tabpanel" aria-labelledby={`${tabsId}-closet-tab`} hidden={activeTab !== 'closet'} tabIndex={0} className="focus-visible:outline-2 focus-visible:outline-accent">
                 {data.totalItems === 0 && (
                   <div className="mb-5 rounded-3xl border border-line bg-surface p-6 text-center">
@@ -114,7 +113,7 @@ export function WardrobeStatisticsPage() {
                 <StatisticsOverview categories={data.categories} colors={data.colors} totalItems={data.totalItems} />
               </div>
               <div id={`${tabsId}-wear-panel`} role="tabpanel" aria-labelledby={`${tabsId}-wear-tab`} hidden={activeTab !== 'wear'} tabIndex={0} className="focus-visible:outline-2 focus-visible:outline-accent">
-                <StatisticsWearPanel data={data} />
+                <StatisticsWearPanel data={data} active={activeTab === 'wear'} />
               </div>
             </div>
           </div>

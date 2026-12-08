@@ -32,7 +32,6 @@ import {
   useSetPlannerEntryMutation,
 } from '../api/plannerQueries'
 import { getCurrentWeekStart, type PlanEntry } from '../data/weeklyPlan'
-import { useRecentWearReminder } from '../hooks/useRecentWearReminder'
 import { usePlanStore } from '../stores/usePlanStore'
 import { PlannerWeeklyDateStrip } from './PlannerWeeklyBoard'
 import { PlannerWeeklyOutfitDeck } from './PlannerWeeklyOutfitDeck'
@@ -63,8 +62,6 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
   const pushToast = useUiStore((state) => state.pushToast)
   const setPlannerEntry = useSetPlannerEntryMutation()
   const clearPlannerEntry = useClearPlannerEntryMutation()
-  const { confirmRecentWear, isCheckingRecentWear } =
-    useRecentWearReminder()
   const [activeWeekDate, setActiveWeekDate] = useState(entries[0]?.date ?? '')
   const [assignedWeekDate, setAssignedWeekDate] = useState<string | null>(null)
   const [activeStyle, setActiveStyle] = useState('all')
@@ -86,7 +83,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
   const activeEntry = dayEntry ?? entries.find((entry) => entry.date === activeWeekDate)
   const isWearConfirmed = Boolean(activeEntry?.wornAt)
   const hasAssignedOutfit = Boolean(activeEntry && hasPlanEntryOutfit(activeEntry))
-  const isOutfitChangePending = isCheckingRecentWear || setPlannerEntry.isPending || clearPlannerEntry.isPending
+  const isOutfitChangePending = setPlannerEntry.isPending || clearPlannerEntry.isPending
   const confirmWorn = Boolean(activeEntry && activeEntry.date <= today && saveIntent.date === activeEntry.date && saveIntent.confirmWorn)
   const formattedDay = dayEntry
     ? new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' })
@@ -152,8 +149,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
       if (
         event.key === 'Escape' &&
         !event.defaultPrevented &&
-        !isOutfitChangePending &&
-        !useUiStore.getState().recentWearConfirmation
+        !isOutfitChangePending
       ) {
         onClose()
       }
@@ -175,13 +171,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
     if (!weekStartsOn) return
     const sessionToken = getAccessToken()
 
-    const confirmed = await confirmRecentWear({
-      itemIds: outfit.layers.map((layer) => layer.wardrobeItemId),
-      targetDate: date,
-      confirmLabel: '그래도 추가',
-      cancelLabel: '다른 코디 고르기',
-    })
-    if (!confirmed || sessionToken !== getAccessToken()) return
+    if (sessionToken !== getAccessToken()) return
 
     try {
       await setPlannerEntry.mutateAsync({

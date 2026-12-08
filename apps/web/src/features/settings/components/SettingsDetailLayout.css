@@ -147,3 +147,50 @@
 @media (prefers-reduced-motion: reduce) {
   .settings-detail-page *, .settings-detail-page *::before { animation: none !important; transition: none !important; }
 }
+
+/* 푸시 알림·날씨 및 위치의 권한 카드는 일반 설정 상세와 별도로 강조한다. */
+.settings-detail-environment .settings-detail-content { gap: 24px; padding-top: 20px; }
+.settings-detail-environment .settings-detail-permission-card,
+.settings-detail-environment .settings-detail-web-weather {
+  width: 100%;
+  border: 1px solid var(--color-success-soft);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-success-soft) 62%, var(--color-surface));
+}
+.settings-detail-environment .settings-detail-permission-card,
+.settings-detail-environment .settings-detail-feature-row {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  text-align: left;
+}
+.settings-detail-environment .settings-detail-permission-card { align-items: center; }
+.settings-detail-environment .settings-detail-feature-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-line) 32%, var(--color-surface));
+  color: var(--color-ink);
+}
+.settings-detail-environment :is(.settings-detail-permission-card, .settings-detail-web-weather) .settings-detail-feature-icon { background: var(--color-surface); }
+.settings-detail-environment .settings-detail-feature-copy { display: block; min-width: 0; flex: 1; }
+.settings-detail-environment .settings-detail-permission-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+.settings-detail-environment .settings-detail-permission-status[data-granted] { color: var(--color-success); font-weight: 600; }
+.settings-detail-environment .settings-detail-feature-chevron { align-self: center; flex-shrink: 0; margin-left: auto; color: var(--color-muted); }
+.settings-detail-environment .settings-detail-row-action { min-height: 0; margin-top: 6px; }
+.settings-detail-environment .settings-detail-web-weather .settings-detail-row-heading { gap: 12px; }
+.settings-detail-environment .settings-detail-web-weather .settings-detail-row-copy { flex: 1; }
+.settings-detail-environment .settings-detail-test-row { width: 100%; }
+.settings-detail-environment .settings-detail-test-row:disabled { opacity: .5; cursor: not-allowed; }
+.settings-detail-environment .settings-detail-location-link { width: 100%; padding: 0 16px; }
+.settings-detail-environment .settings-detail-description { word-break: keep-all; overflow-wrap: anywhere; }
+
+@media (hover: hover) {
+  .settings-detail-environment .settings-detail-permission-card.settings-detail-permission-row:not(:disabled):hover { background: var(--color-success-soft); }
+  .settings-detail-environment .settings-detail-test-row:not(:disabled):hover { background: var(--color-canvas); }
+}

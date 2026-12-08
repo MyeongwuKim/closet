@@ -53,7 +53,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       if (reload) await page.reload()
       await expect(page.getByRole('img', { name: 'B 코트', exact: true })).toHaveAttribute('src', coatImage)
       await expect(page.getByText('삭제된 옷', { exact: true })).toBeVisible()
-      await expect(page.getByRole('region', { name: '이 코디에 담은 옷' }).locator('dd')).toHaveCount(3)
+      await expect(page.getByRole('region', { name: '코디 구성' }).locator('dd')).toHaveCount(3)
       await expect(page.getByRole('button', { name: '착용 취소', exact: true })).toBeVisible()
       await expect(page.getByRole('radio', { name: '추웠어요', exact: true })).toHaveAttribute('aria-checked', 'true')
       await expect(page.getByRole('link', { name: '코디북에서 보기', exact: true })).toBeVisible()

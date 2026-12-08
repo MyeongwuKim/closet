@@ -1,11 +1,13 @@
 import { useId, type ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { CheckCircle2, ChevronRight } from 'lucide-react'
 import { ToggleSwitch } from '../../../components/ToggleSwitch'
 
 interface PermissionSettingRowProps {
   title: string
   description: string
   status: string
+  icon: ReactNode
+  granted?: boolean
   actionLabel?: string
   disabled?: boolean
   onActivate?: () => void
@@ -16,6 +18,8 @@ export function PermissionSettingRow({
   title,
   description,
   status,
+  icon,
+  granted,
   actionLabel,
   disabled,
   onActivate,
@@ -23,23 +27,23 @@ export function PermissionSettingRow({
   const rowId = useId()
   const content = (
     <>
-      <span className="settings-detail-row-heading">
+      <span className="settings-detail-feature-icon" aria-hidden="true">{icon}</span>
+      <span className="settings-detail-feature-copy">
         <span className="settings-detail-row-title">{title}</span>
-        <span id={`${rowId}-status`} className="settings-detail-permission-status">{status}</span>
-      </span>
-      <span id={`${rowId}-description`} className="settings-detail-description">{description}</span>
-      {actionLabel && (
-        <span className="settings-detail-row-action">
-          {actionLabel}<ChevronRight size={15} aria-hidden="true" />
+        <span id={`${rowId}-status`} className="settings-detail-permission-status" data-granted={granted || undefined}>
+          {granted && <CheckCircle2 size={14} aria-hidden="true" />}{status}
         </span>
-      )}
+        <span id={`${rowId}-description`} className="settings-detail-description">{description}</span>
+        {actionLabel && <span className="settings-detail-row-action">{actionLabel}</span>}
+      </span>
+      {onActivate && <ChevronRight className="settings-detail-feature-chevron" size={18} aria-hidden="true" />}
     </>
   )
 
   return onActivate ? (
     <button
       type="button"
-      className="settings-detail-row settings-detail-permission-row"
+      className="settings-detail-permission-card settings-detail-permission-row"
       aria-label={`${title} ${actionLabel}`}
       aria-describedby={`${rowId}-status ${rowId}-description`}
       onClick={onActivate}
@@ -47,7 +51,7 @@ export function PermissionSettingRow({
     >
       {content}
     </button>
-  ) : <div className="settings-detail-row">{content}</div>
+  ) : <div className="settings-detail-permission-card">{content}</div>
 }
 
 interface ToggleSettingRowProps {
@@ -58,6 +62,7 @@ interface ToggleSettingRowProps {
   onChange: (checked: boolean) => void
   loading?: boolean
   compact?: boolean
+  icon?: ReactNode
   children?: ReactNode
 }
 
@@ -70,11 +75,13 @@ export function ToggleSettingRow({
   onChange,
   loading,
   compact = false,
+  icon,
   children,
 }: ToggleSettingRowProps) {
   return (
     <div className="settings-detail-row">
       <div className="settings-detail-row-heading">
+        {icon && <span className="settings-detail-feature-icon" aria-hidden="true">{icon}</span>}
         <div className="settings-detail-row-copy">
           <p className="settings-detail-row-title">{title}</p>
           {compact && <p className="settings-detail-description">{description}</p>}

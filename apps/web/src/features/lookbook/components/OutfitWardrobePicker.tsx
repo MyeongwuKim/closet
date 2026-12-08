@@ -70,7 +70,7 @@ export function OutfitWardrobePicker({
   const [query, setQuery] = useState('')
   const [season, setSeason] = useState<Season | null>(null)
   const [color, setColor] = useState<string | null>(null)
-  const { recentWearDays, today, hideRecentlyWorn, setHideRecentlyWorn } =
+  const { recentWearDays, setRecentWearDays, today, hideRecentlyWorn, setHideRecentlyWorn } =
     useOutfitRecentWearFilter()
   const [selectedIds, setSelectedIds] = useState(() =>
     selectedItems
@@ -254,6 +254,7 @@ export function OutfitWardrobePicker({
             season={season}
             color={color}
             recentWearDays={recentWearDays}
+            onRecentWearDaysChange={setRecentWearDays}
             hideRecentlyWorn={hideRecentlyWorn}
             onSeasonChange={(value) => {
               setSeason(value)

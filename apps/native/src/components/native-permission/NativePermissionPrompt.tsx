@@ -1,34 +1,30 @@
 /**
- * 사용 위치: 네이티브 앱 첫 진입 → 권한 안내
- *
- * 용도:
- * 시스템 권한 창을 열기 전에 알림 또는 위치 권한이 필요한 이유를 안내한다.
- *
- * 구조:
- * 진행 단계, 권한 설명, 나중에·허용하기 버튼을 담은 팝업이다. 작은 화면에서는 내용을 스크롤할 수 있다.
+ * 첫 실행에서 시스템 권한 요청을 열기 전 알림·위치 권한의 용도와 선택 가능 여부를 안내한다.
+ * 승인·건너뛰기와 요청 상태는 상위 호스트가 관리하고, 큰 글자나 작은 화면에서는 안내를 스크롤할 수 있다.
  */
 import { wearroomColors } from '../../theme/wearroomTheme'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native'
 import type { InitialPermission } from '../../permissions/initialPermissionSequence'
 
 interface PermissionPromptCopy {
-  badge: string
+  artwork: ImageSourcePropType
   title: string
   description: string
+  action: string
 }
 
 const permissionPromptCopy: Record<InitialPermission, PermissionPromptCopy> = {
   notifications: {
-    badge: '알림',
-    title: '필요한 알림을 받아보세요',
-    description:
-      'AI 작업이 끝났을 때 앱을 계속 보고 있지 않아도 알려드릴게요.',
+    artwork: require('../../../assets/permission-notifications.png'),
+    title: '작업이 끝나면 알려드릴게요',
+    description: 'AI 작업이 끝났을 때 앱을 계속 보고 있지 않아도 알려드려요.',
+    action: '알림 허용하기',
   },
   location: {
-    badge: '위치',
-    title: '현재 위치의 날씨를 사용할까요?',
-    description:
-      '현재 위치의 날씨를 플래너와 코디 추천에 사용해요. 앱을 사용하지 않을 때는 위치를 확인하지 않아요.',
+    artwork: require('../../../assets/permission-location.png'),
+    title: '내 위치의 날씨로 추천받기',
+    description: '현재 위치의 날씨를 플래너와 코디 추천에 사용해요. 앱을 사용하지 않을 때는 위치를 확인하지 않아요.',
+    action: '위치 허용하기',
   },
 }
 
@@ -62,77 +58,63 @@ export function NativePermissionPrompt({
       transparent
       visible={copy !== null}
     >
-      <View style={styles.backdrop}>
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+      <SafeAreaView style={styles.backdrop}>
+        <ScrollView contentContainerStyle={styles.scrollContent} bounces={false}>
           {copy ? (
-            <View accessibilityViewIsModal style={styles.card}>
-              <View style={styles.drawerHandle} />
-              <View style={styles.headerRow}>
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{copy.badge}</Text>
-                </View>
-                <Text style={styles.progress}>
-                  {step} / {totalSteps}
-                </Text>
-              </View>
-
-              <Text style={styles.roomLabel}>나의 드레스룸 준비하기</Text>
-              <View>
-                {/* 긴 위치 안내문의 실제 높이만 확보해 두 단계의 카드 크기를 맞춘다. */}
-                <View
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                  pointerEvents="none"
-                  style={styles.measuringCopy}
-                >
-                  <Text style={styles.title}>{permissionPromptCopy.location.title}</Text>
-                  <Text style={styles.description}>{permissionPromptCopy.location.description}</Text>
-                </View>
-                <View style={styles.visibleCopy}>
-                  <Text style={styles.title}>{copy.title}</Text>
-                  <Text style={styles.description}>{copy.description}</Text>
-                </View>
-              </View>
-              <Text style={styles.optionalNote}>선택 권한 · 나중에 설정에서 변경할 수 있어요.</Text>
-
-              {error ? (
-                <Text accessibilityRole="alert" style={styles.error}>
-                  {error}
-                </Text>
-              ) : null}
-
-              <View style={styles.actions}>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={isRequesting}
-                  onPress={onSkip}
-                  style={({ pressed }) => [
-                    styles.secondaryButton,
-                    pressed && styles.buttonPressed,
-                    isRequesting && styles.buttonDisabled,
-                  ]}
-                >
-                  <Text style={styles.secondaryButtonText}>나중에</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={isRequesting}
-                  onPress={onAllow}
-                  style={({ pressed }) => [
-                    styles.primaryButton,
-                    pressed && styles.buttonPressed,
-                    isRequesting && styles.buttonDisabled,
-                  ]}
-                >
-                  <Text style={styles.primaryButtonText}>
-                    {isRequesting ? '권한 확인 중…' : '허용하기'}
+            <View accessibilityViewIsModal style={styles.cardShadow}>
+              <View style={styles.card}>
+                <View style={styles.artwork}>
+                  <Image accessible={false} source={copy.artwork} resizeMode="contain" style={styles.illustration} />
+                  <Text accessibilityLabel={`총 ${totalSteps}단계 중 ${step}단계`} style={styles.progress}>
+                    {step} / {totalSteps}
                   </Text>
-                </Pressable>
+                </View>
+                <View style={styles.content}>
+                  <Text accessibilityRole="header" lineBreakStrategyIOS="hangul-word" style={styles.title}>{copy.title}</Text>
+                  <Text lineBreakStrategyIOS="hangul-word" style={styles.description}>{copy.description}</Text>
+                  <View style={styles.optional}>
+                    <View style={styles.optionalDot} />
+                    <Text lineBreakStrategyIOS="hangul-word" style={styles.optionalNote}>선택 권한이에요. 나중에 설정에서 변경할 수 있어요.</Text>
+                  </View>
+
+                  {error ? (
+                    <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
+                  ) : null}
+
+                  <View style={styles.actions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: isRequesting, busy: isRequesting }}
+                      disabled={isRequesting}
+                      onPress={onAllow}
+                      style={({ pressed }) => [
+                        styles.primaryButton,
+                        pressed && styles.buttonPressed,
+                        isRequesting && styles.buttonDisabled,
+                      ]}
+                    >
+                      <Text style={styles.primaryButtonText}>{isRequesting ? '권한 확인 중…' : copy.action}</Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={isRequesting}
+                      accessibilityState={{ disabled: isRequesting }}
+                      onPress={onSkip}
+                      style={({ pressed }) => [
+                        styles.secondaryButton,
+                        pressed && styles.buttonPressed,
+                        isRequesting && styles.buttonDisabled,
+                      ]}
+                    >
+                      <Text style={styles.secondaryButtonText}>나중에</Text>
+                    </Pressable>
+                  </View>
+                </View>
               </View>
             </View>
           ) : null}
         </ScrollView>
-      </View>
+      </SafeAreaView>
     </Modal>
   )
 }
@@ -146,96 +128,86 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 48,
+    paddingHorizontal: 22,
+    paddingVertical: 24,
+  },
+  cardShadow: {
+    width: '100%',
+    maxWidth: 380,
+    borderRadius: 24,
+    backgroundColor: wearroomColors.surface,
+    shadowColor: wearroomColors.ink,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    elevation: 9,
   },
   card: {
-    width: '100%',
-    maxWidth: 360,
-    borderWidth: 4,
-    borderBottomWidth: 12,
-    borderColor: wearroomColors.line,
-    borderRadius: 18,
-    padding: 24,
+    borderRadius: 24,
+    overflow: 'hidden',
     backgroundColor: wearroomColors.surface,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.1,
-    shadowRadius: 28,
-    elevation: 12,
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  drawerHandle: {
-    width: 34,
-    height: 7,
-    alignSelf: 'center',
-    marginBottom: 18,
-    borderWidth: 2,
-    borderTopWidth: 0,
-    borderColor: wearroomColors.accent,
-    borderBottomLeftRadius: 5,
-    borderBottomRightRadius: 5,
-  },
-  badge: {
+  artwork: {
+    minHeight: 124,
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 54,
-    height: 40,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    backgroundColor: wearroomColors.soft,
+    backgroundColor: wearroomColors.secondarySoft,
+    paddingVertical: 18,
+    paddingHorizontal: 24,
   },
-  badgeText: {
-    color: wearroomColors.accent,
-    fontSize: 14,
-    fontWeight: '600',
+  illustration: {
+    width: 88,
+    height: 88,
   },
   progress: {
-    color: wearroomColors.muted,
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  roomLabel: {
-    marginTop: 24,
-    color: wearroomColors.accent,
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  measuringCopy: {
-    opacity: 0,
-  },
-  visibleCopy: {
     position: 'absolute',
-    top: 0,
-    right: 0,
-    left: 0,
+    top: 18,
+    right: 20,
+    color: wearroomColors.secondary,
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  content: {
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 14,
   },
   title: {
-    marginTop: 8,
     color: wearroomColors.ink,
-    fontSize: 24,
-    fontWeight: '600',
-    letterSpacing: -0.8,
-    lineHeight: 32,
+    fontSize: 25,
+    fontWeight: '700',
+    letterSpacing: -0.7,
+    lineHeight: 33,
   },
   description: {
-    marginTop: 10,
+    marginTop: 12,
     color: wearroomColors.muted,
-    fontSize: 15,
-    lineHeight: 23,
+    fontSize: 16,
+    lineHeight: 25,
+    minHeight: 75,
+  },
+  optional: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginTop: 18,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: wearroomColors.line,
+  },
+  optionalDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginTop: 7,
+    backgroundColor: wearroomColors.secondary,
   },
   optionalNote: {
-    marginTop: 16,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: wearroomColors.soft,
-    color: wearroomColors.ink,
-    fontSize: 12,
-    lineHeight: 19,
+    flex: 1,
+    color: wearroomColors.muted,
+    fontSize: 13,
+    lineHeight: 20,
   },
   error: {
     marginTop: 12,
@@ -244,41 +216,36 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   actions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 26,
+    gap: 4,
+    marginTop: 24,
+  },
+  primaryButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 54,
+    paddingVertical: 15,
+    paddingHorizontal: 20,
+    borderRadius: 14,
+    backgroundColor: wearroomColors.ink,
+  },
+  primaryButtonText: {
+    color: wearroomColors.surface,
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
   },
   secondaryButton: {
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 92,
-    minHeight: 50,
+    minHeight: 48,
     paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: wearroomColors.line,
-    borderRadius: 15,
     paddingHorizontal: 16,
-    backgroundColor: wearroomColors.surface,
   },
   secondaryButtonText: {
     color: wearroomColors.muted,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  primaryButton: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 50,
-    paddingVertical: 12,
-    borderRadius: 15,
-    paddingHorizontal: 18,
-    backgroundColor: wearroomColors.accent,
-  },
-  primaryButtonText: {
-    color: wearroomColors.surface,
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   buttonPressed: {
     opacity: 0.78,

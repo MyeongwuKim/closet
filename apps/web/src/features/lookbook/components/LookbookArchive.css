@@ -1,6 +1,6 @@
 /* 코디 목록은 정돈된 필터와 카탈로그 도구를 먼저 보여주고, 화보 전환과 정보 필터를 구분한다. */
-.lookbook-archive-filters { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
-.lookbook-archive-facets { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
+.lookbook-archive-filters { display: flex; min-width: 0; flex-direction: column; }
+.lookbook-archive-facets { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .lookbook-archive-style { width: min(44%, 210px); min-width: 0; }
 .lookbook-archive-gallery-button {
   display: inline-flex; flex: none; min-height: 44px; align-items: center; justify-content: center; gap: 6px;
@@ -10,17 +10,16 @@
 .lookbook-archive-gallery-button:disabled { cursor: not-allowed; opacity: .45; }
 .lookbook-archive-gallery-button:not(:disabled):hover { border-color: var(--color-accent); }
 .lookbook-archive-gallery-button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-.lookbook-archive-toolbar { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 8px; margin-block: 7px 9px; }
 .lookbook-archive-count { min-width: 0; color: var(--color-ink); font-size: 12px; font-weight: 650; }
 .lookbook-archive-actions { display: flex; flex: none; align-items: center; gap: 5px; }
 @media (max-width: 355px) {
   .lookbook-archive-actions { gap: 2px; }
-  .lookbook-archive-toolbar { gap: 4px; }
   .lookbook-archive-gallery-button { padding-inline: 8px; }
 }
 
 /* 공용 Masonry가 계산한 행 시작점과 실제 캡션 높이를 그대로 사용한다. */
-.lookbook-archive-grid { --catalog-masonry-columns: 2; display: grid; position: relative; align-items: start; grid-template-columns: repeat(var(--catalog-masonry-columns), minmax(0, 1fr)); grid-auto-rows: 1px; column-gap: 12px; row-gap: 0; padding: 2px; }
+.lookbook-page .lookbook-cover-grid:has(> .lookbook-archive-card) { padding: 2px 0 10px; }
+.lookbook-archive-grid { --catalog-masonry-columns: 2; display: grid; position: relative; align-items: start; grid-template-columns: repeat(var(--catalog-masonry-columns), minmax(0, 1fr)); grid-auto-rows: 1px; column-gap: 12px; row-gap: 0; padding-block: 2px; }
 @media (min-width: 640px) {
   .lookbook-archive-grid { --catalog-masonry-columns: 3; column-gap: 18px; }
 }

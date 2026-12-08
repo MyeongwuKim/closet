@@ -6,7 +6,6 @@ import type {
   FashionItemAttributes,
 } from '@closet/types'
 import { deferSharedPhoto, type SharedWardrobePhotoReference } from '../features/closet/utils/sharedWardrobePhotoReceipt'
-import type { RecentWearReminderRequest } from '../features/plan/utils/recentWearReminder'
 
 export interface ClassificationCandidate {
   /** 여러 사진을 함께 고른 등록 묶음인지 표시한다. 마지막 한 벌만 남아도 목록 확인 화면을 유지한다. */
@@ -53,9 +52,6 @@ const TOAST_EXIT_DURATION_MS = 260
 interface UiState {
   classificationQueue: ClassificationCandidate[]
   toasts: Toast[]
-  recentWearConfirmation: RecentWearReminderRequest | null
-  recentWearConfirmationOwnerId: string | null
-  recentWearConfirmationResolver: ((confirmed: boolean) => void) | null
   enqueueClassification: (candidate: ClassificationCandidate) => void
   setClassificationDisplayImage: (itemId: string, imageUrl: string) => boolean
   /** 저장을 마친 사진만 대기열에서 제거한다. 이미 닫힌 사진의 늦은 응답은 다른 후보에 영향을 주지 않는다. */
@@ -66,20 +62,11 @@ interface UiState {
   disposeClassificationImages: () => void
   pushToast: (message: string, variant?: Toast['variant']) => void
   dismissToast: (id: string) => void
-  requestRecentWearConfirmation: (
-    reminder: RecentWearReminderRequest,
-    ownerId: string,
-  ) => Promise<boolean>
-  cancelRecentWearConfirmation: (ownerId: string) => void
-  resolveRecentWearConfirmation: (confirmed: boolean) => void
 }
 
 export const useUiStore = create<UiState>((set, get) => ({
   classificationQueue: [],
   toasts: [],
-  recentWearConfirmation: null,
-  recentWearConfirmationOwnerId: null,
-  recentWearConfirmationResolver: null,
   enqueueClassification: (candidate) =>
     set((state) => ({
       classificationQueue: [...state.classificationQueue, candidate],
@@ -145,40 +132,5 @@ export const useUiStore = create<UiState>((set, get) => ({
         toasts: state.toasts.filter((item) => item.id !== id),
       }))
     }, TOAST_EXIT_DURATION_MS)
-  },
-  requestRecentWearConfirmation: (reminder, ownerId) => {
-    if (get().recentWearConfirmationResolver) {
-      return Promise.resolve(false)
-    }
-
-    return new Promise<boolean>((resolve) => {
-      set({
-        recentWearConfirmation: reminder,
-        recentWearConfirmationOwnerId: ownerId,
-        recentWearConfirmationResolver: resolve,
-      })
-    })
-  },
-  cancelRecentWearConfirmation: (ownerId) => {
-    const state = get()
-    if (state.recentWearConfirmationOwnerId !== ownerId) return
-
-    set({
-      recentWearConfirmation: null,
-      recentWearConfirmationOwnerId: null,
-      recentWearConfirmationResolver: null,
-    })
-    state.recentWearConfirmationResolver?.(false)
-  },
-  resolveRecentWearConfirmation: (confirmed) => {
-    const resolve = get().recentWearConfirmationResolver
-    if (!resolve) return
-
-    set({
-      recentWearConfirmation: null,
-      recentWearConfirmationOwnerId: null,
-      recentWearConfirmationResolver: null,
-    })
-    resolve(confirmed)
   },
 }))

@@ -69,13 +69,13 @@ export function PlanWearHistorySheet({ date, from, temperature, temperaturePendi
           <button type="button" autoFocus aria-label="착용 코디 목록 닫기" onClick={onClose}
             className="grid size-11 shrink-0 place-items-center rounded-full text-muted"><X size={20} aria-hidden="true" /></button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+        <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 py-4">
           {isLoading ? <div role="status" aria-label="착용 기록 로딩 중" className="grid grid-cols-2 gap-3">
             {Array.from({ length: 4 }, (_, index) => <WearHistoryCardSkeleton key={index} />)}
           </div> : history.isError && groups.length === 0 ? <div role="alert" className="py-12 text-center">
             <p className="text-sm">착용 기록을 불러오지 못했어요.</p>
             <button type="button" onClick={() => void history.refetch()} className="mt-3 min-h-11 rounded-xl border border-line px-5 text-sm font-semibold">다시 불러오기</button>
-          </div> : groups.length === 0 ? <div className="py-14 text-center">
+          </div> : groups.length === 0 ? <div className="py-8 text-center">
             <p className="text-sm font-semibold">{filter.temperature !== null ? '비슷한 기온에 입었던 코디가 없어요.' : '아직 착용 기록이 없어요.'}</p>
             <p className="mt-2 text-xs text-muted">입었어요로 기록한 코디가 여기에 모여요.</p>
           </div> : <>

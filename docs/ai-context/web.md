@@ -41,9 +41,9 @@
 
 월간 달력은 모바일에도 12px 코디명과 전체 아이템 수를 표시한다. 6주 달력이 들어가는 높이를 유지하고 짧은 영역에서는 달력 안을 스크롤한다. 긴 코디명은 모바일에서 줄이고 전체 이름은 날짜 링크의 접근성 이름과 상세에 유지한다. `tests/planner-month-outfit.spec.ts`가 날짜 배정·복귀와 캡션·개수를 확인한다.
 
-스타일 프로필은 성별·체형을 필수, 키·몸무게·상세 치수·선호 핏 입력을 선택으로 표시한다. 상세 치수는 기본으로 접고 입력한 항목 수를 알려준다. 접어도 값을 지우지 않으며, 숫자 범위 검증에 실패하면 해당 영역을 펼친다. 저장 입력과 세션 변경 방어는 기존 경로를 유지한다. 회귀는 `tests/account-settings.spec.ts`다.
+AI 룩북 프로필은 기존 스타일 프로필 경로를 유지한다. 성별·체형은 필수, 키·몸무게·상세 치수·선호 핏은 선택으로 표시한다. SVG 예시는 선택 체형을 기본으로 유효한 키·상세 치수의 상대적 비율을 제한해 표시한다. 체중으로 치수를 역산하지 않으며 범위 밖 치수는 기본값을 사용한다. 실제 인체·착용 결과를 예측하지 않고 저장값과 검증은 기존대로 유지한다. 상세 치수는 기본으로 접고 입력한 항목 수와 측정 안내를 제공한다. 실루엣은 하나만 스크롤 영역 밖에 유지하고 상세 치수 입력 중 해당 부위와 입력값을 강조한다. 모바일은 상세 영역을 열거나 스크롤하면 작은 미리보기로 축소하고 넓은 화면은 좌측에 유지한다. 접어도 값을 지우지 않으며 숫자 범위 검증에 실패하면 펼친다. 제출하지 않은 변경은 일반 화면 이동 시 폐기 확인을 거치며 세션 종료와 진행 중인 저장 요청의 이동은 막지 않는다. 저장 입력과 세션 변경 방어는 기존 경로를 유지한다. 회귀는 `tests/account-settings.spec.ts`다.
 
-설정 목록은 옷장 관리·앱 설정으로 묶고 ‘계정 관리’(`/settings/account`)에서 로그인 정보·로그아웃·회원탈퇴를 제공한다. `useAccountInfoQuery`는 `myAccount`로 본인의 이름·로그인 ID·이메일을 읽는다. 회원탈퇴는 `AccountDeletionDialog`에서 삭제 범위·복구 불가를 확인한 뒤 `useDeleteAccountMutation`으로 서버에 요청한다. 성공한 현재 세션만 토큰·네이티브 인증·Query·옷장·코디북·플래너·스타일 프로필을 비우고 로그인으로 이동한다. 실패 시 계정·인증을 유지하며 재시도할 수 있고, 계정이 바뀐 늦은 응답은 새 세션을 지우지 않는다. 확인창은 초점 순환·Escape·초점 복귀·처리 중 중복 방지를 자체 처리한다. 하단 탭이 있는 설정 목록은 마지막 메뉴를 탭 위까지 스크롤할 수 있는 여백을 확보한다. 계정 상세는 `SettingsDetailLayout`의 복귀·초점 순환을 공유하고 권한 새로고침은 표시하지 않는다. 화면·긴 계정 정보·작은 높이·로그아웃 검사는 `tests/account-management.spec.ts`, 탈퇴는 `tests/account-deletion.spec.ts`와 `apps/web/tests/accountDeletionSession.test.ts`다.
+설정 목록은 AI 룩북 프로필과 옷장 관리·알림 및 환경·계정 및 앱 그룹으로 구성하고 ‘계정 관리’(`/settings/account`)에서 로그인 정보·로그아웃·회원탈퇴를 제공한다. `useAccountInfoQuery`는 `myAccount`로 본인의 이름·로그인 ID·이메일을 읽는다. 회원탈퇴는 `AccountDeletionDialog`에서 삭제 범위·복구 불가를 확인한 뒤 `useDeleteAccountMutation`으로 서버에 요청한다. 성공한 현재 세션만 토큰·네이티브 인증·Query·옷장·코디북·플래너·스타일 프로필을 비우고 로그인으로 이동한다. 실패 시 계정·인증을 유지하며 재시도할 수 있고, 계정이 바뀐 늦은 응답은 새 세션을 지우지 않는다. 확인창은 초점 순환·Escape·초점 복귀·처리 중 중복 방지를 자체 처리한다. 하단 탭이 있는 설정 목록은 마지막 메뉴를 탭 위까지 스크롤할 수 있는 여백을 확보한다. 계정 상세는 `SettingsDetailLayout`의 복귀·초점 순환을 공유하고 권한 새로고침은 표시하지 않는다. 화면·긴 계정 정보·작은 높이·로그아웃 검사는 `tests/account-management.spec.ts`, 탈퇴는 `tests/account-deletion.spec.ts`와 `apps/web/tests/accountDeletionSession.test.ts`다.
 
 여러 사진을 함께 고르면 `WardrobeBatchRegistrationDialog`에서 확인 결과를 목록으로 표시한다. `useWardrobeRegistration`은 후보 ID별 초안·선택·공통 계절·부분 실패만 관리하고 분석 사진은 기존 확인 대기열을 참조한다. 저장 클릭 시 대상 ID를 고정해 기존 한 벌 저장 함수를 순서대로 호출하며 성공한 항목만 제거한다. 분석이 진행 중이면 목록이 잠시 비어도 창과 공통 계절을 유지한다. 세부 수정·유사도 비교는 `ClassificationConfirmModal`을 입력 확인 모드로 재사용하며, 이 모드에서는 서버 저장이나 후보 제거를 하지 않는다. 한 장 등록은 기존 확인 화면을 사용한다. 검사는 `tests/wardrobe-batch-registration.spec.ts`, `tests/registration.spec.ts`다.
 
@@ -55,9 +55,9 @@
 
 ## 공통 팝업과 상태
 
-플래너 하루 보기와 코디북에서 `/wear-history`의 온도별 착용 기록을 공유한다. `features/wear-history`가 기온·체감 필터, 같은 조합의 날짜별 기록, 새 날짜에 그대로 또는 옷을 바꿔 담기를 담당한다. 과거 기록은 읽기만 하며 배정은 기존 플래너 mutation과 최근 착용 확인을 사용한다. 코디북 코드 로딩에도 같은 입구 공간을 확보한다. 조회·복사 조건과 검사는 [온도별 착용 기록과 다시 담기](planner-weather.md#온도별-착용-기록과-다시-담기)에 있다.
+플래너 하루 보기와 코디북에서 `/wear-history`의 온도별 착용 기록을 공유한다. `features/wear-history`가 기온·체감 필터, 같은 조합의 날짜별 기록, 새 날짜에 그대로 또는 옷을 바꿔 담기를 담당한다. 과거 기록은 읽기만 하며 배정은 기존 플래너 mutation을 사용한다. 코디북 코드 로딩에도 같은 입구 공간을 확보한다. 조회·복사 조건과 검사는 [온도별 착용 기록과 다시 담기](planner-weather.md#온도별-착용-기록과-다시-담기)에 있다.
 
-[GlobalUi.tsx](../../apps/web/src/components/GlobalUi.tsx)는 분류 확인·최근 착용 안내·사용권 안내·생성 완료 안내·토스트를 연결한다. 분류 확인은 `useUiStore`의 대기열을 사용한다. 저장 중에는 취소를 막고 완료는 후보 ID로 처리해 다음 사진을 제거하지 않는다.
+[GlobalUi.tsx](../../apps/web/src/components/GlobalUi.tsx)는 분류 확인·사용권 안내·생성 완료 안내·토스트를 연결한다. 분류 확인은 `useUiStore`의 대기열을 사용한다. 저장 중에는 취소를 막고 완료는 후보 ID로 처리해 다음 사진을 제거하지 않는다.
 
 서버 상태는 TanStack Query, UI 공통 상태는 [useUiStore.ts](../../apps/web/src/stores/useUiStore.ts), 기능별 편집 상태는 각 `features/*/stores`에 있다. 플래너·코디 작성에 필요한 옷장·룩북 데이터는 GlobalUi에서 Query 결과를 Store에 채우는 경로도 있다. 모든 화면이 전체 옷장·룩북을 항상 조회하는 구조는 아니다.
 
@@ -91,9 +91,9 @@
 
 삭제 옷이 포함된 상세는 기존 AI 사진 보기·착용·체감·코디 삭제를 유지하며, 삭제 옷을 교체하기 전에는 새 AI 생성·변경 저장·플래너에서 코디북 복사를 제한한다. 교체창 취소는 기존 구성과 사진을 유지한다.
 
-플래너와 코디북 상세가 공유하는 `OutfitWardrobePicker`는 슬롯에 맞는 활성 옷을 세부 카테고리·검색어·계절·색상으로 거른다. 룩북 만들기와 공유하는 필터 패널에서 최근 착용 옷도 숨길 수 있다. 숨기기는 기본으로 꺼져 있으며, 저장 직전의 리마인드 사용 여부와 별개로 설정 기간을 사용한다. 한국의 오늘부터 설정 일수 전까지 착용을 확인한 옷을 숨기며, 필터는 보이는 목록에만 적용하고 이미 고른 옷은 유지한다.
+플래너와 코디북 상세가 공유하는 `OutfitWardrobePicker`는 슬롯에 맞는 활성 옷을 세부 카테고리·검색어·계절·색상으로 거른다. 룩북 만들기와 공유하는 필터 패널에서 최근 착용 옷도 숨길 수 있다. 숨기기는 기본으로 꺼져 있으며, 기존 계정의 저장 기간(기본 7일)을 초기값으로 사용하며, 3·7·14·30일을 옷 선택 화면에서만 변경할 수 있다. 한국의 오늘부터 설정 일수 전까지 착용을 확인한 옷을 숨기며, 필터는 보이는 목록에만 적용하고 이미 고른 옷은 유지한다.
 
-하루 날짜의 `PlannerOutfitPicker`는 `PlannerOutfitGallery`에서 후보를 갤러리·목록으로 탐색하고 고정 하단 버튼에서 배정한다. `PlannerOutfitThumbnailRail`은 썸네일 좌우 탐색과 활성 코디의 가로 위치만 관리하며 계절·스타일은 각각 공통 `OptionPickerField`의 선택창에서 고르며 포털 팝업이 열렸을 때 배경을 비활성화한다. 선택값과 초점 복귀를 유지한다. 탐색 자체는 저장하지 않으며 기존 최근 착용 확인과 예정·착용 기록 등록을 유지한다. 주간 편집은 `PlannerWeeklyDateStrip`의 Motion 선택 배경과 `PlannerWeeklyOutfitDeck`의 React Bits Stack을 사용한다. 저장 착장은 별도의 실제 날짜 카드로 표시하고 후보 카드·전체 목록을 같은 선택 상태로 연결한다. 미배정 날짜의 첫 후보와 카드 넘김은 미리보기만 바꾸며 하단의 날짜 배정·착용 기록 저장 버튼에서만 저장한다. 성공 뒤 다음 미정일로 이동할 수 있고, 해제는 실제 날짜 카드의 비우기 버튼으로 명시한다.
+하루 날짜의 `PlannerOutfitPicker`는 `PlannerOutfitGallery`에서 후보를 갤러리·목록으로 탐색하고 고정 하단 버튼에서 배정한다. `PlannerOutfitThumbnailRail`은 썸네일 좌우 탐색과 활성 코디의 가로 위치만 관리하며 계절·스타일은 각각 공통 `OptionPickerField`의 선택창에서 고르며 포털 팝업이 열렸을 때 배경을 비활성화한다. 선택값과 초점 복귀를 유지한다. 탐색 자체는 저장하지 않으며 예정·착용 기록 등록을 유지한다. 주간 편집은 `PlannerWeeklyDateStrip`의 Motion 선택 배경과 `PlannerWeeklyOutfitDeck`의 React Bits Stack을 사용한다. 저장 착장은 별도의 실제 날짜 카드로 표시하고 후보 카드·전체 목록을 같은 선택 상태로 연결한다. 미배정 날짜의 첫 후보와 카드 넘김은 미리보기만 바꾸며 하단의 날짜 배정·착용 기록 저장 버튼에서만 저장한다. 성공 뒤 다음 미정일로 이동할 수 있고, 해제는 실제 날짜 카드의 비우기 버튼으로 명시한다.
 
 플래너에서 공통 코디 작성 화면으로 들어온 경우와 날짜 상세의 직접 편집에서는 `OutfitCompactWardrobe`를 사용한다. 빠른 사진 레일은 추가 가능한 활성 아이템을 보여주고 슬롯 교체·이너 구성은 기존 보드에서 시작한다. 확장 목록은 모바일 3열과 `OutfitMiniLook` 미리보기를 사용하며, 작성 상태와 날짜 저장은 기존 부모 화면이 관리한다. 비플래너 코디 작성 및 상세의 기본 선택 UI는 유지한다.
 
@@ -109,11 +109,11 @@
 
 `useRediscoveryImpression`은 현재 카드가 절반 이상 보이고 앱이 전면일 때만 해당 ID를 확인한다. 가로 영역 밖의 카드와 추천 시트 뒤에서는 기록하지 않는다. 확인 실패는 다음 노출·복귀·재진입 이벤트에서 다시 시도하며 체류시간 조건은 없다. 후보가 세 벌 이하이면 다음 날에도 같은 옷이 나올 수 있다. 선정 결과는 당일 유지하며 노출 확인으로 재조회하거나 옷 수정 시각을 바꾸지 않는다. `이 옷으로 코디 만들기`는 기존 `TodayOutfitRecommendationPopover`의 `baseItem` 진입점을 사용하므로 등록된 계절로 바로 추천하며 사용권 확인과 추천 기록은 같은 경로를 사용한다. `당분간 안 보기`는 기존 사유·재개일 설정 창을 연다.
 
-설정 → 알림(`/settings/notifications`)의 `RediscoveryPushSetting`은 ‘잊고 있던 옷 알림’으로 계정별 `rediscoveryPushEnabled`를 표시하고 `setWardrobeRediscoveryPushEnabled`로 저장한다. 기본 OFF이며 기기 알림 권한이 없으면 저장된 수신 선택을 유지한 채 비활성화한다. 권한을 허용하면 기존 선택을 변경할 수 있다. 프로필 저장과 같은 세션 보호 경로를 사용하며 웹에서는 앱 전용으로 비활성화한다. 재발견 목록의 `RediscoveryNotificationLink`에서도 같은 화면으로 이동하고, `from=rediscovery`와 현재 `item`을 전달해 닫기·Escape 시 보던 옷으로 복원한다.
+설정 → 푸시 알림(`/settings/notifications`)의 `RediscoveryPushSetting`은 ‘잊고 있던 옷 알림’으로 계정별 `rediscoveryPushEnabled`를 표시하고 `setWardrobeRediscoveryPushEnabled`로 저장한다. 기본 OFF이며 기기 알림 권한이 없으면 저장된 수신 선택을 유지한 채 비활성화한다. 권한을 허용하면 기존 선택을 변경할 수 있다. 프로필 저장과 같은 세션 보호 경로를 사용하며 웹에서는 앱 전용으로 비활성화한다. 재발견 목록의 `RediscoveryNotificationLink`에서도 같은 화면으로 이동하고, `from=rediscovery`와 현재 `item`을 전달해 닫기·Escape 시 보던 옷으로 복원한다.
 
-알림은 수신 종류·기기 알림 권한·접힌 테스트 전송 안내를, 날씨 및 위치(`/settings/weather-location`)는 날씨 사용·위치 권한·위치 사용 안내를 관리한다. 기존 `/settings/notifications-weather`는 알림 화면으로 교체 이동한다. 두 화면은 `SettingsDetailLayout`과 `useSettingsDetailFocus`의 헤더·복귀 경로·Tab 순환·Escape 닫기를 공유하고, `useSettingsPermission`은 해당 종류의 권한만 읽는다. `useWeatherLocationSettings`만 기존 날씨 저장 키와 변경 이벤트를 갱신한다. 기기 권한은 요청 또는 설정 이동 행으로, 수신 동의·웹 날씨 사용은 스위치로 표시한다. 기존 최근 착용 리마인드는 앱 안에서 재선택을 확인하는 별도 기능으로 유지한다. 화면 흐름 검사는 `tests/notification-weather.spec.ts`다.
+푸시 알림은 수신 종류·기기 알림 권한·테스트 전송을, 날씨 및 위치(`/settings/weather-location`)는 날씨 사용·위치 권한·위치 사용 안내를 관리한다. 기존 `/settings/notifications-weather`는 알림 화면으로 교체 이동한다. 두 화면은 `SettingsDetailLayout`과 `useSettingsDetailFocus`의 헤더·복귀 경로·Tab 순환·Escape 닫기를 공유하고, `useSettingsPermission`은 해당 종류의 권한만 읽는다. `useWeatherLocationSettings`만 기존 날씨 저장 키와 변경 이벤트를 갱신한다. 기기 권한은 요청 또는 설정 이동 행으로, 수신 동의·웹 날씨 사용은 스위치로 표시한다. 최근 착용 확인 팝업과 별도 설정은 제거했으며 기존 주소는 설정 메뉴로 교체 이동한다. 화면 흐름 검사는 `tests/notification-weather.spec.ts`다.
 
-알림 화면은 수신에 먼저 필요한 기기 권한을 위에 표시한다. 기기 권한이 없으면 ‘받을 알림’ 전체를 `disabled` fieldset으로 흐리게 표시하고 허용 필요 안내를 한 줄로 제공한다. 저장된 ON/OFF 선택은 바꾸지 않으며 권한 허용 후에만 두 스위치를 조작할 수 있다. 항목 요약은 짧게 표시하고 발송 조건·테스트 전송은 접힌 ‘알림 안내’에 모은다.
+알림 화면은 수신에 먼저 필요한 기기 권한을 위에 표시한다. 기기 권한이 없으면 ‘받을 알림’ 전체를 `disabled` fieldset으로 흐리게 표시하고 허용 필요 안내를 한 줄로 제공한다. 저장된 ON/OFF 선택은 바꾸지 않으며 권한 허용 후에만 두 스위치를 조작할 수 있다. 발송 조건은 항목 설명에 표시하고 테스트 전송은 별도 영역에서 바로 선택한다.
 
 ‘작업 완료 알림’은 계정별 `completionPushEnabled`를 `setCompletionPushEnabled`로 저장한다. 기본 ON을 유지하며 끄면 서버의 AI 완료·실패 기기 알림을 생략한다. `PushPreferenceSetting`이 두 알림의 권한별 비활성화·저장 결과 표시를 공유하고, mutation이 본인 세션을 보호한다. 계정 설정 조회 실패의 재시도는 화면에서 한 번만 표시하며 두 수신 선택은 독립적이다. 앱 안에서 보는 결과와 완료 팝업은 이 설정으로 끄지 않는다.
 

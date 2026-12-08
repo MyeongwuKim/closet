@@ -61,7 +61,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await save.click()
     await expect.poll(() => savedInputs.length).toBe(1)
     expect(savedInputs[0]?.thighCircumferenceCm).toBe(70)
-    await expect(page.getByText('스타일 프로필을 저장했어요.', { exact: true })).toBeVisible()
+    await expect(page.getByText('AI 룩북 프로필을 저장했어요.', { exact: true })).toBeVisible()
     await expect(save).toBeDisabled()
     await page.reload()
     await expect(thigh).toBeHidden()
@@ -135,7 +135,7 @@ test('프로필 저장 중 다른 계정으로 로그인해도 늦은 응답이 
     await page.getByLabel('키', { exact: false }).fill('185')
     await page.getByRole('button', { name: '프로필 저장', exact: true }).click()
     await expect.poll(() => saving).toBe(true)
-    await page.getByRole('link', { name: '스타일 프로필 닫기' }).click()
+    await page.getByRole('link', { name: 'AI 룩북 프로필 닫기' }).click()
     await page.getByRole('link', { name: '계정 관리', exact: true }).click()
     await page.getByRole('button', { name: /로그아웃/ }).click()
     await expect(page.getByRole('button', { name: '테스트 로그인' })).toBeVisible()
@@ -151,8 +151,164 @@ test('프로필 저장 중 다른 계정으로 로그인해도 늦은 응답이 
     await expect(page.getByText('계정 B', { exact: true })).toBeVisible()
     await expect(page.getByText('account_b', { exact: true })).toBeVisible()
     await page.getByRole('link', { name: '계정 관리 닫기', exact: true }).click()
-    await page.getByRole('link', { name: /스타일 프로필/ }).click()
+    await page.getByRole('link', { name: /AI 룩북 프로필/ }).click()
     await expect(page.getByLabel('키', { exact: false })).toHaveValue('162')
-    await expect(page.getByText('스타일 프로필을 저장했어요.', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('AI 룩북 프로필을 저장했어요.', { exact: true })).toHaveCount(0)
   } finally { release() }
+})
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test(`${viewport.width}px: 룩북 프로필 예시와 핏은 입력에 반응하고 미저장 변경을 보호한다`, async ({ page, mockApi }, testInfo) => {
+    void mockApi
+    await page.setViewportSize(viewport)
+    const currentViewer = viewer('룩북 프로필 예시', 176)
+    let saved = 0
+    await page.route('**/graphql', async route => {
+      const { query } = route.request().postDataJSON()
+      if (query.includes('query Me ')) {
+        await route.fulfill({ json: { data: { me: currentViewer } } })
+      } else if (query.includes('mutation UpdateMyStyleProfile')) {
+        saved++
+        await route.fulfill({ json: { data: { updateMyStyleProfile: currentViewer } } })
+      } else await route.fallback()
+    })
+
+    await page.goto('/settings')
+    await page.getByRole('link', { name: /AI 룩북 프로필/ }).click()
+    const profile = page.getByRole('dialog', { name: 'AI 룩북 프로필' })
+    const preview = profile.getByRole('region', { name: '입력 정보 미리보기' })
+    await expect(preview).toContainText('176cm · 보통 체형')
+    const outline = preview.locator('[data-silhouette-outline]')
+    const original = await outline.getAttribute('d')
+    const proportions = preview.locator('[data-profile-proportions]')
+    const initialTransform = await proportions.getAttribute('transform')
+    await profile.getByLabel('키', { exact: false }).fill('182')
+    await expect(proportions).not.toHaveAttribute('transform', initialTransform!)
+    await profile.getByRole('radio', { name: '근육형' }).click()
+    await expect(preview).toContainText('182cm · 근육형 체형')
+    await expect(preview.locator('svg')).toHaveAttribute('data-body-build', 'athletic')
+    await expect(outline).not.toHaveAttribute('d', original!)
+    await expect(preview.locator('svg')).toHaveAttribute('data-geometry-animating', 'false')
+    const originalShape = await outline.getAttribute('d')
+    await profile.getByLabel('몸무게', { exact: false }).fill('80')
+    await expect(preview).toContainText('80kg')
+    await expect(outline).toHaveAttribute('d', originalShape!)
+    const fit = profile.getByRole('button', { name: /^여유롭게/ })
+    await fit.click()
+    await expect(fit).toHaveAttribute('aria-pressed', 'true')
+    const save = profile.getByRole('button', { name: '프로필 저장' })
+    await expect(save).toBeInViewport({ ratio: 1 })
+    await expect(save).toBeEnabled()
+    await profile.locator('.style-profile-scroll').evaluate(node => node.scrollTo({ top: 0 }))
+    await expect(fit).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: testInfo.outputPath('profile-preview.png'), animations: 'disabled' })
+
+    const expandedPreviewBox = (await preview.boundingBox())!
+    const dimensions = profile.locator('summary').filter({ hasText: '상세 신체 치수' })
+    await dimensions.click()
+    await expect(profile.getByText('입력란을 선택하면 미리보기에서 해당 부위가 강조돼요. 모르는 항목은 비워두세요.')).toBeVisible()
+    await expect(profile.locator('.profile-silhouette')).toHaveCount(1)
+    await expect(preview).toHaveAttribute('data-compact', 'true')
+    await profile.getByLabel('가슴둘레', { exact: false }).fill('96')
+    await expect(preview.locator('[data-measurement="chestCircumferenceCm"]')).toHaveAttribute('data-filled', 'true')
+    await expect(preview.locator('[data-measurement="chestCircumferenceCm"]')).toHaveAttribute('data-active', 'true')
+    await expect(preview.locator('.style-profile-active-measure')).toContainText('가슴둘레 96cm')
+    await expect(dimensions).toContainText('1개 치수 입력됨')
+    await expect(outline).not.toHaveAttribute('d', originalShape!)
+    await expect(preview.locator('svg')).toHaveAttribute('data-geometry-animating', 'false')
+    const chestShape = await outline.getAttribute('d')
+    await profile.getByLabel('가슴둘레', { exact: false }).fill('999')
+    await expect(outline).toHaveAttribute('d', originalShape!)
+    await profile.getByLabel('가슴둘레', { exact: false }).fill('96')
+    await expect(outline).toHaveAttribute('d', chestShape!)
+    await profile.getByLabel('인심', { exact: false }).fill('90')
+    await expect(outline).not.toHaveAttribute('d', chestShape!)
+    await expect(preview.locator('svg')).toHaveAttribute('data-geometry-animating', 'false')
+    await expect(preview.locator('[data-measurement="inseamCm"]')).toHaveAttribute('data-active', 'true')
+    await expect(preview.locator('.style-profile-active-measure')).toContainText('인심 90cm')
+    await expect(profile.locator('.profile-silhouette')).toHaveCount(1)
+    await profile.getByLabel('인심', { exact: false }).scrollIntoViewIfNeeded()
+    await expect(preview).toBeInViewport({ ratio: 1 })
+    const compactPreviewBox = (await preview.boundingBox())!
+    expect(Math.abs(compactPreviewBox.y - expandedPreviewBox.y)).toBeLessThanOrEqual(1)
+    if (viewport.width === 390) expect(compactPreviewBox.height).toBeLessThan(expandedPreviewBox.height)
+    await expect(save).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: testInfo.outputPath('profile-measurements.png'), animations: 'disabled' })
+    await dimensions.click()
+    await expect(profile.getByLabel('가슴둘레', { exact: false })).toBeHidden()
+    await profile.locator('.style-profile-scroll').evaluate(node => node.scrollTo({ top: 0 }))
+    await page.screenshot({ path: testInfo.outputPath('profile-proportions.png'), animations: 'disabled' })
+
+    const back = profile.getByRole('link', { name: 'AI 룩북 프로필 닫기' })
+    await back.click()
+    const confirm = page.getByRole('alertdialog', { name: '변경사항을 저장하지 않고 나갈까요?' })
+    await expect(confirm).toBeVisible()
+    await expect(confirm.getByRole('button', { name: '계속 입력하기' })).toBeFocused()
+    await confirm.getByRole('button', { name: '계속 입력하기' }).click()
+    await expect(confirm).toHaveCount(0)
+    await expect(back).toBeFocused()
+    await expect(profile.getByLabel('키', { exact: false })).toHaveValue('182')
+    await expect(fit).toHaveAttribute('aria-pressed', 'true')
+
+    await page.evaluate(() => history.back())
+    await expect(confirm).toBeVisible()
+    await confirm.getByRole('button', { name: '저장하지 않고 나가기' }).click()
+    await expect(page).toHaveURL(/\/settings$/)
+    expect(saved).toBe(0)
+  })
+}
+
+test('실루엣은 연속 치수 입력을 보간하고 동작 줄이기에서는 즉시 반영한다', async ({ page, mockApi }) => {
+  void mockApi
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/settings/style-profile')
+  const profile = page.getByRole('dialog', { name: 'AI 룩북 프로필' })
+  await profile.getByRole('radio', { name: '보통' }).click()
+  await profile.locator('summary').filter({ hasText: '상세 신체 치수' }).click()
+  const waistInput = profile.getByLabel('허리둘레', { exact: false })
+  await waistInput.fill('75')
+  const preview = profile.getByRole('region', { name: '입력 정보 미리보기' })
+  const svg = preview.locator('svg')
+  await expect(svg).toHaveAttribute('data-geometry-animating', 'false')
+  const samples = await waistInput.evaluate(async input => {
+    const svg = document.querySelector<SVGSVGElement>('.profile-silhouette')!
+    const line = svg.querySelector('[data-measurement="waistCircumferenceCm"] line')!
+    const width = () => Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))
+    const change = (value: string) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    const values = [width()]
+    change('100')
+    const start = performance.now()
+    let retargeted = false
+    await new Promise<void>(resolve => {
+      const frame = (now: number) => {
+        values.push(width())
+        if (!retargeted && now - start > 90) {
+          change('120')
+          retargeted = true
+        }
+        if (now - start > 600) resolve()
+        else requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    })
+    return values
+  })
+  await expect(svg).toHaveAttribute('data-geometry-animating', 'false')
+  await expect(preview.locator('.style-profile-active-measure')).toContainText('허리둘레 120cm')
+  expect(new Set(samples).size).toBeGreaterThan(4)
+  expect(samples.at(-1)!).toBeGreaterThan(samples[0])
+  expect(samples.every((value, index) => index === 0 || value >= samples[index - 1] - .01)).toBe(true)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const reduced = await waistInput.evaluate(async input => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '85')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+    return document.querySelector('.profile-silhouette')?.getAttribute('data-geometry-animating')
+  })
+  expect(reduced).toBe('false')
+  await expect(svg).toHaveAttribute('data-geometry-animating', 'false')
+  await expect(preview.locator('.style-profile-active-measure')).toContainText('허리둘레 85cm')
 })

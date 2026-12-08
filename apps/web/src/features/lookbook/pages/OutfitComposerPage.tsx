@@ -21,11 +21,9 @@ import { allSeasons } from '../../../constants/seasons'
 import { useUiStore } from '../../../stores/useUiStore'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { useClosetStore } from '../../closet/stores/useClosetStore'
-import { formatDateOnly } from '../../plan/data/weeklyPlan'
 import { PlannerSaveIntent } from '../../plan/components/PlannerSaveIntent'
 import { usePlannerComposerSave } from '../../plan/hooks/usePlannerComposerSave'
 import { readWearHistoryDate } from '../../wear-history/utils/temperatureHistory'
-import { useRecentWearReminder } from '../../plan/hooks/useRecentWearReminder'
 import { useMeQuery } from '../../settings/api/profileQueries'
 import { OutfitComposerHeader } from '../components/OutfitComposerHeader'
 import { OutfitCompletionActions } from '../components/OutfitCompletionActions'
@@ -110,8 +108,6 @@ export function OutfitComposerPage() {
   const shouldRestorePreview = previewRouteState === 'open'
   const shouldRestorePreviewFailure = previewRouteState === 'failed'
   const restoredPreview = useOutfitPreviewAssetQuery(previewAssetId)
-  const { confirmRecentWear, isCheckingRecentWear } =
-    useRecentWearReminder()
   const meQuery = useMeQuery()
   const pushToast = useUiStore((state) => state.pushToast)
 
@@ -377,10 +373,7 @@ export function OutfitComposerPage() {
     document.body.style.overflow = 'hidden'
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === 'Escape' &&
-        !useUiStore.getState().recentWearConfirmation
-      ) {
+      if (event.key === 'Escape') {
         if (plannerSave.showCopyPrompt) {
           if (!plannerSave.isCopying) finishPlannerSave()
           return
@@ -670,15 +663,6 @@ export function OutfitComposerPage() {
       return
     }
 
-    const confirmed = await confirmRecentWear({
-      itemIds: layers.map((layer) => layer.wardrobeItemId),
-      targetDate: formatDateOnly(new Date()),
-      includeTargetDate: true,
-      confirmLabel: '그래도 저장',
-      cancelLabel: '계속 편집',
-    })
-    if (!confirmed) return
-
     try {
       const savedOutfit = await createOutfit.mutateAsync({
         name,
@@ -925,7 +909,7 @@ export function OutfitComposerPage() {
     outfitSeasons,
     styleOptions: availableStyleOptions,
     includesPreview: hasGeneratedPreview,
-    isSaving: isCheckingRecentWear || createOutfit.isPending || plannerSave.isSaving,
+    isSaving: createOutfit.isPending || plannerSave.isSaving,
     isPersisting: createOutfit.isPending || plannerSave.isSaving,
     setOutfitName,
     setOutfitStyle: updateOutfitStyle,

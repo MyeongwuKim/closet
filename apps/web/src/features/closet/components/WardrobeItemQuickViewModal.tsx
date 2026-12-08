@@ -2,6 +2,7 @@ import { useEffect, useId } from 'react'
 import type { WardrobeItem } from '@closet/types'
 import { CalendarDays, Palette, Ruler, Tag, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
+import { trapDialogFocus } from '../../../lib/dialogFocus'
 import { seasonLabels } from '../../../constants/seasons'
 import { formatRecentWearLabel } from '../../../utils/wearDate'
 import { closetCategoryLabels } from '../constants'
@@ -66,6 +67,7 @@ export function WardrobeItemQuickViewModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        onKeyDown={event => trapDialogFocus(event, event.currentTarget)}
         className="option-picker-enter flex max-h-[calc(100dvh-3rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl"
       >
         <header className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-4">

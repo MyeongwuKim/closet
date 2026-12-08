@@ -12,7 +12,7 @@
 | 로컬 API | `pnpm api:local` |
 | Expo 개발 클라이언트 | `pnpm native:dev` |
 | 네이티브 웹 번들 생성·반영 | `pnpm native:bundle` / `pnpm native:web:sync` |
-| iOS 로컬·실기기 | `pnpm native:ios:local` / `pnpm native:ios:device` |
+| iOS 로컬 연결·시뮬레이터 설치·실기기 | `pnpm native:ios:local` / `pnpm native:ios:simulator` / `pnpm native:ios:device` |
 | Android 로컬 | `pnpm native:android:dev` |
 
 | 환경 | 참고 파일 | 주요 값·조건 |

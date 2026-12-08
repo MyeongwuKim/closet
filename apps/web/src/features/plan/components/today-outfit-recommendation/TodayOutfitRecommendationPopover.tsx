@@ -4,7 +4,6 @@ import { History, Sparkles, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { ClosetItemVisual } from '../../../closet/components/ClosetItemVisual'
-import { useUiStore } from '../../../../stores/useUiStore'
 import { useTodayOutfitRecommendationFlow } from '../../hooks/useTodayOutfitRecommendationFlow'
 import { RecommendationHistoryDialog } from './RecommendationHistoryDialog'
 import { RecommendationPlannerStatus } from './RecommendationPlannerStatus'
@@ -54,7 +53,7 @@ export function TodayOutfitRecommendationPopover({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (useUiStore.getState().recentWearConfirmation) return
+
       const dialogs = document.querySelectorAll(':is([role="dialog"], [role="alertdialog"])[aria-modal="true"]')
       if (dialogs.item(dialogs.length - 1) !== popoverRef.current) return
       onClose()

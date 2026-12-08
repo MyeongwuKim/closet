@@ -49,7 +49,7 @@ export function ClosetItemCard({
         <span className="collection-photo block">
           {item.seasons.length > 0 && <span className="closet-card-season">{formatSeasonLabels(item.seasons)}</span>}
           <span className="archive-image wardrobe-image flex aspect-[4/5] items-center justify-center transition-colors">
-            <ClosetItemVisual item={item} />
+            <ClosetItemVisual item={item} catalog />
           </span>
         </span>
         <span className="catalog-card-caption block">

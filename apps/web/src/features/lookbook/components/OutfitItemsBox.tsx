@@ -8,6 +8,7 @@ interface OutfitItemsBoxProps {
   /** 코디 레이어 순서로 정리한 옷. 조회되지 않은 옷은 호출한 쪽에서 제외한다. */
   items: WardrobeItem[]
   className?: string
+  catalog?: boolean
 }
 
 /**
@@ -15,7 +16,7 @@ interface OutfitItemsBoxProps {
  * 카드 크기에 맞춰 최대 여섯 개를 표시하고, 남은 개수는 마지막 칸의 작은 라벨에 표시한다.
  * 삭제된 옷도 사진과 배지로 유지한다. 옷이 하나면 표지 전체를 사용하며 정보가 없으면 안내한다.
  */
-export function OutfitItemsBox({ outfitName, items, className = '' }: OutfitItemsBoxProps) {
+export function OutfitItemsBox({ outfitName, items, className = '', catalog = false }: OutfitItemsBoxProps) {
   const visibleItems = items.slice(0, 6)
   const hiddenCount = items.length - visibleItems.length
 
@@ -38,7 +39,7 @@ export function OutfitItemsBox({ outfitName, items, className = '' }: OutfitItem
     >
       {visibleItems.map((item, index) => (
         <span className="outfit-item-compartment relative" aria-label={`${item.name}${item.archivedAt ? ', 삭제된 옷' : ''}`} key={`${item.id}-${index}`}>
-          <ClosetItemVisual item={item} compact />
+          <ClosetItemVisual item={item} compact catalog={catalog} />
           {item.archivedAt && <ArchivedWardrobeItemBadge compact className="absolute top-1 left-1" />}
           {hiddenCount > 0 && index === visibleItems.length - 1 && (
             <span className="outfit-item-extra-count">+{hiddenCount}</span>

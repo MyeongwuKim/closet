@@ -3,6 +3,7 @@ import { getObservedRecommendationAttributes } from './recommendation-evidence.j
 import { isRecommendationText } from './recommendation-text.js'
 import { COLOR_RULES_VERSION, describeOutfitColors } from './outfit-color-rules.js'
 import { aiExecutor } from '../../lib/ai/ai-execution.js'
+import { getOpenAiRequestConfig } from '../../lib/ai/openai-model.js'
 import { requestAiJson } from '../../lib/ai/ai-http.js'
 /**
  * 용도:
@@ -241,7 +242,7 @@ async function requestOpenAiRecommendation(
   const apiKey = process.env.OPENAI_API_KEY?.trim()
   if (!apiKey) return null
 
-  const model = process.env.OPENAI_MODEL?.trim() || 'gpt-5-mini'
+  const { model, reasoning } = getOpenAiRequestConfig()
   const itemNumbers = new Map<string, number>()
   const wardrobe = []
   for (const item of candidates.flatMap(({ items }) => items)) {
@@ -270,7 +271,7 @@ async function requestOpenAiRecommendation(
     })),
   }
 
-  return aiExecutor.run(userId, 'today-recommendation', { version: COLOR_RULES_VERSION, model, input, thermalContextRevision }, async () => {
+  return aiExecutor.run(userId, 'today-recommendation', { version: COLOR_RULES_VERSION, model, reasoning, input, thermalContextRevision }, async () => {
     const payload = await requestAiJson('https://api.openai.com/v1/responses', {
       method: 'POST',
       headers: {
@@ -281,7 +282,7 @@ async function requestOpenAiRecommendation(
         model,
         store: false,
         safety_identifier: createHash('sha256').update(userId).digest('hex'),
-        reasoning: { effort: 'minimal' },
+        reasoning,
         input: [
           {
             role: 'system',
@@ -595,9 +596,9 @@ export const todayOutfitRecommendationService = {
       combinations.filter(({ items }) => getOutfitReuseRank(items, repeats) === preferredRepeatRank),
       variation,
     )
-    // 사용권 결과에는 선택 번호만 저장하며, 같은 후보 순서와 현재 옷의 revision을 재사용 키로 삼는다.
+    // 사용권 결과에는 선택 번호만 저장하며, 모델 설정과 같은 후보 순서·현재 옷의 revision을 재사용 키로 삼는다.
     const result = await withRecommendationCredit(userId, {
-      colorRulesVersion: COLOR_RULES_VERSION, thermalContextRevision: thermalContext?.revision,
+      ...getOpenAiRequestConfig(), colorRulesVersion: COLOR_RULES_VERSION, thermalContextRevision: thermalContext?.revision,
       date: input.date, season, colorScheme, variation, baseItemId, weather,
       candidates: candidates.map(({ id, items }) => ({
         id,
