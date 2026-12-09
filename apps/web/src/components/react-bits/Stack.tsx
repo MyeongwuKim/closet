@@ -56,6 +56,8 @@ export interface StackProps {
   autoplayDelay?: number;
   pauseOnHover?: boolean;
   onChange?: (index: number) => void;
+  /** 드래그하지 않고 앞 카드를 누른 경우에만 호출한다. */
+  onCardTap?: (index: number) => void;
   className?: string;
   style?: CSSProperties;
 }
@@ -204,6 +206,7 @@ export default function Stack({
   autoplayDelay = 3000,
   pauseOnHover = false,
   onChange,
+  onCardTap,
   className = '',
   style
 }: StackProps) {
@@ -513,7 +516,10 @@ export default function Stack({
     const s = settingsRef.current!;
     if (!drag.moved) {
       if (event.type === 'pointerup' && s.sendToBackOnClick) sendToBack(null);
-      else settleFace(valuesFor(drag.card), s);
+      else {
+        settleFace(valuesFor(drag.card), s);
+        if (event.type === 'pointerup') onCardTap?.(drag.card);
+      }
       return;
     }
     setDragging(false);
@@ -565,6 +571,12 @@ export default function Stack({
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
+    if (onCardTap && ['Enter', ' '].includes(event.key)) {
+      event.preventDefault();
+      const top = orderRef.current[0];
+      if (top !== undefined) onCardTap(top);
+      return;
+    }
     if (['ArrowRight', 'ArrowDown', 'Enter', ' '].includes(event.key)) {
       event.preventDefault();
       sendToBack(null);

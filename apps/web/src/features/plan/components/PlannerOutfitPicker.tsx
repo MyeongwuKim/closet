@@ -37,9 +37,11 @@ import { PlannerWeeklyDateStrip } from './PlannerWeeklyBoard'
 import { PlannerWeeklyOutfitDeck } from './PlannerWeeklyOutfitDeck'
 import { hasPlanEntryOutfit } from '../utils/plannerItems'
 import { PlannerOutfitGallery } from './PlannerOutfitGallery'
-import { PlannerSaveIntent } from './PlannerSaveIntent'
 import { useKoreaPlannerToday } from '../hooks/useKoreaPlannerToday'
 import { getAccessToken } from '../../../lib/auth'
+import { OutfitDetailModal } from '../../lookbook/components/OutfitDetailModal'
+import type { SavedOutfit } from '../../lookbook/types'
+import { OutfitWearRecords } from '../../wear-history/components/OutfitWearRecords'
 
 interface PlannerOutfitPickerProps {
   /** 지정하면 해당 날짜에만 배정한다. 생략하면 현재 주의 요일을 선택해 편집한다. */
@@ -51,7 +53,7 @@ interface PlannerOutfitPickerProps {
   initialConfirmWorn?: boolean
 }
 
-/** 코디북 검색과 날짜별 배정을 제공한다. 주간 편집은 날짜별 미리보기와 명시적 배정·해제를 구분하고 저장 후 다음 미정 날짜를 선택할 수 있다. 착용 완료 날짜는 편집할 수 없다. */
+/** 코디북 검색과 날짜별 배정을 제공한다. 주간 편집은 날짜별 미리보기와 명시적 배정·해제를 구분하고 저장 후 다음 미정 날짜를 선택할 수 있다. 주간 편집은 예정만 배정하고 착용 확인은 날짜 상세에 맡긴다. 착용 완료 날짜는 편집할 수 없다. */
 export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScroll = true, initialConfirmWorn = false }: PlannerOutfitPickerProps) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -70,6 +72,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
   const [searchQuery, setSearchQuery] = useState('')
   const [activeColor, setActiveColor] = useState<string | null>(null)
   const [sortOrder, setSortOrder] = useState<DateSortOrder>('latest')
+  const [detailOutfit, setDetailOutfit] = useState<SavedOutfit | null>(null)
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [filterByWeather, setFilterByWeather] = useState(false)
   const [isFacetPickerOpen, setIsFacetPickerOpen] = useState(false)
@@ -84,7 +87,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
   const isWearConfirmed = Boolean(activeEntry?.wornAt)
   const hasAssignedOutfit = Boolean(activeEntry && hasPlanEntryOutfit(activeEntry))
   const isOutfitChangePending = setPlannerEntry.isPending || clearPlannerEntry.isPending
-  const confirmWorn = Boolean(activeEntry && activeEntry.date <= today && saveIntent.date === activeEntry.date && saveIntent.confirmWorn)
+  const confirmWorn = Boolean(dayEntry && dayEntry.date <= today && saveIntent.date === dayEntry.date && saveIntent.confirmWorn)
   const formattedDay = dayEntry
     ? new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' })
         .format(new Date(`${dayEntry.date}T00:00:00`))
@@ -141,6 +144,24 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
     setFocusedId(id)
   }
 
+  const openWeeklyDetail = (outfit?: SavedOutfit) => {
+    if (outfit) {
+      setDetailOutfit(outfit)
+    } else if (activeEntry && hasAssignedOutfit) {
+      // 현재 배정 카드는 코디북 원본 대신 해당 날짜의 저장된 구성을 보여준다.
+      setDetailOutfit({
+        id: activeEntry.outfitId ?? activeEntry.date,
+        name: activeEntry.title || '저장한 코디',
+        style: activeEntry.outfitStyle ?? '',
+        seasons: [],
+        layers: activeEntry.outfitLayers ?? activeEntry.itemIds.map((wardrobeItemId, order) => ({ wardrobeItemId, order })),
+        outfitItems: activeEntry.outfitItems,
+        previewImageUrl: activeEntry.previewImageUrl,
+        createdAt: activeEntry.date,
+      })
+    }
+  }
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
     if (lockBodyScroll) document.body.style.overflow = 'hidden'
@@ -151,7 +172,8 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
         !event.defaultPrevented &&
         !isOutfitChangePending
       ) {
-        onClose()
+        if (detailOutfit) setDetailOutfit(null)
+        else onClose()
       }
     }
 
@@ -160,7 +182,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
       if (lockBodyScroll) document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isOutfitChangePending, lockBodyScroll, onClose])
+  }, [detailOutfit, isOutfitChangePending, lockBodyScroll, onClose])
 
   const chooseOutfit = async (outfit: (typeof outfits)[number]) => {
     if (!activeEntry || isWearConfirmed || isOutfitChangePending) return
@@ -323,12 +345,13 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
   )
 
   return createPortal(
+    <>
     <section
       className="classification-page-enter fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas"
       role="dialog"
       aria-modal="true"
       aria-label={dialogTitle}
-      inert={isFacetPickerOpen}
+      inert={isFacetPickerOpen || detailOutfit !== null}
     >
       <header className="shrink-0 border-b border-line bg-canvas/95 backdrop-blur">
         <div className="mx-auto flex min-h-16 max-w-4xl items-center gap-3 px-3 py-2 sm:px-5">
@@ -348,8 +371,6 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
               {dayEntry ? '코디북에 저장한 코디를 골라주세요.' : '날짜를 고르고 착장을 채워보세요.'}
             </p>
           </div>
-          {!dayEntry && <button type="button" disabled={isOutfitChangePending} onClick={onClose}
-            className="ml-auto min-h-11 shrink-0 px-2 text-sm font-semibold text-accent disabled:opacity-50">편집 끝내기</button>}
         </div>
       </header>
 
@@ -362,10 +383,8 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
             {activeEntry && <PlannerWeeklyOutfitDeck key={activeEntry.date}
               entry={activeEntry} outfits={visibleOutfits} items={items} previewId={weeklyPreview?.id} saved={isWeeklySaved}
               isAssigned={isAssigned} wearSummaries={wearSummaries} disabled={isOutfitChangePending} hasCatalogOutfits={outfits.length > 0}
-              onPreview={previewWeeklyOutfit} onShowCurrent={showCurrentWeeklyOutfit} onClear={() => void removeOutfit()}
+              onPreview={previewWeeklyOutfit} onOpenDetail={openWeeklyDetail} onShowCurrent={showCurrentWeeklyOutfit} onClear={() => void removeOutfit()}
               tools={filterTools} filters={facetControls}
-              saveIntent={<PlannerSaveIntent date={activeEntry.date} today={today} confirmWorn={confirmWorn}
-                disabled={isOutfitChangePending} onChange={(value) => setSaveIntent({ date: activeEntry.date, confirmWorn: value })} />}
               emptyState={outfits.length === 0 ? emptyCatalogOutfits : emptyFilteredOutfits} />}
           </>}
 
@@ -401,7 +420,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
           <div className="planner-week-editor-content mx-auto flex items-center gap-3">
             <div className="min-w-0 flex-1" aria-live="polite">
               <strong className="block truncate text-sm">
-                {isWeeklySaved ? `${activeEntry.dayLabel}요일 ${isWearConfirmed ? '착용 기록 저장' : '배정'} 완료` : isWearConfirmed ? '이미 착용을 완료했어요' : weeklyPreview ? weeklyPreview.name : `${activeEntry.dayLabel}요일 코디 선택 중`}
+                {isWeeklySaved ? `${activeEntry.dayLabel}요일 배정 완료` : isWearConfirmed ? '이미 착용을 완료했어요' : weeklyPreview ? weeklyPreview.name : `${activeEntry.dayLabel}요일 코디 선택 중`}
               </strong>
               <span className="block text-xs text-muted">{isWeeklySaved ? nextUnassigned ? '다음 미정 날짜로 이어서 편집해요.' : '이번 주의 코디를 모두 담았어요.'
                 : isWearConfirmed ? '다른 날짜를 골라주세요.' : weeklyPreview ? '배정하기 전 미리보기예요.' : '다른 코디를 골라보세요.'}</span>
@@ -414,7 +433,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
             ) : (
               <button type="button" disabled={isOutfitChangePending || !weeklyPreview} onClick={() => weeklyPreview && void chooseOutfit(weeklyPreview)}
                 className="flex min-h-12 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-bold text-white disabled:opacity-50">
-                {isOutfitChangePending ? '저장 중…' : confirmWorn ? '착용 기록 저장' : `${activeEntry.dayLabel}요일에 담기`} <ArrowRight size={16} aria-hidden="true" />
+                {isOutfitChangePending ? '저장 중…' : `${activeEntry.dayLabel}요일에 담기`} <ArrowRight size={16} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -440,7 +459,12 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
           </div>
         </footer>
       )}
-    </section>,
+    </section>
+    {detailOutfit && <OutfitDetailModal key={detailOutfit.id} outfit={detailOutfit} items={items} readOnly showSavedReadView trapFocus
+      backLabel="주간 코디 편집으로 돌아가기" wearSummary={wearSummaries.get(detailOutfit.id)}
+      readDetails={<OutfitWearRecords itemIds={detailOutfit.layers.map((layer) => layer.wardrobeItemId).sort()} />}
+      onClose={() => setDetailOutfit(null)} />}
+    </>,
     document.body,
   )
 }

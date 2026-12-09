@@ -327,7 +327,6 @@ export function TodayOutfitRecommendationDialog({
 
         <footer className="shrink-0 border-t border-line bg-canvas px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <div className="mx-auto max-w-3xl">
-            <div className="mb-2"><PreviewCreditSummary /></div>
             {completionMessage && (
               <p className="mb-2 text-center text-xs font-bold text-muted">
                 {completionMessage}

@@ -1,4 +1,4 @@
-import { createWardrobeItem, expect, test } from './support/fixture'
+import { createOutfit, createWardrobeItem, expect, test } from './support/fixture'
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`${viewport.width}px: 코디의 옷 선택에서 검색·세부 카테고리·계절·색상을 함께 적용한다`, async ({ page, mockApi }, testInfo) => {
@@ -8,8 +8,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       createWardrobeItem({ id: 'black-coat', name: '울 코트', category: 'outer', subcategory: '코트', brandName: '노스', colorName: '블랙', colorHex: '#242424', seasons: ['winter'] }),
       createWardrobeItem({ id: 'black-jacket', name: '트러커 재킷', category: 'outer', subcategory: '재킷', brandName: '노스', colorName: '블랙', colorHex: '#242424', seasons: ['spring'] }),
     ]
+    // 저장 코디 수정에서는 기존 다중 선택·확인 흐름을 계속 검증한다.
+    mockApi.wardrobeItems.push(createWardrobeItem({ id: 'seed-shirt', name: '기준 셔츠' }))
+    const outfit = createOutfit({ name: '기준 코디', items: [{ wardrobeItemId: 'seed-shirt', layerOrder: 0 }] })
+    mockApi.plannerEntries = [{ date: '2026-11-04', title: outfit.name, occasion: null, weatherSummary: null, temperatureC: null, wornAt: null, outfit: { ...outfit, plannerOnly: true } }]
     await page.goto('/plan/2026-11-04')
-    await page.getByRole('button', { name: '옷 직접 고르기', exact: true }).click()
+    await page.getByRole('button', { name: '코디 수정', exact: true }).click()
     await page.getByRole('button', { name: '아우터 아이템 고르기', exact: true }).click()
     const picker = page.getByRole('dialog', { name: '아우터 옷 선택' })
     await picker.getByRole('button', { name: /베이지 코트/ }).click()

@@ -1,6 +1,6 @@
 import type { OutfitPreviewJob } from '../packages/types/src/index'
 import type { ClosetNativeBridge } from '../apps/web/src/native-bridge/types'
-import { createOutfit, test, expect } from './support/fixture'
+import { createOutfit, createWardrobeItem, test, expect } from './support/fixture'
 import { readFileSync } from 'node:fs'
 import { createWebViewNavigationQueue, createWebViewNavigationScript, WEB_VIEW_NAVIGATION_DELIVERED } from '../apps/native/src/navigation/webViewNavigation'
 import { getNotificationWebPath } from '../apps/native/src/notifications/notificationNavigation'
@@ -191,6 +191,8 @@ for (const acceptedBeforeDisconnect of [false, true]) {
 
 test('백그라운드에서 생성이 실패하면 복귀 시 잔액을 갱신하고 코디를 열 수 있다', async ({ page, mockApi }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
+  // 진행 중인 구성은 생성 버튼 대신 진행 상태를 보여준다. 다른 구성에서 잔액 배지의 환불 갱신을 확인한다.
+  mockApi.wardrobeItems.push(createWardrobeItem({ id: 'other-bottom', name: '다른 바지', category: 'bottom' }))
   let failed = false
   let acknowledged = false
   await page.route('**/graphql', async (route) => {
@@ -206,15 +208,15 @@ test('백그라운드에서 생성이 실패하면 복귀 시 잔액을 갱신�
       await route.fulfill({ json: { data: { acknowledgeOutfitPreviewJob: true } } })
     } else await route.fallback()
   })
-  await page.goto('/lookbook/new?items=item-1,item-2')
-  await expect(page.getByText('AI 사용권 4/5', { exact: true })).toBeVisible()
+  await page.goto('/lookbook/new?items=item-1,other-bottom')
+  await expect(page.getByRole('button', { name: 'AI 룩북 만들기', exact: true })).toHaveAttribute('aria-description', '남은 AI 사용권 4/5')
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('closet:native-app-state', { detail: { isActive: false } })))
   failed = true
   const popup = page.getByRole('dialog', { name: 'AI 룩북을 만들지 못했어요', exact: true })
   await expect(popup).toHaveCount(0)
   await page.evaluate(() => window.dispatchEvent(new Event('closet:native-app-active')))
   await expect(popup.getByText('AI 사용권을 돌려드렸어요. 코디를 열어 다시 만들 수 있어요.')).toBeVisible()
-  await expect(page.getByText('AI 사용권 5/5', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'AI 룩북 만들기', exact: true })).toHaveAttribute('aria-description', '남은 AI 사용권 5/5')
   await page.screenshot({ path: testInfo.outputPath('preview-job-failure-mobile.png'), animations: 'disabled' })
   await popup.getByRole('button', { name: '코디 열기' }).click()
   await expect(page.getByRole('heading', { name: '미리보기를 만들지 못했어요' })).toBeVisible()

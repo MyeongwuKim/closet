@@ -31,13 +31,12 @@ const SHEET_FOCUS_DELAY = 360
 type FilterTransitionPhase = 'idle' | 'leaving' | 'entering'
 
 interface OutfitMatchPanelProps {
-  studio?: boolean
   isWardrobeExpanded: boolean
   onWardrobeExpandedChange: (expanded: boolean) => void
 }
 
 /** 편집 중인 Look과 옷장 탐색을 연결한다. 시트 표시 상태는 하단 버튼과 함께 부모가 관리한다. */
-export function OutfitMatchPanel({ studio = false, isWardrobeExpanded, onWardrobeExpandedChange }: OutfitMatchPanelProps) {
+export function OutfitMatchPanel({ isWardrobeExpanded, onWardrobeExpandedChange }: OutfitMatchPanelProps) {
   const navigate = useNavigate()
   const pushToast = useUiStore((state) => state.pushToast)
   const {
@@ -313,7 +312,7 @@ export function OutfitMatchPanel({ studio = false, isWardrobeExpanded, onWardrob
         onWardrobeExpandedChange={changeWardrobeExpanded}
         onSlotSelect={selectCanvasSlot}
         onItemRemove={removeItem}
-        compactWardrobe={studio ? <OutfitCompactWardrobe
+        compactWardrobe={<OutfitCompactWardrobe
           items={replacementSlotCategory || replacingItem ? [] : step === 'items' ? targetClosetItems : classifiedItems.filter((item) => {
             const category = getOutfitSelectionCategory(item)
             return !selectedIds.includes(item.id) && (step === 'start' || (category !== null && targetOptions.includes(category)))
@@ -324,7 +323,7 @@ export function OutfitMatchPanel({ studio = false, isWardrobeExpanded, onWardrob
             if (category) selectCanvasSlot(category)
             else onWardrobeExpandedChange(true)
           }}
-        /> : undefined}
+        />}
         wardrobeAction={!replacementSlotCategory && step === 'items' && recommendationCategory && recommendationCategory !== 'bag' && selectedIds.length > 0 ? (
           <OutfitStyleSuggestion
             key={`${targetCategory}-${wardrobeViewRevision}`}

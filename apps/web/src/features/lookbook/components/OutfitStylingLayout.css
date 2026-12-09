@@ -28,7 +28,6 @@
 .outfit-styling-layout .composer-look-canvas__footnote,
 .outfit-styling-layout .composer-look-canvas__stage-note,
 .outfit-styling-layout .composer-look-canvas__stage-rule,
-.outfit-styling-layout .composer-look-canvas__selected-label,
 .outfit-styling-layout .composer-look-canvas__empty-note {
   display: none;
 }
@@ -177,14 +176,6 @@
     padding-bottom: clamp(18px, 3.5cqh, 24px);
   }
 
-  /* 선택 목록도 보드와 같은 속도로 접어, 시트를 닫을 때 보드 높이가 갑자기 바뀌지 않게 한다. */
-  .outfit-styling-layout .composer-look-canvas__selected {
-    max-height: 46px;
-    overflow: hidden;
-    opacity: 1;
-    transition: max-height .34s cubic-bezier(.22, .75, .3, 1), margin-top .34s cubic-bezier(.22, .75, .3, 1), opacity .2s ease;
-  }
-
   .outfit-styling-layout__wardrobe {
     position: fixed;
     right: 0;
@@ -211,13 +202,6 @@
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
-  }
-
-  .outfit-styling-layout--expanded .composer-look-canvas__selected {
-    max-height: 0;
-    margin-top: 0;
-    opacity: 0;
-    pointer-events: none;
   }
 
   .outfit-styling-layout--expanded .outfit-styling-layout__wardrobe {
@@ -285,8 +269,7 @@
 @media (prefers-reduced-motion: reduce) {
   .outfit-styling-layout,
   .outfit-styling-layout__sheet-space,
-  .outfit-styling-layout__wardrobe,
-  .outfit-styling-layout .composer-look-canvas__selected {
+  .outfit-styling-layout__wardrobe {
     transition: none;
   }
 }

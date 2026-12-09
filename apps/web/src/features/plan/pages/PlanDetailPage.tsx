@@ -13,7 +13,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { useUiStore } from '../../../stores/useUiStore'
 import { useClosetStore } from '../../closet/stores/useClosetStore'
@@ -26,7 +26,7 @@ import { OutfitPreviewDialogView } from '../../lookbook/components/OutfitPreview
 import { PreviewCreditSummary } from '../../lookbook/components/PreviewCreditSummary'
 import { SavedOutfitPreviewDialog } from '../../lookbook/components/SavedOutfitPreviewDialog'
 import type { OutfitPreviewState } from '../../lookbook/contexts/OutfitComposerContext'
-import { createLookbookOutfitPath } from '../../lookbook/utils/outfitComposerNavigation'
+import { createLookbookOutfitPath, createPlannerComposerPath } from '../../lookbook/utils/outfitComposerNavigation'
 import { findDuplicateOutfit, getOutfitCompletionMessage } from '../../lookbook/utils/outfitComposition'
 import { getOutfitLayerSlot } from '../../lookbook/utils/outfitSelection'
 import { getOutfitPreviewCompositionKey } from '../../lookbook/utils/outfitPreviewCache'
@@ -63,6 +63,7 @@ function completedPreviewDialog(preview: OutfitPreview, compositionKey: string, 
 /** 플래너 → 날짜별 코디 설정. 직접 편집과 코디북 배정을 제공하고 착용 기록과 저장한 이미지를 관리한다. */
 export function PlanDetailPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { date } = useParams()
   const [searchParams] = useSearchParams()
   const items = useClosetStore((state) => state.items)
@@ -221,7 +222,14 @@ export function PlanDetailPage() {
   const canEdit = !isWearProtected && !plannerWeekQuery.isPending && !plannerWeekQuery.isError &&
     !isSavingEdit && !saveToLookbook.isPending && !clearPlannerEntry.isPending
 
-  const startEdit = () => setEditSession({ date: savedEntry.date, outfitId: savedEntry.outfitId })
+  const startEdit = () => {
+    // 빈 날짜의 새 조합은 일간과 같은 코디 만들기로 진입하고 저장하거나 닫으면 날짜 상세로 돌아온다.
+    if (!hasPlannerOutfit) {
+      navigate(createPlannerComposerPath(savedEntry.date, `${location.pathname}${location.search}${location.hash}`))
+      return
+    }
+    setEditSession({ date: savedEntry.date, outfitId: savedEntry.outfitId })
+  }
 
   const updateDraft = (nextItems: OutfitWardrobeItem[]) => {
     const currentBaseIds = outfitItems.filter((item) => item.isBaseLayer).map((item) => item.id)
@@ -481,7 +489,6 @@ export function PlanDetailPage() {
         <div className={`mx-auto h-full max-w-3xl ${isEmpty && !isEditing ? 'outfit-empty-layout' : ''}`}>
           {isEditing ? <OutfitSlotEditor
             key={entry.date}
-            studio
             items={activeItems}
             selectedItems={outfitItems}
             lookName={entryTitle}

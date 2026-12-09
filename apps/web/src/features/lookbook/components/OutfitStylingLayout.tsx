@@ -53,7 +53,6 @@ export function OutfitStylingLayout({
             selectedItems={selectedItems}
             baseLayerControl={baseLayerControl}
             selectableCategories={selectableCategories}
-            isSelectedListInert={isWardrobeExpanded}
             onSlotSelect={onSlotSelect}
             onItemRemove={onItemRemove}
           />

@@ -183,6 +183,7 @@
 }
 
 .composer-look-canvas__visual-item {
+  position: relative;
   display: flex;
   width: 100%;
   height: 100%;
@@ -190,6 +191,37 @@
   min-height: 0;
   align-items: center;
   justify-content: center;
+}
+
+
+/* 칸 전체는 교체 동작을 유지하고, 각 옷의 모서리에서만 개별 제거를 실행한다. */
+.composer-look-canvas__remove {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  width: min(44px, 100%);
+  height: min(44px, 100%);
+  place-items: start end;
+  padding: 2px;
+  pointer-events: auto;
+  color: var(--color-ink);
+}
+
+.composer-look-canvas__remove > span {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+
+.composer-look-canvas__remove:hover > span,
+.composer-look-canvas__remove:focus-visible > span {
+  background: var(--color-sage);
 }
 
 .composer-look-canvas__visual-item img {
@@ -321,25 +353,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.composer-look-canvas__selected-chip button {
-  display: flex;
-  width: 44px;
-  height: 44px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-left: 1px solid var(--color-line);
-  background: transparent;
-  color: var(--color-muted);
-}
-
-.composer-look-canvas__selected-chip button:hover,
-.composer-look-canvas__selected-chip button:focus-visible {
-  background: var(--color-sage);
-  color: var(--color-ink);
 }
 
 .composer-look-canvas--review .composer-look-canvas__selected {

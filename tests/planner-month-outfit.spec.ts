@@ -25,6 +25,12 @@ for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 844 }
     await expect(emptyState.getByRole('button', { name: '옷 직접 고르기', exact: true })).toBeInViewport({ ratio: 1 })
     await expect(detail.getByRole('button', { name: '코디북에서 고르기', exact: true })).toHaveCount(1)
     const detailUrl = page.url()
+    await emptyState.getByRole('button', { name: '옷 직접 고르기', exact: true }).click()
+    const composer = page.getByRole('dialog', { name: '코디 맞춰보기' })
+    await expect(composer.locator('.outfit-styling-layout--studio')).toBeVisible()
+    await composer.getByRole('button', { name: '코디 만들기 닫기' }).click()
+    await expect(page).toHaveURL(detailUrl)
+    await expect(detail).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('month-date-detail.png'), animations: 'disabled' })
 
     const picker = page.getByRole('dialog', { name: '코디 고르기' })

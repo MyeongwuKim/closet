@@ -25,11 +25,11 @@ interface Props {
   disabled: boolean
   hasCatalogOutfits: boolean
   onPreview: (id: string) => void
+  onOpenDetail: (outfit?: SavedOutfit) => void
   onShowCurrent: () => void
   onClear: () => void
   tools: ReactNode
   filters: ReactNode
-  saveIntent: ReactNode
   emptyState: ReactNode
 }
 
@@ -41,10 +41,11 @@ interface StackViewProps {
   disabled: boolean
   renderCard: (card: DeckCard, showVisual?: boolean) => ReactNode
   onFocus: (card: DeckCard) => void
+  onOpenDetail: (card: DeckCard) => void
 }
 
 /** React Bits의 카드 순서를 화면의 후보 ID에 연결한다. 다음·스와이프는 Stack의 실제 이동을 사용하며, 이전은 원하는 카드부터 순서를 다시 맞춘다. */
-function WeeklyStackView({ cards, activeId, disabled, renderCard, onFocus }: StackViewProps) {
+function WeeklyStackView({ cards, activeId, disabled, renderCard, onFocus, onOpenDetail }: StackViewProps) {
   const controlRef = useRef<{ next: () => void }>(null)
   const [startId, setStartId] = useState(activeId)
   const [revision, setRevision] = useState(0)
@@ -81,6 +82,9 @@ function WeeklyStackView({ cards, activeId, disabled, renderCard, onFocus }: Sta
           threshold={60}
           sendToBackOnClick={false}
           autoplay={false}
+          onCardTap={(index) => {
+            if (!disabled && order[index]) onOpenDetail(order[index])
+          }}
           onChange={(nextIndex) => {
             const next = order[nextIndex]
             if (!disabled && next) onFocus(next)
@@ -101,10 +105,10 @@ function WeeklyStackView({ cards, activeId, disabled, renderCard, onFocus }: Sta
   )
 }
 
-/** 날짜의 저장된 착장과 코디북 후보를 같은 사진 카드 덱에서 탐색한다. 후보를 넘기거나 목록에서 고르는 행동은 미리보기만 바꾸며 저장은 부모에 맡긴다. */
+/** 날짜의 저장된 착장과 코디북 후보를 같은 사진 카드 덱에서 탐색한다. 후보를 넘기면 미리보기를 바꾸고 카드를 누르면 상세 보기를 부모에 요청한다. 저장은 부모에 맡긴다. */
 export function PlannerWeeklyOutfitDeck({
   entry, outfits, items, previewId, saved, isAssigned, wearSummaries, disabled, hasCatalogOutfits,
-  onPreview, onShowCurrent, onClear, tools, filters, saveIntent, emptyState,
+  onPreview, onOpenDetail, onShowCurrent, onClear, tools, filters, emptyState,
 }: Props) {
   const [mode, setMode] = useState<'stack' | 'list'>('stack')
   const [resetVersion, setResetVersion] = useState(0)
@@ -125,6 +129,9 @@ export function PlannerWeeklyOutfitDeck({
     if (disabled || worn || card.id === activeCard?.id) return
     if (card.kind === 'current') onShowCurrent()
     else onPreview(card.outfit.id)
+  }
+  const openDetail = (card: DeckCard) => {
+    if (!disabled) onOpenDetail(card.kind === 'candidate' ? card.outfit : undefined)
   }
   const returnToCurrent = () => {
     onShowCurrent()
@@ -169,7 +176,7 @@ export function PlannerWeeklyOutfitDeck({
           </button>
         </div>}
       </div>
-      {!worn && hasCatalogOutfits && <>{saveIntent}{filters}</>}
+      {!worn && hasCatalogOutfits && filters}
       {worn && <p className="planner-week-worn-message"><LockKeyhole size={15} aria-hidden="true" /> 코디를 바꾸거나 비우려면 날짜 상세에서 먼저 착용을 취소해주세요.</p>}
       {activeCard ? (
         <>
@@ -191,16 +198,16 @@ export function PlannerWeeklyOutfitDeck({
               {cards.map((card) => <button type="button" key={card.id}
                 className="planner-week-look-list-item" aria-pressed={card.id === activeCard.id}
                 aria-label={card.kind === 'current' ? `현재 배정된 ${entry.title || '코디'}` : card.outfit.name}
-                disabled={disabled} onClick={() => { focusCard(card); setMode('stack') }}>
+                disabled={disabled} onClick={() => { focusCard(card); setMode('stack'); openDetail(card) }}>
                 {renderCard(card)}
                 {card.id === activeCard.id && <span className="planner-week-list-selected"><Check size={15} aria-hidden="true" /></span>}
                 {card.kind === 'candidate' && card.id !== activeCard.id && isAssigned(card.outfit) && <span className="planner-week-list-assigned">현재 배정과 같은 구성</span>}
               </button>)}
             </div>
           ) : worn || cards.length === 1 && activeCard.kind === 'current' ? (
-            <div className="planner-week-single-card">{renderCard(activeCard)}</div>
+            <button type="button" className="planner-week-single-card block" aria-label={`${entry.title || '저장한 코디'} 코디 상세 보기`} disabled={disabled} onClick={() => openDetail(activeCard)}>{renderCard(activeCard)}</button>
           ) : (
-            <WeeklyStackView key={stackKey} cards={cards} activeId={activeCard.id} disabled={disabled} onFocus={focusCard} renderCard={renderCard} />
+            <WeeklyStackView key={stackKey} cards={cards} activeId={activeCard.id} disabled={disabled} onFocus={focusCard} onOpenDetail={openDetail} renderCard={renderCard} />
           )}
         </>
       ) : null}

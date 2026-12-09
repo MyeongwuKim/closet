@@ -60,6 +60,8 @@ interface OutfitDetailModalProps {
   backLabel?: string
   wearSummary?: OutfitWearSummary
   readOnly?: boolean
+  /** 읽기 전용에서도 코디북의 저장 코디 상세 구성을 표시한다. */
+  showSavedReadView?: boolean
   isReadOnlyBusy?: boolean
   readDetails?: ReactNode
   readComposition?: ReactNode
@@ -92,6 +94,7 @@ export function OutfitDetailModal({
   backLabel = '코디북으로 돌아가기',
   wearSummary,
   readOnly = false,
+  showSavedReadView = false,
   isReadOnlyBusy = false,
   readDetails,
   readComposition,
@@ -402,7 +405,7 @@ export function OutfitDetailModal({
     })
   }
 
-  const isEditorialRead = !readOnly && !isEditing
+  const isEditorialRead = (!readOnly || showSavedReadView) && !isEditing
   const description = `${draftSeasons.length ? `${formatSeasonLabels(draftSeasons)} · ` : ''}${getOutfitStyleLabel(draftStyle)} · 옷 ${draftItems.length}개`
 
   return createPortal(

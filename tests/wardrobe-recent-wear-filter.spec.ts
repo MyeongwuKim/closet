@@ -1,4 +1,4 @@
-import { createWardrobeItem, expect, test } from './support/fixture'
+import { createOutfit, createWardrobeItem, expect, test } from './support/fixture'
 
 test.use({ timezoneId: 'UTC' })
 
@@ -26,8 +26,12 @@ test('옷 선택에서 설정한 최근 착용 기간을 적용하고 필터를 
     } } } })
   })
 
+  // 저장 코디 수정에서는 기존 다중 선택·확인 흐름을 계속 검증한다.
+  mockApi.wardrobeItems.push(createWardrobeItem({ id: 'seed-shirt', name: '기준 셔츠' }))
+  const outfit = createOutfit({ name: '기준 코디', items: [{ wardrobeItemId: 'seed-shirt', layerOrder: 0 }] })
+  mockApi.plannerEntries = [{ date: '2026-10-28', title: outfit.name, occasion: null, weatherSummary: null, temperatureC: null, wornAt: null, outfit: { ...outfit, plannerOnly: true } }]
   await page.goto('/plan/2026-10-28')
-  await page.getByRole('button', { name: '옷 직접 고르기', exact: true }).click()
+  await page.getByRole('button', { name: '코디 수정', exact: true }).click()
   await page.getByRole('button', { name: '아우터 아이템 고르기', exact: true }).click()
   const picker = page.getByRole('dialog', { name: '아우터 옷 선택' })
   const todaysCoat = picker.getByRole('button', { name: /오늘 입은 코트/ })

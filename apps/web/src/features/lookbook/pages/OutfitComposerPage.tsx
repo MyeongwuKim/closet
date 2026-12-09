@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { SlidersHorizontal } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import type {
   Season,
@@ -922,29 +921,21 @@ export function OutfitComposerPage() {
     <OutfitComposerContext.Provider value={composerSession}>
       <section ref={composerRootRef} className="classification-page-enter fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas" role="dialog" aria-modal="true" aria-label="코디 맞춰보기">
         <div inert={plannerSave.isSaving || plannerSave.showCopyPrompt}>
-          <OutfitComposerHeader />
+          <OutfitComposerHeader onOpenInfo={planDate && !outfitCompletionMessage ? openSaveStep : undefined}
+            isInfoDisabled={isWardrobeExpanded || plannerSave.isSaving || plannerSave.showCopyPrompt} />
         </div>
 
         <div className="min-h-0 flex-1 bg-canvas" inert={plannerSave.isSaving || plannerSave.showCopyPrompt}>
-          <OutfitMatchPanel studio={Boolean(planDate)} isWardrobeExpanded={isWardrobeExpanded} onWardrobeExpandedChange={changeWardrobeExpanded} />
+          <OutfitMatchPanel isWardrobeExpanded={isWardrobeExpanded} onWardrobeExpandedChange={changeWardrobeExpanded} />
         </div>
 
         {!isSaveStepOpen && (
-          <footer ref={composerFooterRef} className={`outfit-composer__footer shrink-0 border-t border-line bg-surface px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(27,27,24,0.06)]${isWardrobeExpanded ? ' outfit-composer__footer--covered' : ''}`}>
+          <footer ref={composerFooterRef} className={`outfit-composer__footer shrink-0 border-t border-line bg-surface px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(27,27,24,0.06)]${isWardrobeExpanded ? ' outfit-composer__footer--covered' : ''}`}>
             <div className="mx-auto max-w-2xl">
               {planDate && planDate <= plannerSave.today && !outfitCompletionMessage && <div className="mb-2">
                 <PlannerSaveIntent date={planDate} today={plannerSave.today} confirmWorn={plannerSave.confirmWorn}
                   onChange={plannerSave.setConfirmWorn} disabled={plannerSave.isSaving || plannerSave.showCopyPrompt} />
               </div>}
-              <div className="mb-2 flex flex-wrap items-center justify-center gap-x-3">
-                <PreviewCreditSummary />
-                {planDate && !outfitCompletionMessage && (
-                  <button type="button" onClick={openSaveStep} disabled={plannerSave.isSaving || plannerSave.showCopyPrompt}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-accent hover:bg-sage/40 disabled:opacity-50">
-                    <SlidersHorizontal size={14} aria-hidden="true" /> 스타일 · 계절 설정
-                  </button>
-                )}
-              </div>
               <OutfitCompletionActions
                 isPreviewPending={composerState.preview.status === 'loading'}
                 isRestoringPreview={previewMutation.isPending || previewMutation.isRestoringCompleted}

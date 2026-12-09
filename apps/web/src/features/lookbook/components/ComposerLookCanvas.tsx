@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import type { WardrobeItem } from '@closet/types'
 import { Plus, X } from 'lucide-react'
 import { ClothingCategoryIcon } from '../../../components/ClothingCategoryIcon'
@@ -10,7 +10,7 @@ import { outfitSlots, type OutfitSlot } from './outfitSlots'
 import './ComposerLookCanvas.css'
 
 interface ComposerLookCanvasProps {
-  /** 현재 편집 중인 코디에 담긴 옷. 배열 순서를 선택 아이템 목록에도 그대로 사용한다. */
+  /** 현재 코디에 담긴 옷. 저장 확인에서는 배열 순서대로 이름도 표시한다. */
   selectedItems: OutfitWardrobeItem[]
   baseLayerControl?: ReactNode
   /** 저장된 번호가 아닌 편집 화면의 표지 문구. 기본값은 NEW LOOK이다. */
@@ -19,12 +19,10 @@ interface ComposerLookCanvasProps {
   lookName?: string
   /** 빈 칸 또는 채워진 칸에서 아이템을 더 고를 수 있는 종류. 생략하면 모든 종류를 선택할 수 있다. */
   selectableCategories?: OutfitSelectionCategory[]
-  /** 모바일 옷장 시트가 열린 동안 접힌 선택 목록의 제거 버튼을 Tab 순서에서 뺀다. */
-  isSelectedListInert?: boolean
   className?: string
   /** 칸을 누르면 해당 종류의 옷장을 열도록 부모에 전달한다. 선택된 옷의 교체나 저장은 여기서 수행하지 않는다. */
   onSlotSelect?: (category: OutfitSelectionCategory) => void
-  /** 아래 선택 아이템 목록에서 빼기 버튼을 누르면 해당 옷을 부모에 전달한다. */
+  /** 착장 보드의 개별 제거 버튼을 누르면 해당 옷을 부모에 전달한다. */
   onItemRemove?: (item: WardrobeItem) => void
 }
 
@@ -34,13 +32,16 @@ function ComposerLookSlot({
   canSelect,
   canSelectDress,
   onSelect,
+  onRemove,
 }: {
   slot: OutfitSlot
   items: WardrobeItem[]
   canSelect: boolean
   canSelectDress: boolean
   onSelect?: (category: OutfitSelectionCategory) => void
+  onRemove?: (item: WardrobeItem) => void
 }) {
+  const slotActionRef = useRef<HTMLButtonElement>(null)
   const isEmpty = items.length === 0
   const isDress = slot.id === 'top' && items[0]?.category === 'dress'
   const label = isDress ? '원피스' : isEmpty && canSelectDress ? '상의·원피스' : slot.label
@@ -54,10 +55,18 @@ function ComposerLookSlot({
       data-multiple={items.length > 1}
     >
       {items.length > 0 && (
-        <span className="composer-look-canvas__slot-visual" aria-hidden="true">
+        <span className="composer-look-canvas__slot-visual" aria-hidden={!onRemove}>
           {items.map((item) => (
             <span className="composer-look-canvas__visual-item" key={item.id}>
               <ClosetItemVisual item={item} compact={!slot.onBody} />
+              {onRemove && <button type="button" className="composer-look-canvas__remove"
+                aria-label={`${item.name} 코디에서 빼기`} title={`${item.name} 빼기`}
+                onClick={() => {
+                  onRemove(item)
+                  window.requestAnimationFrame(() => slotActionRef.current?.focus({ preventScroll: true }))
+                }}>
+                <span><X size={13} strokeWidth={2} aria-hidden="true" /></span>
+              </button>}
             </span>
           ))}
         </span>
@@ -78,6 +87,7 @@ function ComposerLookSlot({
       {canSelect && onSelect && (
         <button
           type="button"
+          ref={slotActionRef}
           className="composer-look-canvas__slot-action"
           onClick={() => onSelect(category)}
           aria-label={
@@ -102,7 +112,6 @@ export function ComposerLookCanvas({
   lookLabel = 'NEW LOOK',
   lookName,
   selectableCategories,
-  isSelectedListInert = false,
   className = '',
   onSlotSelect,
   onItemRemove,
@@ -148,6 +157,7 @@ export function ComposerLookCanvas({
                 canSelect={canSelect}
                 canSelectDress={slot.id === 'top' && Boolean(selectableCategories?.includes('dress'))}
                 onSelect={onSlotSelect}
+                onRemove={onItemRemove}
               />
             )
             if (slot.id !== 'top' || !baseLayerControl) return renderedSlot
@@ -170,8 +180,8 @@ export function ComposerLookCanvas({
         </div>
       </div>
 
-      {selectedItems.length > 0 ? (
-        <div className="composer-look-canvas__selected" aria-label="현재 코디에 담긴 아이템" aria-hidden={isSelectedListInert} inert={isSelectedListInert}>
+      {!onItemRemove && selectedItems.length > 0 && (
+        <div className="composer-look-canvas__selected" aria-label="현재 코디에 담긴 아이템">
           <span className="composer-look-canvas__selected-label">IN THIS LOOK</span>
           <ul className="composer-look-canvas__selected-list">
             {selectedItems.map((item) => (
@@ -185,22 +195,12 @@ export function ComposerLookCanvas({
                   {item.name}
                   {item.archivedAt && <span className="sr-only">, 삭제된 옷</span>}
                 </span>
-                {onItemRemove && (
-                  <button
-                    type="button"
-                    onClick={() => onItemRemove(item)}
-                    aria-label={`${item.name} 코디에서 빼기`}
-                  >
-                    <X size={16} strokeWidth={1.7} aria-hidden="true" />
-                  </button>
-                )}
               </li>
             ))}
           </ul>
         </div>
-      ) : (
-        <p className="composer-look-canvas__empty-note">옷장에서 옷을 골라 코디를 만들어보세요.</p>
       )}
+      {selectedItems.length === 0 && <p className="composer-look-canvas__empty-note">옷장에서 옷을 골라 코디를 만들어보세요.</p>}
     </section>
   )
 }

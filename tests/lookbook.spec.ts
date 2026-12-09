@@ -230,6 +230,9 @@ test.describe('코디북', () => {
         await info.getByRole('button', { name: '적용', exact: true }).click()
       }
       await changeName('취소할 이름')
+      await detail.getByRole('button', { name: '테스트 바지 코디에서 빼기', exact: true }).click()
+      await expect(detail.getByRole('button', { name: '하의 아이템 고르기', exact: true })).toBeVisible()
+      expect(mockApi.outfits[0].items.map(item => item.wardrobeItemId)).toEqual(['item-1', 'item-2'])
       await detail.getByRole('button', { name: '취소', exact: true }).click()
       await expect(detail.getByRole('heading', { name: '기본 코디', exact: true })).toBeVisible()
       expect(mockApi.operations).not.toContain('UpdateOutfit')

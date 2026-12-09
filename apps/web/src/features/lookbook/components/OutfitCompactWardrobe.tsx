@@ -12,7 +12,7 @@ interface OutfitCompactWardrobeProps {
   onExpand: (category: OutfitSelectionCategory | null) => void
 }
 
-/** 보드를 벗어나지 않고 옷장의 후보를 훑거나 전체 필터 목록을 열 수 있는 플래너 전용 서랍이다. */
+/** 보드를 벗어나지 않고 옷장의 후보를 훑거나 전체 필터 목록을 열 수 있는 공용 빠른 선택 영역이다. */
 export function OutfitCompactWardrobe({ items, selectedCount, onPick, onExpand }: OutfitCompactWardrobeProps) {
   const [category, setCategory] = useState<OutfitSelectionCategory | null>(null)
   const categories = outfitSelectionOrder.filter((value) => items.some((item) => getOutfitSelectionCategory(item) === value))
