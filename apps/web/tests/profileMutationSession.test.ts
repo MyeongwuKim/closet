@@ -6,7 +6,6 @@ import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react
 import { queryKeys } from '../src/lib/queryKeys'
 import {
   useUpdateStyleProfileMutation,
-  useUpdateWearReminderPreferencesMutation,
   useSetRediscoveryPushEnabledMutation,
   useSetCompletionPushEnabledMutation,
   ViewerSessionChangedError,
@@ -33,7 +32,7 @@ function captureHook<T>(client: QueryClient, useValue: () => T): T {
   return value
 }
 
-for (const kind of ['profile', 'reminder', 'rediscovery', 'completion'] as const) {
+for (const kind of ['profile', 'rediscovery', 'completion'] as const) {
   for (const transition of ['same-session', 'different-viewer', 'same-viewer-new-session', 'logout', 'before-cache-write'] as const) {
     test(`${kind}: ${transition}에서는 저장을 시작한 인증 세션의 결과만 반영한다`, async (t) => {
       const originalWindow = globalThis.window
@@ -59,7 +58,6 @@ for (const kind of ['profile', 'reminder', 'rediscovery', 'completion'] as const
         rediscoveryPushEnabled: kind === 'rediscovery',
         completionPushEnabled: kind !== 'completion',
         styleProfile: { ...createViewer('viewer-A', 185).styleProfile, thighCircumferenceCm: 70 },
-        wearReminderPreferences: { ...before.wearReminderPreferences, enabled: true },
       }
       Object.defineProperty(globalThis, 'window', {
         configurable: true,
@@ -70,7 +68,7 @@ for (const kind of ['profile', 'reminder', 'rediscovery', 'completion'] as const
             await gate
             return { ok: true, payload: { data: kind === 'profile'
               ? { updateMyStyleProfile: saved }
-              : kind === 'reminder' ? { updateWearReminderPreferences: saved } : kind === 'rediscovery' ? { setWardrobeRediscoveryPushEnabled: saved } : { setCompletionPushEnabled: saved } } }
+              : kind === 'rediscovery' ? { setWardrobeRediscoveryPushEnabled: saved } : { setCompletionPushEnabled: saved } } }
           } },
         },
       })
@@ -83,8 +81,7 @@ for (const kind of ['profile', 'reminder', 'rediscovery', 'completion'] as const
       client.setQueryData(queryKeys.me, before)
       const pending = kind === 'profile'
         ? captureHook(client, useUpdateStyleProfileMutation).mutateAsync({ ...saved.styleProfile, gender: 'male', bodyBuild: 'average' })
-        : kind === 'reminder' ? captureHook(client, useUpdateWearReminderPreferencesMutation).mutateAsync(saved.wearReminderPreferences)
-          : kind === 'rediscovery' ? captureHook(client, useSetRediscoveryPushEnabledMutation).mutateAsync(true) : captureHook(client, useSetCompletionPushEnabledMutation).mutateAsync(false)
+        : kind === 'rediscovery' ? captureHook(client, useSetRediscoveryPushEnabledMutation).mutateAsync(true) : captureHook(client, useSetCompletionPushEnabledMutation).mutateAsync(false)
       await requested
       if (transition !== 'same-session' && transition !== 'before-cache-write') {
         client.clear()

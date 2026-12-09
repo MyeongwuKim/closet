@@ -18,6 +18,8 @@ on:
       - '.github/workflows/regression.yml'
       - 'scripts/check-regression-status.mjs'
       - 'scripts/check-regression-status.test.mjs'
+      - 'scripts/run-unit-tests.mjs'
+      - 'scripts/web-unit-css.mjs'
       - 'playwright.web-bundle.config.ts'
       - 'tests/web-bundle/**'
       - 'package.json'

@@ -73,14 +73,14 @@ Cloud Build 인라인 구성은 `docker build ... . -f Dockerfile` → Artifact 
 
 API 테스트는 주로 구현 옆의 `*.test.ts`, 웹 단위 테스트는 `apps/web/tests/*.test.ts`, 네이티브 테스트는 `apps/native/scripts/*.test.mjs`에 있다. API에 설치된 `tsx`로 TypeScript 테스트를 실행할 수 있다.
 
-`pnpm test:unit:api`와 `pnpm test:unit:web`은 각각 API `src`와 웹 `tests` 아래의 `*.test.ts`를 재귀적으로 찾고 `*.integration.test.ts`는 제외한다. 둘 다 API의 `tsx`를 사용하고, 웹 단위 검사는 웹의 JSX 설정을 함께 읽는다. 처음 실행할 때는 `pnpm --filter @closet/api db:generate`로 Prisma Client를 준비한다. 단위 테스트에는 실제 API 서버나 DB 연결이 필요하지 않다.
+`pnpm test:unit:api`와 `pnpm test:unit:web`은 각각 API `src`와 웹 `tests` 아래의 `*.test.ts`를 재귀적으로 찾고 `*.integration.test.ts`는 제외한다. 둘 다 API의 `tsx`를 사용하고, 웹 단위 검사는 웹의 JSX 설정을 함께 읽고 `scripts/web-unit-css.mjs`로 브라우저용 CSS import만 빈 모듈로 처리한다. CSS 로더는 Node 22.15 이상(또는 Node 24)을 사용하며 실제 웹 빌드에는 적용되지 않는다. 처음 실행할 때는 `pnpm --filter @closet/api db:generate`로 Prisma Client를 준비한다. 단위 테스트에는 실제 API 서버나 DB 연결이 필요하지 않다.
 
 ```sh
 # API 단위 테스트 한 파일
 pnpm --filter @closet/api exec node --import tsx --test src/features/outfit/outfit-color-rules.test.ts
 
 # 웹 단위 테스트 한 파일
-pnpm --filter @closet/api exec node --import tsx --test ../../apps/web/tests/formatPlanPeriodLabel.test.ts
+pnpm --filter @closet/api exec sh -c 'TSX_TSCONFIG_PATH=../../apps/web/tsconfig.app.json node --import tsx --import ../../scripts/web-unit-css.mjs --test ../../apps/web/tests/formatPlanPeriodLabel.test.ts'
 
 # 네이티브 위치 브리지
 pnpm --filter @closet/native test:location-bridge

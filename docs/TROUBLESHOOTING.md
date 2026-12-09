@@ -157,3 +157,12 @@ iPhone 16 Pro Simulator의 실제 컴포넌트 미리보기에서 권한 안내,
 - 캐시 재진입에서는 두 버전 모두 추가 이미지 다운로드가 없었으나, 변경 후 전체 사진 표시가 옷장 16.9ms, 코디북 31.3ms 늦었다. 관찰자 기반 요청 및 로딩 상태 처리의 추가 비용이 원인일 가능성이 있으나 개별 비용은 분리 측정하지 않았다.
 
 초기 다운로드 용량과 화면 밖 요청을 줄여 첫 진입 병목을 완화한 효과를 확인했다. 단, 시간 측정은 통제된 브라우저 환경의 결과이며 실제 iOS WebView 및 모바일 통신망 성능 개선율로 해석하지 않는다. 관련 URL 변환은 [catalogImageUrl.ts](../apps/web/src/lib/catalogImageUrl.ts)에, 목록 요청·실패 복구 검사는 [catalog-images.spec.ts](../tests/catalog-images.spec.ts)에 있다.
+
+## 2026-12-09 — 웹 번들 발행 전 Node 단위 테스트 모듈 로딩 실패
+
+개발 R2 발행 CI 실행 `48079710353`의 웹 단위 검사에서 두 테스트 파일이 실행되기 전에 실패했다. AI가 로그를 확인하고 `pnpm test:unit:web`으로 동일한 실패를 재현했다.
+
+- `outfitCompletionActions.test.ts`: `CatalogImage`가 추가한 CSS import를 Node의 ESM 로더가 처리하지 못했다. [웹 전용 CSS 로더](../scripts/web-unit-css.mjs)를 단위 검사에서만 적용해 실제 컴포넌트와 검증은 유지하고 CSS 부수 효과만 생략했다. Vite 번들과 브라우저 검증에는 적용되지 않는다.
+- `profileMutationSession.test.ts`: 최근 착용 설정 화면에서 제거된 저장 훅을 계속 import했다. 제거된 훅의 테스트 분기만 정리하고 현재 프로필·알림 저장의 세션 변경 검사 15개를 유지했다.
+
+로컬 Node 24에서 웹 단위 검사 217개, 웹 번들 발행 스크립트 21개, 네이티브 번들 검사 20개, 공용·네이티브 타입 검사, 웹 번들 빌드와 오프라인 번들 E2E 1개를 통과했다. 원격 CI 재실행 및 실제 발행은 검증하지 않았다.

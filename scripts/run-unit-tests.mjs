@@ -11,6 +11,6 @@ const testFiles = readdirSync(directory, { recursive: true, withFileTypes: true 
 
 if (testFiles.length === 0) throw new Error(`단위 테스트 파일을 찾지 못했습니다. ${directory}`)
 
-const result = spawnSync(process.execPath, ['--import', 'tsx', '--test', ...testFiles], { stdio: 'inherit' })
+const result = spawnSync(process.execPath, ['--import', 'tsx', ...process.argv.slice(3), '--test', ...testFiles], { stdio: 'inherit' })
 if (result.error) throw result.error
 process.exitCode = result.status ?? 1
