@@ -38,36 +38,37 @@ interface CatalogImageProps {
   src: string
   alt: string
   className?: string
+  fullSize?: boolean
 }
 
-/** 목록 전용 이미지. 실제 요청 전에도 카드 크기를 유지하며 썸네일 실패 시 기존 사진을 한 번 요청한다. */
+/** 목록은 화면 근처에서 썸네일을 요청하고, 빠른 보기는 즉시 원본을 요청한다. 사진 주소가 바뀌면 로딩 상태도 초기화한다. */
 export function CatalogImage(props: CatalogImageProps) {
   return <CatalogImageRequest key={props.src} {...props} />
 }
 
-function CatalogImageRequest({ src, alt, className }: CatalogImageProps) {
+function CatalogImageRequest({ src, alt, className, fullSize }: CatalogImageProps) {
   const ref = useRef<HTMLSpanElement>(null)
   const [priority, setPriority] = useState<Priority>()
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading')
   const [fallback, setFallback] = useState(false)
-  const thumbnail = getCatalogThumbnailUrl(src)
+  const thumbnail = fullSize ? src : getCatalogThumbnailUrl(src)
   const url = fallback ? src : thumbnail
 
   useEffect(() => {
-    if (!ref.current) return
+    if (fullSize || !ref.current) return
     return observeImage(ref.current, setPriority)
-  }, [])
+  }, [fullSize])
 
   return (
     <span ref={ref} className="catalog-image" data-image-state={status}>
       {status !== 'loaded' && <span className="catalog-image-placeholder" aria-hidden="true"><ImageIcon size={22} strokeWidth={1.2} /></span>}
-      {priority && status !== 'error' && (
+      {(fullSize || priority) && status !== 'error' && (
         <img
           src={url}
           alt={alt}
           className={className}
           loading="eager"
-          fetchPriority={priority}
+          fetchPriority={fullSize ? 'high' : priority}
           decoding="async"
           onLoad={() => setStatus('loaded')}
           onError={() => {

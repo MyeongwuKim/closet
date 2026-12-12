@@ -1,7 +1,8 @@
-import { useId, useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import type { WardrobeItem } from '@closet/types'
+import { CatalogImage } from '../../../components/CatalogImage'
 import { formatSeasonLabels } from '../../../constants/seasons'
 import { trapDialogFocus } from '../../../lib/dialogFocus'
 import { closetCategoryLabels } from '../constants'
@@ -38,6 +39,20 @@ export function ClosetItemFocus({
   const openingRect = useRef(originRect)
   const index = items.findIndex((item) => item.id === activeItemId)
   const item = items[index]
+
+  const previousPhoto = items[index - 1]?.imageUrl
+  const nextPhoto = items[index + 1]?.imageUrl
+
+  // 목록은 썸네일만 받으므로 빠른 보기에서 양옆 옷의 큰 사진을 낮은 우선순위로 미리 요청한다.
+  useEffect(() => {
+    if (index < 0) return
+    for (const src of [previousPhoto, nextPhoto]) {
+      if (!src) continue
+      const image = new Image()
+      image.fetchPriority = 'low'
+      image.src = src
+    }
+  }, [index, previousPhoto, nextPhoto])
 
   useLayoutEffect(() => {
     const panel = panelRef.current
@@ -118,7 +133,9 @@ export function ClosetItemFocus({
 
         <div className="closet-focus-body">
           <div className="closet-focus-photo" style={{ '--garment-color': item.colorHex } as CSSProperties}>
-            <ClosetItemVisual item={item} />
+            {item.imageUrl
+              ? <CatalogImage fullSize src={item.imageUrl} alt={item.name} className="h-full w-full object-contain p-3" />
+              : <ClosetItemVisual item={item} />}
           </div>
           <div className="closet-focus-copy">
             <p className="closet-focus-category">

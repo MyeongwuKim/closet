@@ -69,7 +69,6 @@
   background: color-mix(in srgb, var(--garment-color, var(--studio-photo)) 7%, var(--studio-photo));
 }
 
-.closet-focus-photo > img { padding: 12px; }
 
 .closet-focus-copy { min-width: 0; padding: 14px 18px 16px; }
 
