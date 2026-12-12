@@ -82,6 +82,7 @@
 }
 
 .closet-focus-title {
+  min-height: 2.5em;
   margin: 5px 0 13px;
   font-size: 24px;
   line-height: 1.25;
