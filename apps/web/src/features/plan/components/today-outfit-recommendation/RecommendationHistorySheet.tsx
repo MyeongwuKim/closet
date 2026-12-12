@@ -190,10 +190,7 @@ export function RecommendationHistorySheet({
               aria-live="polite"
             >
               <LoaderCircle className="animate-spin text-accent" size={23} />
-              <p className="mt-3 text-sm font-black">추천 기록을 확인하고 있어요</p>
-              <p className="mt-1 text-xs leading-5 text-muted">
-                현재 옷장에 있는 아이템과 추천 기록을 확인해요.
-              </p>
+              <p className="mt-3 text-sm font-black">추천 기록 불러오는 중…</p>
             </div>
           ) : entries.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-line bg-canvas px-5 py-10 text-center">
@@ -202,11 +199,11 @@ export function RecommendationHistorySheet({
               </span>
               <p className="mt-3 text-sm font-black">아직 추천 기록이 없어요</p>
               <p className="mt-1 text-xs leading-5 text-muted">
-                코디를 추천받으면 최근 10개까지 여기에 보관해요.
+                추천 결과는 최근 10개까지 자동으로 저장돼요.
               </p>
             </div>
           ) : view === 'cards' && entries.length > 1 ? (
-            <Suspense fallback={<p role="status" className="p-4 text-sm text-muted">카드 모음을 준비하고 있어요</p>}>
+            <Suspense fallback={<p role="status" className="p-4 text-sm text-muted">추천 카드 불러오는 중…</p>}>
               <RecommendationHistoryDeck key={entries.map(({ id }) => id).join(':')} entries={entries} onSelect={onSelect} />
             </Suspense>
           ) : (

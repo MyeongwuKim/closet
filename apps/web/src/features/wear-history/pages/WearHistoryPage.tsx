@@ -76,7 +76,7 @@ export function WearHistoryPage() {
               <div className="mx-auto max-w-sm py-12 text-center">
                 <Thermometer className="mx-auto mb-4 text-accent" size={32} strokeWidth={1.4} aria-hidden="true" />
                 <h2 className="text-base font-semibold">{filter.value === 'all' && !feeling ? '아직 착용 기록이 없어요' : '조건에 맞는 착용 기록이 없어요'}</h2>
-                <p className="mt-2 text-sm leading-6 text-muted">{filter.value === 'all' && !feeling ? '플래너에서 ‘입었어요’를 남기면 여기에 모여요.' : '다른 기온이나 체감으로 찾아보세요.'}</p>
+                <p className="mt-2 text-sm leading-6 text-muted">{filter.value === 'all' && !feeling ? '플래너에서 ‘입었어요’를 누르면 착용 기록이 남아요.' : '기온이나 체감 필터를 바꿔보세요.'}</p>
               </div>
             ) : (
               <div className={gridClassName}>{groups.map(group => <WearHistoryCard key={group.id} group={group} onOpen={() => setSelected(group)} />)}</div>

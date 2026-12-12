@@ -108,7 +108,7 @@ function CatalogRouteSkeleton({ variant }: { variant: 'wardrobe' | 'outfit' }) {
           <div className="contents" inert>
             <LookbookArchiveFilters activeSeason={null} activeStyle="all" isSearchOpen={false} searchQuery=""
               styleOptions={outfitStyleOptions} onSeasonChange={ignoreChange} onStyleChange={ignoreChange}
-              onSearchChange={ignoreChange} onOpenGallery={ignoreChange} galleryDisabled />
+              onSearchChange={ignoreChange} gallerySelected={false} onGalleryChange={ignoreChange} galleryDisabled />
             <LookbookPageHeader countLabel="불러오는 중" isSearchOpen={false} onToggleSearch={ignoreChange} onCreate={ignoreChange}
               filterControl={<span className="block size-11 rounded-xl bg-line/45" aria-hidden="true" />} />
           </div>
@@ -177,14 +177,14 @@ export function StyleProfileRouteSkeleton() {
         </div>
       </header>
       <div className="style-profile-form motion-safe:animate-pulse" aria-hidden="true">
-        <div className="style-profile-body">
-          <div className="style-profile-preview-dock">
-            <div className="style-profile-preview min-h-36">
-              <div><span className={`block h-4 w-28 ${block}`} /><span className={`mt-3 block h-6 w-36 max-w-full ${block}`} /><span className={`mt-2 block h-3 w-28 ${block}`} /></div>
-              <span className="mx-auto h-32 w-20 rounded-2xl bg-surface/65" />
+        <div className="style-profile-scroll">
+          <div className="style-profile-body">
+            <div className="style-profile-preview-dock">
+              <div className="style-profile-preview min-h-36">
+                <div><span className={`block h-4 w-28 ${block}`} /><span className={`mt-3 block h-6 w-36 max-w-full ${block}`} /><span className={`mt-2 block h-3 w-28 ${block}`} /></div>
+                <span className="mx-auto h-32 w-20 rounded-2xl bg-surface/65" />
+              </div>
             </div>
-          </div>
-          <div className="style-profile-scroll">
             <div className="style-profile-content">
             <div className="style-profile-basics">
               <span className={`block h-5 w-20 ${block}`} />

@@ -1,18 +1,14 @@
 import { ChevronDown } from 'lucide-react'
 import { detailedBodyFields, type BodyMeasurements, type DetailedBodyKey } from '../utils/styleProfileFields'
+import { StyleProfileMeasurementGuide } from './StyleProfileVisuals'
 
-/** 선택 치수는 접힌 상태에서도 폼 값을 보존하며, 브라우저 숫자 유효성 검사 실패 시 해당 입력을 펼친다. */
-export function StyleProfileMeasurements({ measurements, onChange, onOpenChange, onActiveMeasurement }: {
-  onOpenChange: (open: boolean) => void
-  onActiveMeasurement: (key: DetailedBodyKey | null) => void
+/** 각 선택 치수에 고정된 측정 위치 그림을 제공한다. 접힌 상태에서도 값을 유지하고 숫자 유효성 검사 실패 시 입력을 펼친다. */
+export function StyleProfileMeasurements({ measurements, onChange }: {
   measurements: BodyMeasurements
   onChange: (key: DetailedBodyKey, value: string) => void
 }) {
   const filled = Object.values(measurements).filter(Boolean).length
-  return <details className="style-profile-measurements group" onToggle={event => {
-    onOpenChange(event.currentTarget.open)
-    if (!event.currentTarget.open) onActiveMeasurement(null)
-  }} onInvalidCapture={event => { event.currentTarget.open = true }}>
+  return <details className="style-profile-measurements group" onInvalidCapture={event => { event.currentTarget.open = true }}>
     <summary className="style-profile-measurements-summary">
       <span className="min-w-0 flex-1">
         <strong>상세 신체 치수 <small>선택</small></strong>
@@ -20,18 +16,22 @@ export function StyleProfileMeasurements({ measurements, onChange, onOpenChange,
       </span>
       <ChevronDown size={18} className="shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
     </summary>
-    <p className="style-profile-measure-instruction">입력란을 선택하면 미리보기에서 해당 부위가 강조돼요. 모르는 항목은 비워두세요.</p>
+    <p className="style-profile-measure-instruction">그림에 표시된 위치를 참고해 입력하세요. 모르는 항목은 비워두어도 괜찮아요.</p>
     <div className="style-profile-measure-fields">
-      {detailedBodyFields.map(field => <label className="style-profile-measure-field" key={field.key}>
-        <span className="style-profile-field-label">{field.label}</span>
+      {detailedBodyFields.map(field => <div className="style-profile-measure-field" key={field.key}>
+        <span className="style-profile-measure-illustration"><StyleProfileMeasurementGuide measurement={field.key} /></span>
+        <div className="style-profile-measure-copy">
+          <label htmlFor={`style-profile-${field.key}`} className="style-profile-field-label">{field.label}</label>
+          <small id={`style-profile-${field.key}-description`}>{field.description}</small>
+        </div>
         <span className="style-profile-number-field">
-          <input type="number" inputMode="decimal" min={field.min} max={field.max} step="0.1"
-            value={measurements[field.key]} onFocus={() => onActiveMeasurement(field.key)} onBlur={() => onActiveMeasurement(null)} onChange={event => onChange(field.key, event.target.value)}
+          <input id={`style-profile-${field.key}`} type="number" inputMode="decimal" min={field.min} max={field.max} step="0.1"
+            value={measurements[field.key]} onChange={event => onChange(field.key, event.target.value)}
             placeholder={`예: ${field.placeholder}`} aria-describedby={`style-profile-${field.key}-description`} />
           <span aria-hidden="true">cm</span>
         </span>
-        <small id={`style-profile-${field.key}-description`}>{field.description}</small>
-      </label>)}
+      </div>)}
     </div>
+    <p className="style-profile-measure-footnote">그림은 치수 위치를 안내하기 위한 예시예요.</p>
   </details>
 }

@@ -22,8 +22,8 @@ interface SwipeGesture {
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
- * 현재 착장과 양옆 착장의 위치를 실제 손가락 움직임에 맞춘다.
- * 사진과 캡션 이동량은 CSS 변수로 나누며, 이동 중 React 렌더링 대신 합성 변환만 갱신한다.
+ * 앞장 화보는 손가락을 따라 기울어지고 뒤쪽 화보는 덱 앞자리로 이동한다.
+ * 화면 이동량과 방향별 펼침 진행률을 CSS 변수로 갱신해 드래그 중 React 렌더링을 피한다.
  * 새 착장 ID는 이동을 마친 뒤 부모에 전달하므로 취소한 드래그나 데이터 추가 조회는 선택을 바꾸지 않는다.
  */
 export function useLookbookEditorialMotion({
@@ -37,17 +37,16 @@ export function useLookbookEditorialMotion({
   const neighbors = useRef({ previousId, nextId })
   const [idleVersion, setIdleVersion] = useState(0)
 
-  /** 드래그 이동량은 화면 폭 비율이며 사진·캡션에는 서로 다른 비율의 역방향 이동을 적용한다. */
+  /** 화면 폭 비율을 앞장 이동·회전 및 이전/다음 지면의 펼침 진행률로 전달한다. */
   const draw = useCallback((progress: number) => {
     drag.current = progress
     const style = stageRef.current?.style
     if (!style) return
     style.setProperty('--editorial-drag', `${progress * 100}%`)
-    style.setProperty('--editorial-image-drag', `${-progress * 14}%`)
-    style.setProperty('--editorial-caption-drag', `${-progress * 10}%`)
-    style.setProperty('--editorial-caption-current', String(Math.max(0, 1 - Math.abs(progress) * 1.3)))
-    style.setProperty('--editorial-caption-next', String(Math.min(1, Math.max(0, -progress * 1.5))))
-    style.setProperty('--editorial-caption-previous', String(Math.min(1, Math.max(0, progress * 1.5))))
+    style.setProperty('--editorial-rotation', `${progress * 12}deg`)
+    style.setProperty('--editorial-next-progress', String(Math.max(0, -progress)))
+    style.setProperty('--editorial-previous-progress', String(Math.max(0, progress)))
+    style.setProperty('--editorial-previous-visible', progress > 0 ? '1' : '0')
   }, [])
 
   const reset = useCallback(() => {

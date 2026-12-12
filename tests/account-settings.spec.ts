@@ -206,13 +206,17 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const expandedPreviewBox = (await preview.boundingBox())!
     const dimensions = profile.locator('summary').filter({ hasText: '상세 신체 치수' })
     await dimensions.click()
-    await expect(profile.getByText('입력란을 선택하면 미리보기에서 해당 부위가 강조돼요. 모르는 항목은 비워두세요.')).toBeVisible()
+    await expect(profile.getByText('그림에 표시된 위치를 참고해 입력하세요. 모르는 항목은 비워두어도 괜찮아요.')).toBeVisible()
     await expect(profile.locator('.profile-silhouette')).toHaveCount(1)
-    await expect(preview).toHaveAttribute('data-compact', 'true')
+    await expect(profile.locator('.style-profile-measure-guide')).toHaveCount(6)
+    expect(await preview.boundingBox()).toEqual(expandedPreviewBox)
+    await page.screenshot({ path: testInfo.outputPath('profile-expanded.png'), animations: 'disabled' })
+    const chestGuide = profile.locator('[data-guide-measurement="chestCircumferenceCm"] .profile-body-outline path').first()
+    const originalGuide = await chestGuide.getAttribute('d')
     await profile.getByLabel('가슴둘레', { exact: false }).fill('96')
     await expect(preview.locator('[data-measurement="chestCircumferenceCm"]')).toHaveAttribute('data-filled', 'true')
-    await expect(preview.locator('[data-measurement="chestCircumferenceCm"]')).toHaveAttribute('data-active', 'true')
-    await expect(preview.locator('.style-profile-active-measure')).toContainText('가슴둘레 96cm')
+    await expect(chestGuide).toHaveAttribute('d', originalGuide!)
+    await expect(profile.getByLabel('가슴둘레', { exact: true })).toBeFocused()
     await expect(dimensions).toContainText('1개 치수 입력됨')
     await expect(outline).not.toHaveAttribute('d', originalShape!)
     await expect(preview.locator('svg')).toHaveAttribute('data-geometry-animating', 'false')
@@ -224,15 +228,20 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await profile.getByLabel('인심', { exact: false }).fill('90')
     await expect(outline).not.toHaveAttribute('d', chestShape!)
     await expect(preview.locator('svg')).toHaveAttribute('data-geometry-animating', 'false')
-    await expect(preview.locator('[data-measurement="inseamCm"]')).toHaveAttribute('data-active', 'true')
-    await expect(preview.locator('.style-profile-active-measure')).toContainText('인심 90cm')
+    await expect(preview.locator('[data-measurement="inseamCm"]')).toHaveAttribute('data-filled', 'true')
+    await expect(profile.getByLabel('인심', { exact: true })).toHaveValue('90')
     await expect(profile.locator('.profile-silhouette')).toHaveCount(1)
     await profile.getByLabel('인심', { exact: false }).scrollIntoViewIfNeeded()
-    await expect(preview).toBeInViewport({ ratio: 1 })
-    const compactPreviewBox = (await preview.boundingBox())!
-    expect(Math.abs(compactPreviewBox.y - expandedPreviewBox.y)).toBeLessThanOrEqual(1)
-    if (viewport.width === 390) expect(compactPreviewBox.height).toBeLessThan(expandedPreviewBox.height)
+    const scrolledPreviewBox = (await preview.boundingBox())!
+    expect(scrolledPreviewBox.height).toBeCloseTo(expandedPreviewBox.height, 0)
+    expect(scrolledPreviewBox.y).toBeLessThan(expandedPreviewBox.y)
+    if (viewport.width === 390) await expect(preview).not.toBeInViewport()
     await expect(save).toBeInViewport({ ratio: 1 })
+    // 공간이 충분한 화면에서는 치수 제목부터 보여주며 입력값과 가이드가 함께 표시된다.
+    await profile.locator('.style-profile-scroll').evaluate(node => {
+      const details = node.querySelector('.style-profile-measurements')!
+      node.scrollTop += details.getBoundingClientRect().top - node.getBoundingClientRect().top - 8
+    })
     await page.screenshot({ path: testInfo.outputPath('profile-measurements.png'), animations: 'disabled' })
     await dimensions.click()
     await expect(profile.getByLabel('가슴둘레', { exact: false })).toBeHidden()
@@ -297,7 +306,7 @@ test('실루엣은 연속 치수 입력을 보간하고 동작 줄이기에서�
     return values
   })
   await expect(svg).toHaveAttribute('data-geometry-animating', 'false')
-  await expect(preview.locator('.style-profile-active-measure')).toContainText('허리둘레 120cm')
+  await expect(waistInput).toHaveValue('120')
   expect(new Set(samples).size).toBeGreaterThan(4)
   expect(samples.at(-1)!).toBeGreaterThan(samples[0])
   expect(samples.every((value, index) => index === 0 || value >= samples[index - 1] - .01)).toBe(true)
@@ -310,5 +319,36 @@ test('실루엣은 연속 치수 입력을 보간하고 동작 줄이기에서�
   })
   expect(reduced).toBe('false')
   await expect(svg).toHaveAttribute('data-geometry-animating', 'false')
-  await expect(preview.locator('.style-profile-active-measure')).toContainText('허리둘레 85cm')
+  await expect(waistInput).toHaveValue('85')
+})
+
+
+test('짧은 모바일 화면에서 치수를 열기 전후로 실루엣 크기와 스크롤 위치가 안정적이다', async ({ page, mockApi }) => {
+  void mockApi
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.goto('/settings/style-profile')
+  const profile = page.getByRole('dialog', { name: 'AI 룩북 프로필' })
+  const preview = profile.getByRole('region', { name: '입력 정보 미리보기' })
+  const scroller = profile.locator('.style-profile-scroll')
+  const dimensions = profile.locator('summary').filter({ hasText: '상세 신체 치수' })
+  await expect(preview).toBeVisible()
+  const initial = (await preview.boundingBox())!
+  for (const top of [16, 30, 8, 0]) {
+    await scroller.evaluate((node, scrollTop) => node.scrollTo({ top: scrollTop, behavior: 'instant' }), top)
+    await expect.poll(() => scroller.evaluate(node => node.scrollTop)).toBe(top)
+    const bounds = (await preview.boundingBox())!
+    expect(bounds.height).toBeCloseTo(initial.height, 0)
+    expect(bounds.y).toBeCloseTo(initial.y - top, 0)
+  }
+  await dimensions.scrollIntoViewIfNeeded()
+  const before = (await preview.boundingBox())!
+  const beforeScroll = await scroller.evaluate(node => node.scrollTop)
+  await dimensions.click()
+  await expect(profile.locator('.style-profile-measure-fields')).toBeVisible()
+  expect(await preview.boundingBox()).toEqual(before)
+  expect(await scroller.evaluate(node => node.scrollTop)).toBe(beforeScroll)
+  await profile.getByLabel('인심', { exact: true }).scrollIntoViewIfNeeded()
+  await expect(preview).not.toBeInViewport()
+  await expect(profile.getByRole('button', { name: '프로필 저장' })).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

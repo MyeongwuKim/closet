@@ -1,5 +1,5 @@
 import type { Season } from '@closet/types'
-import { Images } from 'lucide-react'
+import { Images, LayoutGrid } from 'lucide-react'
 import { CatalogSearchField } from '../../../components/CatalogSearchField'
 import { OptionPickerField, type OptionPickerItem } from '../../../components/OptionPickerField'
 import { SeasonFilter } from '../../../components/SeasonFilter'
@@ -14,14 +14,15 @@ interface LookbookArchiveFiltersProps {
   onSeasonChange: (season: Season | null) => void
   onStyleChange: (style: string) => void
   onSearchChange: (query: string) => void
-  onOpenGallery?: () => void
+  gallerySelected: boolean
+  onGalleryChange: (selected: boolean) => void
   galleryDisabled?: boolean
 }
 
-/** 코디북의 계절·스타일 조건과 검색을 유지하고, 같은 결과를 화보로 열도록 별도 동작을 제공한다. */
+/** 코디북의 계절·스타일 조건과 검색을 유지하고, 목록과 화보의 콘텐츠 보기 방식을 같은 위치에서 전환한다. */
 export function LookbookArchiveFilters({
   activeSeason, activeStyle, isSearchOpen, searchQuery, styleOptions,
-  onSeasonChange, onStyleChange, onSearchChange, onOpenGallery, galleryDisabled = false,
+  onSeasonChange, onStyleChange, onSearchChange, gallerySelected, onGalleryChange, galleryDisabled = false,
 }: LookbookArchiveFiltersProps) {
   return (
     <div className="lookbook-archive-filters">
@@ -38,15 +39,14 @@ export function LookbookArchiveFilters({
             showCompactLabel
           />
         </div>
-        {onOpenGallery && <button
-          className="lookbook-archive-gallery-button"
-          type="button"
-          onClick={onOpenGallery}
-          disabled={galleryDisabled}
-        >
-          <Images size={17} strokeWidth={1.6} aria-hidden="true" />
-          화보 보기
-        </button>}
+        <div className="lookbook-archive-view-switch" role="group" aria-label="코디북 보기 방식">
+          <button type="button" aria-label="목록 보기" aria-pressed={!gallerySelected} onClick={() => onGalleryChange(false)}>
+            <LayoutGrid size={15} strokeWidth={1.7} aria-hidden="true" /> 목록
+          </button>
+          <button type="button" aria-label="화보 보기" aria-pressed={gallerySelected} disabled={galleryDisabled} onClick={() => onGalleryChange(true)}>
+            <Images size={15} strokeWidth={1.7} aria-hidden="true" /> 화보
+          </button>
+        </div>
       </div>
       <CatalogSearchField
         isOpen={isSearchOpen}

@@ -67,8 +67,8 @@ export function WardrobeRediscoveryPage() {
         <div className="rediscovery-body min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <div className="rediscovery-content mx-auto w-full max-w-2xl pt-6 sm:pt-8">
             <div className="rediscovery-intro px-5 pb-5">
-              <h2 className="text-2xl font-semibold leading-9">다시 꺼내 입어볼까요?</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">이번 계절에 어울리는 옷 중<br className="sm:hidden" /> 최근 착용 기록이 없는 옷을 모았어요.</p>
+              <h2 className="text-2xl font-semibold leading-9">최근에 안 입은 옷</h2>
+              <p className="mt-2 text-sm leading-6 text-muted">이번 계절 옷 · 최근 30일간 착용 기록 없음</p>
             </div>
             {isPending ? <WardrobeRediscoverySkeleton />
               : isError ? <div className="rediscovery-message px-5 py-16 text-center"><p role="alert" className="text-sm text-muted">잊고 있던 옷을 불러오지 못했어요.</p><button type="button" onClick={retry} disabled={isRetrying} className="mt-5 min-h-11 rounded-xl border border-line bg-surface px-5 text-sm font-semibold disabled:opacity-50">{isRetrying ? '다시 불러오는 중…' : '다시 시도'}</button></div>

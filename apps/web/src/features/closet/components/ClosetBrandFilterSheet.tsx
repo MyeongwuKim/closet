@@ -176,7 +176,7 @@ export function ClosetBrandFilterSheet({ value, unbrandedOnly, isOpen, onChange,
               </div>
             ) : (
               <div className="brand-empty-result" data-visible={matchingBrands.length === 0} aria-hidden={matchingBrands.length > 0}>
-                <div><Search size={22} aria-hidden="true" /><p>{search.trim() ? '검색한 브랜드가 없어요.' : '옷에 브랜드를 등록하면 여기에 표시돼요.'}</p></div>
+                <div><Search size={22} aria-hidden="true" /><p>{search.trim() ? '검색한 브랜드가 없어요.' : '등록된 브랜드가 없어요.'}</p></div>
               </div>
             )}
           </div>

@@ -169,7 +169,7 @@ export function TodayOutfitRecommendationPopover({
               <Sparkles className="text-brand-secondary-ink" size={16} /> {mode === 'tomorrow' ? '내일 코디 추천' : 'AI 추천 코디'}
             </h2>
             <p className="mt-0.5 truncate text-[11px] text-muted">
-              {mode === 'tomorrow' ? '내일 입을 조합을 골라보세요.' : baseItem ? '선택한 옷에 어울리는 조합을 찾아요.' : '생각하기 귀찮을 때 추천받아보세요.'}
+              {baseItem ? '이 옷을 포함한 코디를 추천해요.' : '옷장에 등록한 옷으로 추천해요.'}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">

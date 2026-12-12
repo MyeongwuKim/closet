@@ -303,7 +303,7 @@ export function SharedWardrobePhotoInboxPage() {
                 : !inbox.error && <div className="grid justify-items-center py-14 text-center">
                   <ImagePlus size={32} strokeWidth={1.5} aria-hidden="true" className="text-accent" />
                   <h3 className="mt-4 text-lg font-bold">{inbox.supported ? '담아둔 사진이 없어요' : '공유 수집함을 사용할 수 없어요'}</h3>
-                  <p className="mt-2 max-w-xs text-sm leading-6 text-muted">{inbox.supported ? '다른 앱에서 이미지나 스크린샷을 공유하면 여기에 사진을 담을 수 있어요.' : '웨어룸 앱에서 공유 수집함을 확인해주세요.'}</p>
+                  <p className="mt-2 max-w-xs text-sm leading-6 text-muted">{inbox.supported ? '다른 앱에서 사진을 공유할 때 웨어룸을 선택하세요.' : '웨어룸 앱에서 공유 수집함을 열 수 있어요.'}</p>
                   <button type="button" onClick={closeInbox} className="mt-5 min-h-11 rounded-xl border border-line bg-surface px-5 text-sm font-bold text-accent">내 옷장 보기</button>
                 </div>}
           </div>

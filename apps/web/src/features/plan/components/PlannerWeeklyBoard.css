@@ -1,5 +1,5 @@
 .planner-week-editor-content { width: 100%; max-width: 680px; min-width: 0; }
-.planner-week-board-strip { position: sticky; top: 0; z-index: 4; background: var(--color-canvas); padding: 0 0 10px; }
+.planner-week-board-strip { background: var(--color-canvas); padding: 0 0 10px; }
 .planner-week-board-period { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 1px 7px; }
 .planner-week-board-period strong { font: 700 16px var(--font-editorial, Georgia); color: var(--color-ink); }
 .planner-week-board-period > span { color: var(--color-accent); font-weight: 650; font-size: 12px; white-space: nowrap; }
@@ -13,78 +13,35 @@
 .planner-week-day-visual[data-empty='true'] { border: 1px dashed var(--color-line); background: transparent; }
 .planner-week-day-visual img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; padding: 2px; }
 .planner-week-day-status { display: grid; place-items: center; color: var(--color-accent); font-size: 10px; line-height: 1; }
-.planner-week-day:focus-visible, .planner-week-deck button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
-.planner-week-day[data-assigned-now='true'] .planner-week-day-visual { animation: planner-week-arrive .3s var(--studio-ease); }
-@keyframes planner-week-arrive { from { opacity: .58; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
+.planner-week-day:focus-visible, .planner-week-outfit-tile button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.planner-week-day-pending { width: 5px; height: 5px; border-radius: 50%; background: var(--color-brand-secondary-ink); }
 
-.planner-week-deck { min-width: 0; }
-.planner-week-date-context { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 3px; }
-.planner-week-date-context h2 { font-size: 19px; font-weight: 750; line-height: 1.3; letter-spacing: -.03em; overflow-wrap: anywhere; }
-.planner-week-date-context p { font-size: 12px; color: var(--color-muted); margin-top: 3px; overflow-wrap: anywhere; }
-.planner-week-date-tools { display: flex; align-items: center; gap: 6px; flex: none; }
-.planner-week-list-toggle { display: flex; align-items: center; gap: 4px; min-height: 44px; white-space: nowrap; color: var(--color-accent); font-size: 12px; font-weight: 700; }
-.planner-week-list-toggle:disabled, .planner-week-deck-actions button:disabled { opacity: .4; }
-.planner-week-deck .planner-picker-filters { margin-block: 10px 7px; }
-.planner-week-deck-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; margin-top: 7px; }
-.planner-week-deck-status { display: flex; align-items: center; gap: 4px; color: var(--color-accent); font-size: 12px; font-weight: 650; }
-.planner-week-deck-actions { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--color-muted); }
-.planner-week-card-count { font-size: 11px; white-space: nowrap; }
-.planner-week-deck-actions button { display: grid; place-items: center; width: 44px; height: 44px; color: var(--color-muted); border-radius: 9px; }
-.planner-week-worn-message { display: flex; gap: 6px; align-items: flex-start; color: var(--color-muted); font-size: 12px; line-height: 1.5; margin-block: 12px; }
-.planner-week-worn-message svg { flex: none; color: var(--color-success); }
-/* 덱 뒤쪽 카드가 필터나 고정 하단 버튼과 겹치지 않도록 사진 영역 안에서만 움직인다. */
-.planner-week-stack-space { position: relative; isolation: isolate; overflow: hidden; padding: 40px 0 5px; }
-.planner-week-look-stack { width: min(calc(100% - 56px), 292px); height: clamp(238px, 36dvh, 304px); margin-inline: auto; overflow: visible; }
-.planner-week-look-card { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; gap: 7px; padding: 9px; border: 1px solid var(--color-line); border-radius: 14px; background: var(--color-surface); overflow: hidden; text-align: left; }
-.planner-week-look-stack > [data-top] .planner-week-look-card { border-color: var(--color-accent); }
-.planner-week-look-stack > :not([data-top]) .planner-week-look-caption { visibility: hidden; }
-.planner-week-look-stack img { object-fit: contain !important; }
-.planner-week-look-photo { position: relative; flex: 1; min-height: 98px; width: 100%; overflow: hidden; border-radius: 7px; background: var(--studio-photo); }
-.planner-week-look-photo > :first-child, .planner-week-look-visual { width: 100%; height: 100%; min-height: 0; }
-.planner-week-look-photo .outfit-item-compartment { background: transparent; min-height: 0; }
-.planner-week-look-photo > .plan-gallery-empty-visual { height: 100%; }
-.planner-week-look-ai { position: absolute; bottom: 5px; left: 5px; display: flex; gap: 3px; align-items: center; background: rgb(0 0 0 / .65); color: white; padding: 4px 6px; border-radius: 5px; font-size: 10px; }
-.planner-week-look-caption { display: flex; flex-direction: column; min-width: 0; gap: 3px; padding: 2px 3px 3px; }
-.planner-week-look-number { color: var(--color-accent); font: 12px var(--font-editorial, Georgia); }
-.planner-week-look-caption > strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 17px; font-weight: 700; line-height: 1.25; overflow: hidden; overflow-wrap: anywhere; }
-.planner-week-look-meta { font-size: 12px; color: var(--color-muted); }
-.planner-week-look-caption > span[title] { margin-top: 1px; font-size: 11px; }
-.planner-week-stack-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: min(calc(100% - 56px), 292px); margin: 4px auto 10px; }
-.planner-week-stack-controls button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-accent); }
-.planner-week-stack-controls button:disabled { opacity: .35; }
-.planner-week-stack-controls > div { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; gap: 2px; }
-.planner-week-stack-controls strong { font: 700 15px var(--font-editorial, Georgia); font-variant-numeric: tabular-nums; }
-.planner-week-stack-controls small { font-size: 11px; color: var(--color-muted); text-align: center; }
-.planner-week-single-card { width: min(calc(100% - 40px), 292px); height: clamp(238px, 36dvh, 304px); margin: 12px auto 16px; }
-.planner-week-look-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; padding-bottom: 12px; }
-.planner-week-look-list-item { position: relative; min-width: 0; text-align: left; border: 1px solid var(--color-line); border-radius: 10px; overflow: hidden; background: var(--color-surface); }
-.planner-week-look-list-item[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-sage); }
-.planner-week-look-list-item .planner-week-look-card { border: 0; background: transparent; border-radius: 0; padding: 6px; gap: 5px; }
-.planner-week-look-list-item .planner-week-look-photo { flex: none; height: 138px; min-height: 0; }
-.planner-week-look-list-item .planner-week-look-caption > strong { font-size: 13px; }
-.planner-week-look-list-item .planner-week-look-number { display: none; }
-.planner-week-list-selected { position: absolute; top: 11px; right: 11px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--color-accent); color: white; }
-.planner-week-list-assigned { display: block; font-size: 10px; color: var(--color-accent); padding: 0 8px 8px; }
+/* 선택일 요약은 언제나 같은 두 줄을 차지한다. 저장된 코디를 후보 그리드 앞에 끼워 넣지 않는다. */
+.planner-week-target { min-height: 65px; display: flex; align-items: center; gap: 8px; }
+.planner-week-outfit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-bottom: 8px; }
+.planner-week-outfit-tile { position: relative; min-width: 0; border: 1px solid var(--color-line); border-radius: 9px; background: var(--color-surface); }
+.planner-week-outfit-tile[data-selected='true'] { border-color: var(--color-accent); background: var(--color-sage); }
+.planner-week-outfit-pick { display: grid; width: 100%; min-width: 0; gap: 4px; text-align: left; padding: 4px; border-radius: 8px; }
+.planner-week-outfit-pick:disabled { cursor: default; }
+.planner-week-outfit-pick > strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 22px; padding-inline: 2px; }
+.planner-week-outfit-thumb { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; height: clamp(66px, 23vw, 92px); border-radius: 5px; background: var(--studio-photo); }
+.planner-week-outfit-thumb > :first-child { width: 100%; height: 100%; min-height: 0; }
+.planner-week-outfit-thumb .outfit-items-box { padding: 3px; gap: 2px; }
+.planner-week-outfit-thumb .outfit-item-compartment { background: transparent; min-height: 0; }
+.planner-week-outfit-thumb .outfit-item-compartment > img, .planner-week-outfit-thumb .outfit-item-compartment > .catalog-image > img { padding: 1px; }
+.planner-week-outfit-thumb .outfit-item-compartment > svg { max-width: 80%; max-height: 80%; }
+.planner-week-outfit-info { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: start end; padding: 6px; border-radius: 6px; }
+.planner-week-outfit-info > span { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; border: 1px solid var(--color-line); background: var(--color-surface); }
+.planner-week-composition-dialog { position: fixed; inset: auto 0 0; width: min(100%, 440px); margin: 0 auto; padding: 0; max-height: min(85dvh, 640px); max-width: none; }
+.planner-week-composition-panel { display: flex; flex-direction: column; max-height: min(85dvh, 640px); background: var(--color-surface); border: 1px solid var(--color-line); border-radius: 20px 20px 0 0; }
 @media (min-width: 768px) {
   .planner-week-board-days { gap: 8px; }
   .planner-week-day { grid-template-rows: 15px 23px 36px 15px; }
-  .planner-week-single-card, .planner-week-look-stack, .planner-week-stack-controls { width: min(calc(100% - 70px), 400px); }
-  .planner-week-single-card, .planner-week-look-stack { height: clamp(270px, 36dvh, 340px); }
-  .planner-week-look-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .planner-week-look-list-item .planner-week-look-photo { height: 164px; }
-}
-@media (max-width: 370px) {
-  .planner-week-date-context { flex-wrap: wrap; }
-  .planner-week-date-tools { margin-left: auto; }
+  .planner-week-outfit-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .planner-week-outfit-thumb { height: 116px; }
+  .planner-week-outfit-pick > strong { font-size: 13px; }
 }
 @media (max-width: 350px) {
   .planner-week-board-days { grid-template-columns: repeat(7, minmax(44px, 1fr)); overflow-x: auto; scrollbar-width: none; }
   .planner-week-board-days::-webkit-scrollbar { display: none; }
-}
-@media (max-height: 680px) {
-  .planner-week-stack-space { padding-top: 40px; }
-  .planner-week-look-stack, .planner-week-single-card { height: 236px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .planner-week-day[data-assigned-now='true'] .planner-week-day-visual { animation: none; }
 }

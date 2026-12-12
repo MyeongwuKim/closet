@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react'
 import type { WeatherSnapshot } from '@closet/types'
 import type { IconHandle } from '@animateicons/react'
 import { HistoryIcon } from '@animateicons/react/lucide/history-icon'
-import { SparklesIcon } from '@animateicons/react/lucide/sparkles-icon'
+import './OutfitRecommendationActions.css'
 import { useKoreaPlannerToday } from '../hooks/useKoreaPlannerToday'
 import { RecommendationHistoryDialog } from './today-outfit-recommendation/RecommendationHistoryDialog'
 import { TodayOutfitRecommendationPopover } from './today-outfit-recommendation/TodayOutfitRecommendationPopover'
@@ -23,7 +23,6 @@ export function OutfitRecommendationActions({ placement = 'floating', showHistor
   const [isRecommendationOpen, setIsRecommendationOpen] = useState(false)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const historyIconRef = useRef<IconHandle>(null)
-  const recommendationIconRef = useRef<IconHandle>(null)
   const today = useKoreaPlannerToday()
   const date = tomorrowDate ?? today
   const inHeader = placement === 'header'
@@ -50,21 +49,20 @@ export function OutfitRecommendationActions({ placement = 'floating', showHistor
         </button>}
         {showRecommendation && <button
           type="button"
-          onMouseEnter={() => recommendationIconRef.current?.startAnimation()} onMouseLeave={() => recommendationIconRef.current?.stopAnimation()}
-          onClick={() => { recommendationIconRef.current?.startAnimation(); setIsRecommendationOpen((current) => !current) }}
-          className={isDecision ? 'today-decision-button' : `flex items-center justify-center rounded-full bg-brand-secondary text-ink transition hover:bg-brand-secondary-soft ${inHeader ? 'h-10 gap-1.5 px-3' : 'size-12 shadow-lg shadow-ink/15 md:w-auto md:gap-2 md:px-4'}`}
-          data-change={isDecision && isChange || undefined}
+          onClick={() => setIsRecommendationOpen(current => !current)}
+          className={isDecision ? 'ai-recommendation-button today-decision-button' : `ai-recommendation-button rounded-full ${inHeader ? 'min-h-11 gap-1.5 px-3' : 'size-12 md:w-auto md:gap-2 md:px-4'}`}
           aria-label={tomorrowDate ? "내일 코디 추천" : isDecision && isChange ? "AI 코디 변경" : "AI 코디 추천"}
           aria-expanded={isRecommendationOpen}
           aria-haspopup="dialog"
         >
-          {isDecision ? <>
-            <Sparkles size={18} aria-hidden="true" />
+          <Sparkles size={inHeader ? 17 : 18} aria-hidden="true" />
+          {isDecision ? (
             <span>{isChange ? 'AI로 변경' : tomorrowDate ? '내일 코디 추천' : 'AI 코디 추천'}</span>
-          </> : <><SparklesIcon ref={recommendationIconRef} size={inHeader ? 17 : 19} duration={0.75} aria-hidden="true" />
-            <span className={inHeader ? 'text-[11px] font-medium' : 'hidden text-xs font-medium md:inline'}>
+          ) : (
+            <span className={inHeader ? 'text-xs' : 'hidden text-xs md:inline'}>
               {inHeader ? 'AI 추천' : 'AI 코디'}
-            </span></>}
+            </span>
+          )}
         </button>}
       </div>}
 

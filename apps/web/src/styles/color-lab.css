@@ -544,12 +544,9 @@
 .plan-gallery-card-actions .decision-option > svg { flex-shrink: 0; color: var(--color-accent); }
 .plan-decision-status { padding: 10px; font-size: 12px; color: var(--color-muted); text-align: center; }
 .plan-gallery-card-actions .today-decision-action { margin: 0; }
-.plan-gallery-card-actions .today-decision-action .today-decision-button {
-  justify-content: center; min-height: 44px; gap: 8px; padding: 9px 12px; border: 1px solid var(--color-line); border-radius: 10px;
-  background: var(--color-brand-secondary-soft); border-color: var(--color-brand-secondary-soft); color: var(--color-brand-secondary-ink); font-size: 13px; font-weight: 650;
+.plan-gallery-card-actions .today-decision-button {
+  min-height: 44px; gap: 8px; padding: 9px 12px; border-radius: 10px; font-size: 13px;
 }
-.plan-gallery-card-actions .today-decision-button[data-change='true'] { margin-left: auto; width: auto; padding-inline: 2px; border: 0; background: transparent; color: var(--color-brand-secondary-ink); font-size: 12px; }
-.plan-gallery-card-actions .today-decision-button > svg { color: var(--color-brand-secondary-ink); }
 /* 착장과 구분되는 선택일의 보조 탐색 영역. 기존 카드의 초점을 유지한다. */
 .plan-gallery-toolbar .plan-date-history-action { width: 100%; min-width: 0; }
 .plan-date-history-entry {

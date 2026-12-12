@@ -68,18 +68,44 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await page.screenshot({ path: testInfo.outputPath('lookbook-masonry.png'), animations: 'disabled' })
 
     const open = page.getByRole('button', { name: '화보 보기', exact: true })
+    const list = page.getByRole('button', { name: '목록 보기', exact: true })
+    const modeSwitch = page.getByRole('group', { name: '코디북 보기 방식' })
+    const switchBounds = await modeSwitch.boundingBox()
+    const seasonBounds = await season.boundingBox()
+    await expect(list).toHaveAttribute('aria-pressed', 'true')
     await open.click()
-    const gallery = page.getByRole('dialog', { name: '코디북 화보' })
+    await expect(open).toHaveAttribute('aria-pressed', 'true')
+    expect(await modeSwitch.boundingBox()).toEqual(switchBounds)
+    expect(await season.boundingBox()).toEqual(seasonBounds)
+    await expect(season).toBeChecked()
+    const gallery = page.getByRole('region', { name: '코디북 화보' })
     const active = gallery.locator('.lookbook-editorial-slide[data-offset="0"]')
     await expect(active).toHaveAttribute('data-outfit-id', first.id)
+    await expect(gallery.locator('.lookbook-editorial-back-sheet')).toBeVisible()
+    await expect(page.getByRole('button', { name: '코디북 필터', exact: true })).toBeVisible()
     await expect(active.getByRole('img', { name: `${first.name} AI 룩북 이미지` })).toBeVisible()
     await expect(gallery.getByRole('progressbar', { name: '화보 진행' })).toHaveAttribute('aria-valuenow', '1')
     await expect(gallery.getByRole('button', { name: '이전 코디', exact: true })).toBeDisabled()
     const stage = gallery.locator('.lookbook-editorial-stage')
     const bounds = (await stage.boundingBox())!
+    const assignBounds = (await gallery.getByRole('button', { name: '플래너에 담기', exact: true }).boundingBox())!
+    const regionBounds = (await page.getByRole('region', { name: '코디북 화보 탐색', exact: true }).boundingBox())!
+    expect(assignBounds.y + assignBounds.height).toBeLessThanOrEqual(regionBounds.y + regionBounds.height)
+    await expect.poll(() => page.getByRole('region', { name: '코디북 화보 탐색', exact: true }).evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1)
+    // 살짝 밀고 놓으면 원래 지면으로 돌아온다. 모션 축소 설정에서도 선택은 유지한다.
+    await page.mouse.move(bounds.x + bounds.width * .6, bounds.y + bounds.height * .5)
+    await page.mouse.down()
+    await page.mouse.move(bounds.x + bounds.width * .56, bounds.y + bounds.height * .5, { steps: 4 })
+    await page.mouse.up()
+    await expect(stage).not.toHaveAttribute('data-moving', 'true')
+    await expect(active).toHaveAttribute('data-outfit-id', first.id)
     await page.mouse.move(bounds.x + bounds.width * .73, bounds.y + bounds.height * .5)
     await page.mouse.down()
     await page.mouse.move(bounds.x + bounds.width * .25, bounds.y + bounds.height * .5, { steps: 10 })
+    if (viewport.width === 390) {
+      await expect(stage).toHaveAttribute('data-moving', 'true')
+      expect(await stage.evaluate(element => element.style.getPropertyValue('--editorial-rotation'))).not.toBe('0deg')
+    }
     await page.mouse.up()
     await expect(active).toHaveAttribute('data-outfit-id', second.id)
     await expect(gallery.getByRole('progressbar', { name: '화보 진행' })).toHaveAttribute('aria-valuenow', '2')
@@ -96,9 +122,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(detail).toHaveCount(0)
     await expect(active).toHaveAttribute('data-outfit-id', second.id)
     await expect(gallery.getByRole('button', { name: '상세 보기', exact: true })).toBeFocused()
-    await gallery.getByRole('button', { name: '목록 보기', exact: true }).click()
+    await list.click()
     await expect(gallery).toHaveCount(0)
-    await expect(open).toBeFocused()
+    await expect(list).toBeFocused()
+    await expect(list).toHaveAttribute('aria-pressed', 'true')
+    expect(await modeSwitch.boundingBox()).toEqual(switchBounds)
     await expect(season).toBeChecked()
     await expect(page.getByRole('button', { name: '스타일 캐주얼', exact: true })).toBeVisible()
     await expect(cards).toHaveCount(3)
@@ -118,6 +146,15 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(active).toHaveAttribute('data-outfit-id', 'look-archived')
     await expect(gallery.getByRole('button', { name: '플래너에 담기', exact: true })).toBeDisabled()
     expect(mockApi.operations).not.toContain('SetPlannerEntry')
+
+    await expect(gallery.locator('.lookbook-editorial-back-sheet')).toHaveCount(0)
+    // 화보에서도 공통 상단 필터를 바꿀 수 있고 결과가 없는 상태에서 목록으로 복귀할 수 있다.
+    const summer = page.getByRole('radiogroup', { name: '계절 필터' }).getByRole('radio', { name: '여름' })
+    await summer.click()
+    await expect(page.getByRole('heading', { name: '여름 코디가 없어요' })).toBeVisible()
+    await expect(open).toHaveAttribute('aria-pressed', 'true')
+    await season.click()
+    await expect(active).toHaveAttribute('data-outfit-id', 'look-archived')
 
     if (viewport.width === 1440) {
       // 기존 날짜 선택 다이얼로그의 실제 저장 경로를 그대로 사용한다.
@@ -165,7 +202,7 @@ test('화보에서 다음 페이지를 가져올 때 현재 코디를 유지하�
   try {
     await page.goto('/lookbook')
     await page.getByRole('button', { name: '화보 보기', exact: true }).click()
-    const gallery = page.getByRole('dialog', { name: '코디북 화보' })
+    const gallery = page.getByRole('region', { name: '코디북 화보' })
     const active = gallery.locator('.lookbook-editorial-slide[data-offset="0"]')
     for (let position = 1; position <= 7; position++) {
       await expect(active).toHaveAttribute('data-outfit-id', `page-look-${position}`)
@@ -187,4 +224,23 @@ test('화보에서 다음 페이지를 가져올 때 현재 코디를 유지하�
   } finally {
     release()
   }
+})
+
+
+test('목록과 화보를 전환해도 같은 필터의 목록 스크롤 위치를 복원한다', async ({ page, mockApi }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  mockApi.outfits = Array.from({ length: 10 }, (_, index) => createOutfit({ id: `scroll-look-${index}`, name: `저장 코디 ${index + 1}` }))
+  await page.goto('/lookbook')
+  const region = page.getByRole('region', { name: '코디북 목록', exact: true })
+  await expect(region.locator('[data-outfit-id]')).toHaveCount(10)
+  await expect.poll(() => region.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(160)
+  await region.evaluate(element => element.scrollTo({ top: 160, behavior: 'instant' }))
+  await expect.poll(() => region.evaluate(element => element.scrollTop)).toBe(160)
+  await page.getByRole('button', { name: '화보 보기', exact: true }).click()
+  const galleryRegion = page.getByRole('region', { name: '코디북 화보 탐색', exact: true })
+  await expect(galleryRegion.getByRole('region', { name: '코디북 화보', exact: true })).toBeVisible()
+  await expect.poll(() => galleryRegion.evaluate(element => element.scrollTop)).toBe(0)
+  await page.getByRole('button', { name: '목록 보기', exact: true }).click()
+  await expect.poll(() => region.evaluate(element => element.scrollTop)).toBe(160)
 })

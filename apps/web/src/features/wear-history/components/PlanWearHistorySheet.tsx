@@ -77,7 +77,7 @@ export function PlanWearHistorySheet({ date, from, temperature, temperaturePendi
             <button type="button" onClick={() => void history.refetch()} className="mt-3 min-h-11 rounded-xl border border-line px-5 text-sm font-semibold">다시 불러오기</button>
           </div> : groups.length === 0 ? <div className="py-8 text-center">
             <p className="text-sm font-semibold">{filter.temperature !== null ? '비슷한 기온에 입었던 코디가 없어요.' : '아직 착용 기록이 없어요.'}</p>
-            <p className="mt-2 text-xs text-muted">입었어요로 기록한 코디가 여기에 모여요.</p>
+            {filter.temperature === null && <p className="mt-2 text-xs text-muted">플래너에서 ‘입었어요’를 누르면 착용 기록이 남아요.</p>}
           </div> : <>
             <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">{groups.map((group) => <WearHistoryCard key={group.id} group={group} onOpen={() => {
               selectedButtonRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null

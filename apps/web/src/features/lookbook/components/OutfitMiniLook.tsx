@@ -8,7 +8,7 @@ export function OutfitMiniLook({ items }: { items: WardrobeItem[] }) {
       <div className="outfit-picker-mini-look__heading"><span>YOUR LOOK</span><strong>현재 착장</strong><small>{items.length}개</small></div>
       <div className="outfit-picker-mini-look__rail">
         {items.map((item) => <div key={item.id} title={item.name}><ClosetItemVisual item={item} compact /></div>)}
-        {!items.length && <p>옷을 고르면 여기에 차곡차곡 담겨요.</p>}
+        {!items.length && <p>선택한 옷이 없어요.</p>}
       </div>
     </section>
   )

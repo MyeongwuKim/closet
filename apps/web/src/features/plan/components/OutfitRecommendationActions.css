@@ -1,0 +1,67 @@
+.ai-recommendation-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(115deg, #d99380, #995642 55%, #edb696);
+  color: #fffaf3;
+  font-weight: 650;
+  box-shadow: 0 3px 8px rgb(108 52 38 / 16%);
+}
+
+/* 빛은 안쪽 배경 뒤로 지나가며 테두리에서만 보인다. */
+.ai-recommendation-button::before,
+.ai-recommendation-button::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.ai-recommendation-button::before {
+  inset: 0;
+  background: linear-gradient(112deg, transparent 25%, #ffce99 44%, #fffbe0 50%, #ffce99 56%, transparent 75%);
+}
+
+.ai-recommendation-button::after {
+  inset: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(115deg, #492c2b, #793d37 65%, #914737);
+}
+
+.ai-recommendation-button > svg {
+  flex-shrink: 0;
+  color: #ffda9f;
+  fill: currentColor;
+}
+
+.ai-recommendation-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.ai-recommendation-button:active::after {
+  background: #492c2b;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ai-recommendation-button[aria-expanded='false']::before {
+    animation: recommendation-glint 4.8s ease-in-out infinite alternate;
+  }
+
+  .ai-recommendation-button[aria-expanded='false'] > svg {
+    animation: recommendation-twinkle 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes recommendation-glint {
+  from { transform: translateX(-58%); }
+  to { transform: translateX(58%); }
+}
+
+@keyframes recommendation-twinkle {
+  0%, 100% { transform: scale(.94) rotate(-5deg); }
+  50% { transform: scale(1.1) rotate(6deg); color: #fff3ca; }
+}

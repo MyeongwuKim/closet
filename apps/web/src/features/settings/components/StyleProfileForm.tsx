@@ -36,9 +36,6 @@ export function StyleProfileForm({ initialProfile }: StyleProfileFormProps) {
     shoulderWidthCm: initialProfile.shoulderWidthCm,
     inseamCm: initialProfile.inseamCm,
   })
-  const [detailsOpen, setDetailsOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
-  const [activeMeasurement, setActiveMeasurement] = useState<DetailedBodyKey | null>(null)
   const [preferredFit, setPreferredFit] = useState(
     initialProfile.preferredFit,
   )
@@ -126,12 +123,11 @@ export function StyleProfileForm({ initialProfile }: StyleProfileFormProps) {
 
   return <>
     <form onSubmit={saveProfile} className="style-profile-form" inert={blocker.state === 'blocked'}>
-      <div className="style-profile-body">
-        <div className="style-profile-preview-dock">
-          <StyleProfilePreview gender={gender} bodyBuild={bodyBuild} heightCm={heightCm} weightKg={weightKg} measurements={bodyMeasurements}
-            compact={detailsOpen || scrolled} activeMeasurement={activeMeasurement} />
-        </div>
-        <div className="style-profile-scroll" onScroll={event => setScrolled(event.currentTarget.scrollTop > 12)}>
+      <div className="style-profile-scroll">
+        <div className="style-profile-body">
+          <div className="style-profile-preview-dock">
+            <StyleProfilePreview gender={gender} bodyBuild={bodyBuild} heightCm={heightCm} weightKg={weightKg} measurements={bodyMeasurements} />
+          </div>
           <div className="style-profile-content">
 
             <fieldset className="style-profile-basics">
@@ -164,7 +160,7 @@ export function StyleProfileForm({ initialProfile }: StyleProfileFormProps) {
               </div>
             </fieldset>
 
-            <StyleProfileMeasurements measurements={bodyMeasurements} onOpenChange={setDetailsOpen} onActiveMeasurement={setActiveMeasurement}
+            <StyleProfileMeasurements measurements={bodyMeasurements}
               onChange={(key, value) => setBodyMeasurements(current => ({ ...current, [key]: value }))} />
             <StyleProfileFitSelector value={preferredFit} onChange={setPreferredFit} />
           </div>

@@ -2,22 +2,19 @@ import { useMemo } from 'react'
 import type { BodyBuild, Gender, PreferredFit } from '../stores/useStyleProfileStore'
 import { bodyBuildOptions, detailedBodyFields, genderOptions, validMeasurement, type BodyMeasurements, type DetailedBodyKey } from '../utils/styleProfileFields'
 
-import { profileSilhouetteGeometry } from '../utils/profileSilhouetteGeometry'
+import { profileSilhouetteGeometry, type ProfileSilhouetteGeometry } from '../utils/profileSilhouetteGeometry'
 import { useAnimatedProfileGeometry } from '../hooks/useAnimatedProfileGeometry'
 
 interface SilhouetteProps {
   bodyBuild: BodyBuild | null
   measurements: BodyMeasurements
   height?: number | null
-  activeMeasurement?: DetailedBodyKey | null
 }
 
-/** 선택한 체형과 유효한 입력 치수의 상대적인 비율을 제한된 옷 입은 도식으로 표현한다. */
-export function ProfileSilhouette({ bodyBuild, measurements, height, activeMeasurement }: SilhouetteProps) {
+/** 입력값에 따라 움직이는 미리보기와 고정 측정 가이드에 같은 참고 도식 좌표를 사용한다. */
+function silhouetteDrawing(geometry: ProfileSilhouetteGeometry) {
   const mid = 68
-  const target = useMemo(() => profileSilhouetteGeometry(bodyBuild, measurements, height), [bodyBuild, measurements, height])
-  const { geometry, animating } = useAnimatedProfileGeometry(target)
-  const { shoulder, chest, waist, hip, thigh, verticalScale, waistY, hipY, crotchY, thighY, kneeY } = geometry
+  const { shoulder, chest, waist, hip, thigh, waistY, hipY, crotchY, thighY, kneeY } = geometry
   const arm = Math.max(shoulder, chest, waist) + 14
   const thighOuter = 3 + thigh * 2
   const ankle = Math.max(8, Math.min(13, thigh + 2))
@@ -41,6 +38,15 @@ export function ProfileSilhouette({ bodyBuild, measurements, height, activeMeasu
     { key: 'thighCircumferenceCm', x1: x(-thighOuter + 1), x2: x(-2), y1: thighY, y2: thighY },
     { key: 'inseamCm', x1: x(2), x2: x(6), y1: crotchY, y2: 155 },
   ]
+  return { outline, markers, hipLine: `M${x(-hip)} ${hipY}H${x(hip)}` }
+}
+
+/** 선택한 체형과 유효한 입력 치수의 상대적인 비율을 제한된 옷 입은 도식으로 표현한다. */
+export function ProfileSilhouette({ bodyBuild, measurements, height }: SilhouetteProps) {
+  const target = useMemo(() => profileSilhouetteGeometry(bodyBuild, measurements, height), [bodyBuild, measurements, height])
+  const { geometry, animating } = useAnimatedProfileGeometry(target)
+  const { outline, markers, hipLine } = silhouetteDrawing(geometry)
+  const { verticalScale } = geometry
   return <svg viewBox="0 -16 128 188" className="profile-silhouette" aria-hidden="true" data-body-build={bodyBuild ?? 'unspecified'} data-geometry-animating={animating}>
     <g data-profile-proportions="" transform={`translate(0 ${160 * (1 - verticalScale)}) scale(1 ${verticalScale})`}>
       <g className="profile-height-guide">
@@ -48,17 +54,49 @@ export function ProfileSilhouette({ bodyBuild, measurements, height, activeMeasu
         {height != null && <text x="7" y="83" textAnchor="middle" transform="rotate(-90 7 83)">{height}cm</text>}
       </g>
       <g className="profile-body-outline">
-        <ellipse cx={mid} cy="17" rx="11" ry="14" />
+        <ellipse cx="68" cy="17" rx="11" ry="14" />
         <path d={outline} data-silhouette-outline="" />
-        <path d={`M${x(-hip)} ${hipY}H${x(hip)}`} fill="none" />
+        <path d={hipLine} fill="none" />
       </g>
       {markers.map(marker => {
         const field = detailedBodyFields.find(entry => entry.key === marker.key)!
         const value = validMeasurement(measurements[marker.key], field.min, field.max)
-        return <g key={marker.key} className="profile-measure-marker" data-measurement={marker.key} data-filled={value !== null} data-active={activeMeasurement === marker.key}>
+        return <g key={marker.key} className="profile-measure-marker" data-measurement={marker.key} data-filled={value !== null}>
           <line x1={marker.x1} x2={marker.x2} y1={marker.y1} y2={marker.y2} />
         </g>
       })}
+    </g>
+  </svg>
+}
+
+const guideGeometry = profileSilhouetteGeometry('average', {
+  chestCircumferenceCm: '', waistCircumferenceCm: '', hipCircumferenceCm: '', thighCircumferenceCm: '', shoulderWidthCm: '', inseamCm: '',
+})
+const guideDrawing = silhouetteDrawing(guideGeometry)
+const guideViewBoxes: Record<DetailedBodyKey, string> = {
+  chestCircumferenceCm: '24 31 88 59',
+  waistCircumferenceCm: '30 57 76 56',
+  hipCircumferenceCm: '32 74 72 48',
+  thighCircumferenceCm: '31 91 74 53',
+  shoulderWidthCm: '19 8 98 78',
+  inseamCm: '33 92 72 70',
+}
+
+/** 치수의 위치를 알려주는 고정 도식이다. 사용자의 입력값이나 실제 체형을 역산하지 않는다. */
+export function StyleProfileMeasurementGuide({ measurement }: { measurement: DetailedBodyKey }) {
+  const marker = guideDrawing.markers.find(({ key }) => key === measurement)!
+  const isLength = measurement === 'shoulderWidthCm' || measurement === 'inseamCm'
+  return <svg viewBox={guideViewBoxes[measurement]} className="style-profile-measure-guide" aria-hidden="true" data-guide-measurement={measurement}>
+    <g className="profile-body-outline">
+      <ellipse cx="68" cy="17" rx="11" ry="14" />
+      <path d={guideDrawing.outline} />
+      <path d={guideDrawing.hipLine} fill="none" />
+    </g>
+    <g className="style-profile-guide-line" data-length={isLength}>
+      <line x1={marker.x1} x2={marker.x2} y1={marker.y1} y2={marker.y2} />
+      {isLength && (measurement === 'shoulderWidthCm' ? <>
+        <path d={`M${marker.x1} ${marker.y1 - 4}v8M${marker.x2} ${marker.y2 - 4}v8`} />
+      </> : <path d={`M${marker.x1 - 4} ${marker.y1}h8M${marker.x2 - 4} ${marker.y2}h8`} />)}
     </g>
   </svg>
 }
@@ -69,12 +107,10 @@ interface PreviewProps {
   heightCm: string
   weightKg: string
   measurements: BodyMeasurements
-  compact: boolean
-  activeMeasurement: DetailedBodyKey | null
 }
 
 /** 폼에 입력한 값을 즉시 읽어 보여주되 비어 있는 값이나 범위 밖 값은 만들어 내지 않는다. */
-export function StyleProfilePreview({ gender, bodyBuild, heightCm, weightKg, measurements, compact, activeMeasurement }: PreviewProps) {
+export function StyleProfilePreview({ gender, bodyBuild, heightCm, weightKg, measurements }: PreviewProps) {
   const height = validMeasurement(heightCm, 100, 250)
   const weight = validMeasurement(weightKg, 30, 250)
   const bodyLabel = bodyBuildOptions.find(option => option.value === bodyBuild)?.label
@@ -82,19 +118,14 @@ export function StyleProfilePreview({ gender, bodyBuild, heightCm, weightKg, mea
   const summary = [height !== null ? `${height}cm` : null, bodyLabel ? `${bodyLabel} 체형` : null].filter(Boolean).join(' · ')
   const secondary = [genderLabel, weight !== null ? `${weight}kg` : null].filter(Boolean).join(' · ')
 
-  const activeField = detailedBodyFields.find(field => field.key === activeMeasurement)
-  const activeRaw = activeField ? measurements[activeField.key] : ''
-  const activeValue = activeField ? validMeasurement(activeRaw, activeField.min, activeField.max) : null
-
-  return <section className="style-profile-preview" data-compact={compact} aria-label="입력 정보 미리보기">
+  return <section className="style-profile-preview" aria-label="입력 정보 미리보기">
     <div className="style-profile-preview-copy">
       <h2>입력 정보 미리보기</h2>
       <strong>{summary || '아직 입력한 체형·키 정보가 없어요'}</strong>
       {secondary && <p className="style-profile-preview-values">{secondary}</p>}
-      {activeField && <p className="style-profile-active-measure"><strong>{activeField.label}</strong> <span>{activeValue !== null ? `${activeValue}cm` : activeRaw ? '범위를 확인해주세요' : '입력 중'}</span></p>}
       <p className="style-profile-illustration-note">입력한 치수에 따라 예시 비율이 달라져요. 실제 체형이나 피팅 결과는 아니에요.</p>
     </div>
-    <ProfileSilhouette bodyBuild={bodyBuild} measurements={measurements} height={height} activeMeasurement={activeMeasurement} />
+    <ProfileSilhouette bodyBuild={bodyBuild} measurements={measurements} height={height} />
   </section>
 }
 

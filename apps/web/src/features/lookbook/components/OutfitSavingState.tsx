@@ -15,7 +15,6 @@ export function OutfitSavingState({ isPersisting }: OutfitSavingStateProps) {
       role="status"
       aria-live="polite"
     >
-      <p className="text-[10px] tracking-[.16em] text-muted">MY OUTFIT SHELF</p>
       <svg
         viewBox="0 0 300 230"
         className="lookbook-folding-scene mt-4 w-full max-w-72"
@@ -49,13 +48,8 @@ export function OutfitSavingState({ isPersisting }: OutfitSavingStateProps) {
         </g>
       </svg>
       <h3 className="mt-4 text-base font-semibold tracking-[-.025em]">
-        {isPersisting ? '한 벌을 차곡차곡 넣고 있어요' : '저장할 코디를 확인하고 있어요'}
+        {isPersisting ? '코디 저장 중…' : '최근 착용 기록 확인 중…'}
       </h3>
-      <p className="mt-2 max-w-60 text-xs leading-6 text-muted">
-        {isPersisting
-          ? '고른 옷과 코디 이름을 함께 저장하고 있어요.'
-          : '최근 착용 기록을 확인하고 있어요.'}
-      </p>
     </div>
   )
 }

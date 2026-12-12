@@ -1,9 +1,9 @@
-/* 하나의 참고 실루엣을 스크롤 본문과 분리해 입력 중에도 보이게 한다. */
+/* 전체 참고 실루엣과 입력 영역을 같은 스크롤에 두고, 저장 버튼만 하단에 유지한다. */
 .style-profile-form { display: flex; min-height: 0; flex: 1; flex-direction: column; }
-.style-profile-body { display: flex; min-height: 0; flex: 1; flex-direction: column; }
-.style-profile-preview-dock { flex-shrink: 0; width: 100%; max-width: 42rem; margin-inline: auto; padding: 14px 20px 12px; }
+.style-profile-body { display: flex; min-width: 0; width: 100%; max-width: 42rem; margin-inline: auto; flex-direction: column; }
+.style-profile-preview-dock { width: 100%; padding: 14px 20px 12px; }
 .style-profile-scroll { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 8px; }
-.style-profile-content { display: grid; min-width: 0; max-width: 42rem; margin-inline: auto; gap: 12px; padding: 0 20px 16px; }
+.style-profile-content { display: grid; min-width: 0; gap: 12px; padding: 0 20px 16px; }
 .style-profile-preview { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr) 112px; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 14px; background: var(--color-sage); }
 .style-profile-preview-copy { min-width: 0; }
 .style-profile-preview-copy h2 { margin-bottom: 8px; font-size: 15px; font-weight: 700; }
@@ -17,8 +17,6 @@
 .profile-height-guide text { fill: var(--color-muted); stroke: none; font-size: 8px; font-weight: 600; }
 .profile-measure-marker line { stroke: var(--color-accent); stroke-width: 1.1; stroke-dasharray: 3 2; opacity: .46; }
 .profile-measure-marker[data-filled='true'] line { stroke: var(--color-brand-secondary-ink); stroke-width: 1.4; opacity: 1; }
-.profile-measure-marker[data-active='true'] line { stroke: var(--color-brand-secondary-ink); stroke-width: 3; stroke-dasharray: none; stroke-linecap: round; opacity: 1; }
-.style-profile-preview-copy .style-profile-active-measure { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; color: var(--color-brand-secondary-ink); font-size: 13px; font-weight: 650; }
 
 .style-profile-basics, .style-profile-fit { min-width: 0; border: 0; }
 .style-profile-basics > legend, .style-profile-fit > legend { font-size: 15px; font-weight: 750; line-height: 1.4; }
@@ -27,7 +25,7 @@
 .style-profile-field-label small, .style-profile-fit > legend small { flex: none; color: var(--color-muted); font-size: 11px; font-weight: 500; }
 .style-profile-segmented.studio-segmented { background: var(--color-sage); border-color: transparent; }
 .style-profile-segmented.studio-segmented > button { min-height: 44px; padding-inline: 3px; font-size: 12px; overflow-wrap: anywhere; }
-.style-profile-basic-measurements, .style-profile-measure-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.style-profile-basic-measurements { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .style-profile-number-field { position: relative; display: flex; align-items: center; }
 .style-profile-number-field input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 39px 10px 12px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface); color: var(--color-ink); font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; outline: none; }
 .style-profile-number-field input:focus-visible { border-color: var(--color-accent); outline: 2px solid var(--color-accent); outline-offset: -2px; }
@@ -43,10 +41,25 @@
 .style-profile-measurements-summary small { margin-left: 4px; color: var(--color-muted); font-size: 11px; font-weight: 500; }
 .style-profile-measurements-summary > span > span { display: block; margin-top: 3px; color: var(--color-muted); font-size: 11px; }
 .style-profile-measurements-summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
-.style-profile-measure-instruction { margin-bottom: 12px; font-size: 12px; line-height: 1.5; color: var(--color-muted); }
-.style-profile-measure-fields { gap: 12px; }
-.style-profile-measure-field { min-width: 0; }
-.style-profile-measure-field > small { display: block; margin-top: 4px; font-size: 11px; line-height: 1.35; color: var(--color-muted); }
+.style-profile-measure-instruction { margin-bottom: 8px; font-size: 12px; line-height: 1.5; color: var(--color-muted); }
+/* 각 행에 해당 부위의 고정 도식·설명·입력란을 배치하고 포커스나 스크롤에 따른 높이 변화는 만들지 않는다. */
+.style-profile-measure-fields { display: flex; flex-direction: column; }
+.style-profile-measure-field { display: grid; grid-template-columns: 56px minmax(0, 1fr) 96px; align-items: center; gap: 10px; min-height: 75px; min-width: 0; padding-block: 7px; border-bottom: 1px solid var(--color-line); }
+.style-profile-measure-field:last-child { border-bottom: 0; }
+.style-profile-measure-illustration { display: grid; place-items: center; height: 58px; min-width: 0; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--color-sage) 58%, var(--color-canvas)); }
+.style-profile-measure-guide { display: block; width: 100%; height: 54px; }
+.style-profile-guide-line { stroke: var(--color-brand-secondary-ink); stroke-width: 1.7; stroke-dasharray: 3 2; stroke-linecap: round; fill: none; }
+.style-profile-guide-line > * { vector-effect: non-scaling-stroke; }
+.style-profile-guide-line[data-length='true'] { stroke-dasharray: none; }
+.style-profile-measure-field:focus-within .style-profile-measure-illustration { background: var(--color-sage); }
+.style-profile-measure-field:focus-within .style-profile-guide-line { stroke-width: 2.2; }
+.style-profile-measure-copy { min-width: 0; }
+.style-profile-measure-copy .style-profile-field-label { margin-bottom: 4px; font-size: 13px; }
+.style-profile-measure-copy > small { display: block; font-size: 11px; line-height: 1.45; color: var(--color-muted); overflow-wrap: anywhere; }
+.style-profile-measure-field .style-profile-number-field input { padding-inline: 9px 28px; }
+.style-profile-measure-field .style-profile-number-field input::placeholder { font-size: 11px; }
+.style-profile-measure-field .style-profile-number-field > span { inset-inline-end: 8px; font-size: 11px; }
+.style-profile-measure-footnote { margin-block: 7px 0; color: var(--color-muted); font-size: 11px; line-height: 1.5; }
 .style-profile-measurements[open] { padding-bottom: 12px; }
 
 .style-profile-fit > p { margin-block: 4px 9px; color: var(--color-muted); font-size: 11px; line-height: 1.5; }
@@ -63,23 +76,14 @@
   .style-profile-content, .style-profile-preview-dock { padding-inline: 14px; }
   .style-profile-preview { grid-template-columns: minmax(0, 1fr) 96px; padding-inline: 12px; }
   .style-profile-number-field input { padding-inline-start: 9px; }
-}
-@media (max-width: 767px) {
-  .style-profile-preview[data-compact='true'] { grid-template-columns: minmax(0, 1fr) 68px; padding: 8px 14px; gap: 8px; }
-  .style-profile-preview[data-compact='true'] .profile-silhouette { max-height: 88px; }
-  .style-profile-preview[data-compact='true'] h2 { margin-bottom: 4px; font-size: 11px; }
-  .style-profile-preview[data-compact='true'] .style-profile-preview-copy > strong { font-size: 15px; }
-  .style-profile-preview[data-compact='true'] .style-profile-preview-copy > p { margin-top: 4px; }
-  .style-profile-preview[data-compact='true'] .style-profile-illustration-note { display: none; }
+  .style-profile-measure-field { grid-template-columns: 45px minmax(0, 1fr) 85px; gap: 7px; }
 }
 @media (min-width: 768px) {
   .style-profile-body { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; width: 100%; max-width: 42rem; margin-inline: auto; gap: 22px; padding: 22px 24px 0; }
   .style-profile-preview-dock { padding: 0; }
-  .style-profile-scroll { height: 100%; }
   .style-profile-content { padding: 0 0 16px; gap: 22px; }
   .style-profile-preview { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .style-profile-preview .profile-silhouette { max-height: 190px; max-width: 145px; }
-  .style-profile-preview-copy .style-profile-active-measure { justify-content: center; }
   .style-profile-fit-option > span { display: block; }
 }
 @media (prefers-reduced-motion: reduce) { .style-profile-fit-option { transition: none; } }

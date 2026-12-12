@@ -1,5 +1,5 @@
 import { LayoutGroup, useReducedMotion } from 'motion/react'
-import { useId } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
 import type { WardrobeItem } from '@closet/types'
 import type { PlanEntry } from '../data/weeklyPlan'
 import { hasPlanEntryOutfit } from '../utils/plannerItems'
@@ -13,16 +13,27 @@ function formatWeekDate(date: string) {
 interface WeekStripProps {
   entries: PlanEntry[]
   items: WardrobeItem[]
-  activeDate: string
-  assignedDate: string | null
+  activeDate?: string
+  pendingDates: string[]
   disabled: boolean
   onSelect: (date: string) => void
 }
 
-/** 해당 주의 배정 현황과 날짜별 착장을 유지하며 날짜를 선택한다. 저장된 날짜만 사진과 배정 상태를 표시한다. */
-export function PlannerWeeklyDateStrip({ entries, items, activeDate, assignedDate, disabled, onSelect }: WeekStripProps) {
+/** 해당 주의 배정 현황과 날짜별 착장을 유지하며 날짜를 선택한다. 미저장 초안에는 별도 표시를 붙인다. */
+export function PlannerWeeklyDateStrip({ entries, items, activeDate, pendingDates, disabled, onSelect }: WeekStripProps) {
   const indicatorId = useId()
   const reduceMotion = useReducedMotion()
+  const daysRef = useRef<HTMLDivElement>(null)
+  // 좁은 화면에서 스트립이 가로로 넘칠 때만 자동 선택된 날짜를 보이게 한다.
+  useLayoutEffect(() => {
+    const days = daysRef.current
+    const selected = days?.querySelector('[aria-pressed="true"]')
+    if (!days || !selected || days.scrollWidth <= days.clientWidth) return
+    const viewport = days.getBoundingClientRect()
+    const button = selected.getBoundingClientRect()
+    if (button.right > viewport.right) days.scrollLeft += button.right - viewport.right
+    else if (button.left < viewport.left) days.scrollLeft -= viewport.left - button.left
+  }, [activeDate])
   return (
     <div className="planner-week-board-strip">
       <div className="planner-week-board-period">
@@ -30,9 +41,9 @@ export function PlannerWeeklyDateStrip({ entries, items, activeDate, assignedDat
         <span aria-live="polite">{entries.filter(hasPlanEntryOutfit).length} / {entries.length}일 배정</span>
       </div>
       <LayoutGroup id={indicatorId}>
-        <div className="planner-week-board-days" role="group" aria-label="설정할 요일">
+        <div ref={daysRef} className="planner-week-board-days" role="group" aria-label="설정할 요일">
           {entries.map((entry) => <WeeklyPlanDayButton key={entry.date} entry={entry} items={items}
-            isActive={entry.date === activeDate} justAssigned={entry.date === assignedDate} disabled={disabled} onSelect={onSelect} reduceMotion={Boolean(reduceMotion)} />)}
+            isActive={entry.date === activeDate} pending={pendingDates.includes(entry.date)} disabled={disabled} onSelect={onSelect} reduceMotion={Boolean(reduceMotion)} />)}
         </div>
       </LayoutGroup>
     </div>
