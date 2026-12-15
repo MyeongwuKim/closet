@@ -424,7 +424,7 @@ export const outfitPreviewService = {
     userId: string,
     selectedItemIds: string[],
     style?: string | null,
-    options: { varyPreviousShot?: boolean; onBeforeRequest?: () => Promise<void> } = {},
+    options: { mobileOutput?: boolean; varyPreviousShot?: boolean; onBeforeRequest?: () => Promise<void> } = {},
   ) {
     const [items, profile] = await Promise.all([
       getOutfitPreviewItems(userId, selectedItemIds),
@@ -469,11 +469,15 @@ export const outfitPreviewService = {
     }
     if (previousUrl) images.push({ image_url: previousUrl })
 
+    // 앱은 세로 비율을 유지해 전송량을 줄인다. 합성 평가와 고정 해상도 모델은 기존 PNG 규격을 쓴다.
+    const output = options.mobileOutput && model === 'gpt-image-2'
+      ? { size: '768x1152', output_format: 'jpeg', output_compression: 92 } as const
+      : { size: '1024x1536', output_format: 'png' } as const
     await options.onBeforeRequest?.()
     const payload = await requestAiJson<OpenAiImageResponse>('https://api.openai.com/v1/images/edits', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, prompt, images, size: '1024x1536', quality: 'medium', output_format: 'png' }),
+      body: JSON.stringify({ model, prompt, images, quality: 'medium', ...output }),
     }, { timeoutMs: LOOKBOOK_IMAGE_TIMEOUT_MS })
     const imageBase64 = payload.data?.[0]?.b64_json
 
@@ -486,7 +490,7 @@ export const outfitPreviewService = {
 
     return {
       imageBase64,
-      mimeType: 'image/png' as const,
+      mimeType: output.output_format === 'jpeg' ? 'image/jpeg' as const : 'image/png' as const,
       model,
       ...(lookbookShotIndex === null ? {} : { lookbookShotIndex }),
     }

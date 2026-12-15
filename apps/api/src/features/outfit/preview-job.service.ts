@@ -46,14 +46,16 @@ export const previewJobService = {
   /** 활성 보유 옷과 요청 번호를 검증해 큐에 넣는다. 같은 요청 번호는 재접수하지 않고 같은 입력의 진행 작업도 공유한다. */
   async start(userId: string, input: StartPreviewInput) {
     if (!/^[\w-]{8,100}$/.test(input.requestId) || (input.style?.length ?? 0) > 100) throw new ServiceError('이미지 생성 요청이 올바르지 않아요.', 'INVALID_OUTFIT_PREVIEW_REQUEST')
-    const items = await getOutfitPreviewItems(userId, input.selectedItemIds)
-    const profile = await userRepository.findViewerById(userId)
+    const [items, profile, sourceOutfit] = await Promise.all([
+      getOutfitPreviewItems(userId, input.selectedItemIds),
+      userRepository.findViewerById(userId),
+      input.sourceOutfitId && /^[a-f\d]{24}$/i.test(input.sourceOutfitId)
+        ? outfitRepository.findById(userId, input.sourceOutfitId)
+        : null,
+    ])
     const selectedItemIds = items.map((item) => item.id)
     const style = input.style?.trim() || null
     // 수정 중인 초안이나 더 이상 일치하지 않는 코디에는 저장 코디 복원 경로를 연결하지 않는다.
-    const sourceOutfit = input.sourceOutfitId && /^[a-f\d]{24}$/i.test(input.sourceOutfitId)
-      ? await outfitRepository.findById(userId, input.sourceOutfitId)
-      : null
     const sourceOutfitId = sourceOutfit && !sourceOutfit.plannerOnly && sourceOutfit.style === style &&
       sourceOutfit.items.length === selectedItemIds.length &&
       sourceOutfit.items.every((item) => selectedItemIds.includes(item.wardrobeItemId))

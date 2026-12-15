@@ -177,6 +177,68 @@ export function getColorPaletteKey(items: ColorRuleItem[]): string | null {
   return [...new Set(groups)].sort().join(':')
 }
 
+/** 각 색과 상대 배색의 가장 가까운 색 사이의 OKLab 거리를 비교한다. */
+function paletteCoverage(colors: OklchColor[], others: OklchColor[]) {
+  let sum = 0
+  for (const color of colors) {
+    let nearest = Infinity
+    for (const other of others) {
+      const hue = hueDistance(color.hue, other.hue)
+      const distance = Math.hypot(
+        color.lightness - other.lightness,
+        color.chroma - other.chroma,
+        2 * Math.sqrt(color.chroma * other.chroma) * Math.sin(hue * Math.PI / 360),
+      )
+      nearest = Math.min(nearest, distance)
+    }
+    sum += Math.max(0, 1 - nearest / 0.2)
+  }
+  return sum / colors.length
+}
+
+/** 최신순 세 코디와 주요 옷의 단색 배색을 비교한다. 최근일수록 크게 감점하고 최대 1.5점만 반영한다. */
+export function createRecentPalettePenalty(recent: readonly (readonly ColorRuleItem[])[]) {
+  const colors = new Map<string, OklchColor>()
+  function palette(items: readonly ColorRuleItem[]) {
+    const result: string[] = []
+    for (const item of items) {
+      if (!item.category || !mainCategories.has(item.category)) continue
+      if (isComplex(item) || !item.colorHex) return []
+      if (!colors.has(item.colorHex)) {
+        const color = toOklch(item.colorHex)
+        if (!color) return []
+        colors.set(item.colorHex, color)
+      }
+      result.push(item.colorHex)
+    }
+    return result
+  }
+
+  const lookup = (hex: string) => colors.get(hex)!
+  const history = recent.slice(0, 3)
+    .map((items, index) => ({ colors: palette(items).map(lookup), weight: 1.5 - index * 0.5 }))
+    .filter((entry) => entry.colors.length)
+  const penalties = new Map<string, number>()
+  return (items: readonly ColorRuleItem[]): number => {
+    if (!history.length) return 0
+    const hexes = palette(items)
+    if (!hexes.length) return 0
+    // 같은 옷에 신발·액세서리만 바뀐 후보는 한 요청 안에서 점수를 재사용한다.
+    const key = hexes.sort().join(',')
+    const cached = penalties.get(key)
+    if (cached !== undefined) return cached
+    const current = hexes.map(lookup)
+    let penalty = 0
+    for (const entry of history) {
+      // 양쪽 모두 절반 넘게 비슷할 때만 감점해 한쪽에만 있는 색도 반영한다.
+      const overlap = Math.min(paletteCoverage(current, entry.colors), paletteCoverage(entry.colors, current))
+      penalty = Math.max(penalty, (overlap * 2 - 1) * entry.weight)
+    }
+    penalties.set(key, penalty)
+    return penalty
+  }
+}
+
 /** 두 옷의 명도·채도·색상 관계를 1~6의 후보 정렬 점수로 바꾼다. 색상명 대체값과 패턴은 확신을 낮춘다. */
 export function getColorHarmonyScore(left: ColorRuleItem, right: ColorRuleItem) {
   const first = resolveColor(left)

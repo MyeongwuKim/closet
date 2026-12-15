@@ -99,6 +99,7 @@ export const imageService = {
       kind: 'outfitGenerated',
       mimeType: input.mimeType,
     })
+    const uploadStartedAt = performance.now()
     const uploaded = await cloudflareImagesClient.uploadImage({
       userId,
       kind: 'outfitGenerated',
@@ -107,6 +108,11 @@ export const imageService = {
       storageFilename,
       metadata: { model: input.model },
     })
+    if (input.jobId) {
+      console.info('[preview-job] image uploaded', {
+        jobId: input.jobId, uploadMs: Math.round(performance.now() - uploadStartedAt), bytes: bytes.byteLength,
+      })
+    }
     const variant = process.env.CLOUDFLARE_IMAGES_VARIANT ?? 'public'
     const deliveryUrl =
       uploaded.variants?.find((url) => url.endsWith(`/${variant}`)) ??

@@ -11,7 +11,8 @@ import type {
   TodayOutfitColorScheme,
   ThermalRecommendationContext,
 } from '@closet/types'
-import { getColorHarmonyScore, getColorPaletteKey, getColorSchemeFitScore } from './outfit-color-rules.js'
+import { garmentWarmth, warmthFit } from './outfit-warmth.js'
+import { createRecentPalettePenalty, getColorHarmonyScore, getColorPaletteKey, getColorSchemeFitScore } from './outfit-color-rules.js'
 
 export { getColorHarmonyScore, getColorSchemeFitScore } from './outfit-color-rules.js'
 
@@ -33,6 +34,7 @@ export interface OutfitCombination<T extends StyleRuleItem> {
   id: string
   items: T[]
   score: number
+  warmthPenalty: number
 }
 
 const layerRoles = new Set(['base', 'mid', 'outer', 'single', 'unknown'])
@@ -196,8 +198,8 @@ function getRotationScore(item: StyleRuleItem) {
 }
 
 /**
- * 비슷한 기온의 개인 체감이 있을 때 옷의 보온감과 겹쳐 입는 구성을 보조 평가한다.
- * 기존 선택용 속성 판정을 재사용하고 신발·가방·액세서리는 제외한다. 실제 날씨의 후보 제외 규칙은 바꾸지 않는다.
+ * 비슷한 기온의 체감 기록으로 역할별 후보를 정렬한다. 완성 코디는 상체 목표 범위로 별도 평가한다.
+ * 신발·액세서리는 제외한다. 실제 날씨의 후보 제외 규칙은 바꾸지 않는다.
  * 한 기록의 영향은 체감 이력 서비스에서 줄이며, 이 점수도 최대 6점으로 제한한다.
  */
 function getThermalPreferenceScore<T extends StyleRuleItem>(items: T[], context?: ThermalRecommendationContext) {
@@ -318,32 +320,19 @@ function isWeatherCompatibleCombination<T extends StyleRuleItem>(
   return true
 }
 
-function getWeatherCompatibilityScore<T extends StyleRuleItem>(
-  items: T[],
-  apparentTemperatureC: number,
-) {
-  const attributes = items.map(getFashionAttributes)
-  const outerCount = items.filter(isOuterLayer).length
-  const midLayerCount = items.filter(isMidLayer).length
-  const heavyCount = attributes.filter(({ warmth }) => warmth === 'heavy').length
-  const lightCount = attributes.filter(({ warmth }) => warmth === 'light').length
+/** 생성 순서는 상의 또는 원피스가 먼저다. 겸용 옷 한 벌은 가능한 두 역할 중 목표에 가까운 쪽으로 한 번만 센다. */
+function evaluateLayers(items: StyleRuleItem[], temperature: number, context?: ThermalRecommendationContext) {
+  const base = garmentWarmth(getFashionAttributes(items[0]))
+  const layers = items.slice(1).filter((item) => isOuterLayer(item) || isMidLayer(item))
+  const last = layers.at(-1)
+  const middle = layers.length > 1 ? garmentWarmth(getFashionAttributes(layers[0])) : 0
+  if (!last) return warmthFit(temperature, base, 0, 0, context)
 
-  if (apparentTemperatureC >= 28) return lightCount - heavyCount * 6
-  if (apparentTemperatureC >= 23) return lightCount * 0.5 - heavyCount * 4
-  if (apparentTemperatureC >= 20) return lightCount * 0.25 - heavyCount * 3
-  if (apparentTemperatureC >= 17) {
-    return (outerCount + midLayerCount) * 1.25 - heavyCount * 3
-  }
-  if (apparentTemperatureC >= 12) {
-    return outerCount * 2.5 + midLayerCount * 1.5 - heavyCount * 2
-  }
-  if (apparentTemperatureC >= 9) {
-    return outerCount * 4 + midLayerCount + heavyCount * 0.75 - (outerCount === 0 ? 2 : 0)
-  }
-  if (apparentTemperatureC >= 5) {
-    return outerCount * 5 + midLayerCount + heavyCount * 1.5 - (outerCount === 0 ? 4 : 0)
-  }
-  return outerCount * 6 + midLayerCount + heavyCount * 2.5 - (outerCount === 0 ? 6 : 0)
+  const points = garmentWarmth(getFashionAttributes(last))
+  const asOuter = warmthFit(temperature, base, middle, points + 1, context)
+  if (middle || !isMidLayer(last)) return asOuter
+  const asMiddle = warmthFit(temperature, base, points, 0, context)
+  return isOuterLayer(last) && asOuter.penalty < asMiddle.penalty ? asOuter : asMiddle
 }
 
 function scoreCombination<T extends StyleRuleItem>(
@@ -351,7 +340,7 @@ function scoreCombination<T extends StyleRuleItem>(
   season: Season,
   apparentTemperatureC?: number,
   colorScheme: TodayOutfitColorScheme = 'auto',
-  thermalContext?: ThermalRecommendationContext,
+  weatherScore?: number,
 ) {
   const pairs: Array<[T, T]> = []
   items.forEach((item, index) => {
@@ -383,7 +372,7 @@ function scoreCombination<T extends StyleRuleItem>(
       ? hasOuter && (season === 'autumn' || season === 'winter')
         ? 1.5
         : 0
-      : getWeatherCompatibilityScore(items, apparentTemperatureC)
+      : weatherScore ?? 0
 
   return (
     averageColor * 2.5 +
@@ -393,8 +382,7 @@ function scoreCombination<T extends StyleRuleItem>(
     layerScore -
     patternPenalty -
     summerWarmthPenalty +
-    (colorScheme === 'auto' ? 0 : getColorSchemeFitScore(items, colorScheme) * 4) +
-    getThermalPreferenceScore(items, thermalContext)
+    (colorScheme === 'auto' ? 0 : getColorSchemeFitScore(items, colorScheme) * 4)
   )
 }
 
@@ -556,6 +544,14 @@ function selectDiverseCombinations<T extends StyleRuleItem>(
   return selected
 }
 
+/** 다양한 아우터를 보충한 뒤에도 같은 보온 기준으로 최종 선택 범위를 제한한다. */
+export function preferWarmthFits<T extends OutfitCombination<StyleRuleItem>>(combinations: T[]) {
+  const best = combinations.reduce((min, outfit) => Math.min(min, outfit.warmthPenalty), Infinity)
+  const limit = best + 0.5
+  return combinations.every((outfit) => outfit.warmthPenalty <= limit)
+    ? combinations : combinations.filter((outfit) => outfit.warmthPenalty <= limit)
+}
+
 /** 신발·액세서리를 제외한 핵심 옷 구성을 중복 판정과 후보 수에 사용한다. */
 export function getCoreCombinationKey(items: StyleRuleItem[]) {
   return JSON.stringify(items.filter(({ category }) => category !== 'shoes' && category !== 'accessory').map(({ id }) => id).sort())
@@ -564,6 +560,7 @@ export function getCoreCombinationKey(items: StyleRuleItem[]) {
 interface OutfitRepeatPreferences {
   footwearRanks: ReadonlyMap<string, number>
   coreUsage: ReadonlyMap<string, number>
+  recentPalettes?: StyleRuleItem[][]
 }
 
 /** 체감 영하 10도 이하에서 보온성 있는 겉옷과 안쪽 레이어를 함께 갖춘 조합을 우선한다. */
@@ -701,16 +698,27 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
     })
   }
 
+  // 보온 평가 전에 후보를 자르면 앞쪽의 두꺼운 카디건 때문에 필요한 얇은 옷을 놓칠 수 있다.
+  // 상의마다 기존 네 쌍을 유지하고 범위에 가장 가까운 조합을 최대 두 쌍 보충한다.
+  const layerPairs = midlayers.flatMap((mid) => outers.filter((outer) => outer.id !== mid.id).map((outer) => [mid, outer]))
+  const defaultPairs = layerPairs.filter(([mid, outer]) => midlayers.indexOf(mid) < 2 && outers.indexOf(outer) < 2)
+  const fixedLayer = [...midlayers, ...outers].find((item) => item.id === baseItemId)
   for (const top of tops) {
+    const pairs = new Set(defaultPairs)
+    if (apparentTemperatureC !== undefined) {
+      const closest = layerPairs
+        .filter((pair) => !pair.includes(top) && (!fixedLayer || fixedLayer === top || pair.includes(fixedLayer)))
+        .map((pair) => ({ pair, fit: evaluateLayers([top, ...pair], apparentTemperatureC, thermalContext) }))
+        .sort((a, b) => a.fit.penalty - b.fit.penalty)
+      for (const { pair } of closest.slice(0, 2)) pairs.add(pair)
+    }
     for (const bottom of bottoms) {
       const base = [top, bottom]
       pushCore(base)
 
       midlayers.slice(0, 3).forEach((midlayer) => pushCore([...base, midlayer]))
       outers.forEach((outer) => pushCore([...base, outer]))
-      midlayers.slice(0, 2).forEach((midlayer) => {
-        outers.slice(0, 2).forEach((outer) => pushCore([...base, midlayer, outer]))
-      })
+      pairs.forEach((pair) => pushCore([...base, ...pair]))
     }
   }
 
@@ -719,18 +727,17 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
     outers.forEach((outer) => pushCore([dress, outer]))
   }
 
+  const palettePenalty = createRecentPalettePenalty(colorScheme === 'auto' ? repeats?.recentPalettes ?? [] : [])
   const scoredCombinations = [...combinations.values()]
-    .map((selectedItems) => ({
-      id: '',
-      items: selectedItems,
-      score: scoreCombination(
-        selectedItems,
-        season,
-        apparentTemperatureC,
-        colorScheme,
-        thermalContext,
-      ),
-    }))
+    .map((items) => {
+      const fit = apparentTemperatureC === undefined ? undefined : evaluateLayers(items, apparentTemperatureC, thermalContext)
+      return {
+        id: '',
+        items,
+        warmthPenalty: fit?.penalty ?? 0,
+        score: scoreCombination(items, season, apparentTemperatureC, colorScheme, fit?.score) - palettePenalty(items),
+      }
+    })
     .sort((left, right) => right.score - left.score)
 
   const matchingCombinations = colorScheme === 'auto'
@@ -742,11 +749,12 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
     return buildOutfitCombinations(items, season, baseItemId, apparentTemperatureC, 'auto', thermalContext, excludedOutfitKeys, repeats)
   }
 
-  let preferred = matchingCombinations
+  // 보온 차이가 작은 후보끼리만 순환한다. 맞는 옷이 부족하면 가장 가까운 구성부터 쓴다.
+  let preferred = preferWarmthFits(matchingCombinations)
   if (repeats && (repeats.footwearRanks.size || repeats.coreUsage.size)) {
-    const leastUsedRank = matchingCombinations.reduce((best, { items }) =>
+    const leastUsedRank = preferred.reduce((best, { items }) =>
       Math.min(best, getOutfitReuseRank(items, repeats)), Number.POSITIVE_INFINITY)
-    preferred = matchingCombinations.filter(({ items }) => getOutfitReuseRank(items, repeats) === leastUsedRank)
+    preferred = preferred.filter(({ items }) => getOutfitReuseRank(items, repeats) === leastUsedRank)
   }
   const rankedCombinations = selectDiverseCombinations(preferred, 18, colorScheme === 'auto')
   if (preferred !== matchingCombinations && rankedCombinations.length < 18) {

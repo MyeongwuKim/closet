@@ -157,3 +157,25 @@ test('작업 TTL보다 오래되고 목록 첫 100개 뒤의 완료 결과도 �
   assert.deepEqual(calls[1].cursor, { id: 'new-99' })
   assert.equal(calls[1].skip, 1)
 })
+
+test('룩북 JPEG는 원본 바이트와 MIME을 유지해 한 번 업로드하고 크기와 시간만 기록한다', async (t) => {
+  const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
+  const logs = t.mock.method(console, 'info', () => {})
+  const upload = t.mock.method(cloudflareImagesClient, 'uploadImage', async () => ({ id: 'cloud-image', variants: [url] }))
+  const create = t.mock.method(imageRepository, 'create', async () => asset({ mimeType: 'image/jpeg' }))
+  await imageService.storeGeneratedImage(userId, {
+    imageBase64: bytes.toString('base64'), mimeType: 'image/jpeg', model: 'test', jobId: 'job',
+  })
+  assert.equal(upload.mock.callCount(), 1)
+  const uploaded = upload.mock.calls[0].arguments[0]
+  const stored = create.mock.calls[0].arguments[0]
+  assert.ok(uploaded && stored)
+  assert.deepEqual(uploaded.bytes, bytes)
+  assert.equal(uploaded.mimeType, 'image/jpeg')
+  assert.match(stored.storageFilename, /\.jpg$/)
+  assert.equal(stored.mimeType, 'image/jpeg')
+  const timing = logs.mock.calls[0].arguments[1]
+  assert.deepEqual(Object.keys(timing).sort(), ['bytes', 'jobId', 'uploadMs'])
+  assert.equal(timing.bytes, bytes.length)
+  assert.ok(timing.uploadMs >= 0)
+})

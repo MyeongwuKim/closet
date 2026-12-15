@@ -25,9 +25,11 @@ test('앱의 상태 조회 없이 워커가 대기 작업을 가져와 이미지
   t.mock.method(previewJobRepository, 'markRequestStarted', async () => ({ count: 1 }))
   t.mock.method(outfitPreviewService, 'generate', async (...[_user, _ids, _style, options]: Parameters<typeof outfitPreviewService.generate>) => {
     assert.equal(options?.varyPreviousShot, true)
+    assert.equal(options?.mobileOutput, process.env.LOOKBOOK_OUTPUT_MODE !== 'original')
     await options?.onBeforeRequest?.()
     return { imageBase64: 'fixture', mimeType: 'image/png', model: 'model-test', lookbookShotIndex: 2 }
   })
+  const timings = t.mock.method(console, 'info', () => {})
   const stored = t.mock.method(imageService, 'storeGeneratedImage', async (...[_owner, input]: Parameters<typeof imageService.storeGeneratedImage>) => {
     assert.equal(input.temporary, undefined)
     assert.equal(input.jobId, job.id)
@@ -56,6 +58,10 @@ test('앱의 상태 조회 없이 워커가 대기 작업을 가져와 이미지
   assert.equal(completed.mock.calls[0].arguments.length, 3)
   assert.equal(stored.mock.callCount(), 1)
   assert.equal(push.mock.callCount(), 1)
+  const timing = timings.mock.calls.find((call) => call.arguments[0] === '[preview-job] image stored')?.arguments[1]
+  assert.ok(timing)
+  for (const key of ['queueMs', 'prepareMs', 'generationMs', 'storageMs']) assert.ok(timing[key] >= 0)
+  assert.ok(!JSON.stringify(timing).includes('viewer-test'))
 })
 
 test('만료된 임시 이미지가 남아 있는 중단 작업도 재생성 없이 영구 보관 후 완료 복구한다', async (t) => {

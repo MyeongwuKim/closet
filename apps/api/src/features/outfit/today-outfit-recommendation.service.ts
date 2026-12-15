@@ -45,6 +45,7 @@ import {
   getCoreCombinationKey,
   getFashionAttributes,
   getOutfitReuseRank,
+  preferWarmthFits,
   type OutfitCombination,
 } from './outfit-style-rules.js'
 
@@ -288,7 +289,7 @@ async function requestOpenAiRecommendation(
             role: 'system',
             content: [
               '후보 중 데일리 코디로 가장 자연스러운 완성 조합 하나를 골라 candidateId를 반환하세요.',
-              '계절과 체감기온에 적절한 보온과 레이어를 우선하고, 기준 옷을 중심으로 상의·하의·겉옷·신발의 소재와 격식이 같이 어울리는지 비교하세요.',
+              '서버가 선별한 구성에서 기준 옷이 있으면 그 옷을 중심으로 관찰된 소재와 핏, 겹쳐 입었을 때의 실루엣, 신발까지 포함한 격식과 배색의 조화를 비교하세요.',
               '색이 비슷하다는 이유만으로 스타일이 충돌하는 조합을 고르지 마세요. 예를 들어 후드와 플리스 조거를 함께 입은 조합에 구두까지 붙이면 단정한 코트 중심 데일리 코디로서는 우선순위를 낮추세요.',
               '무채색이라는 이유만으로 우선하지 말고 유채색도 실제 명도·채도와 배색이 자연스러운지 비교하세요. 다양성을 위해 어색한 배색을 고르지 마세요.',
               '코트와 후드처럼 서로 다른 분위기의 옷도 데님과 스니커즈 등이 자연스럽게 이어 주면 후보로 인정하세요. 확인되지 않은 소재·핏은 추측하지 마세요.',
@@ -403,8 +404,9 @@ function describeSelectedCombination(
   const reasons: string[] = [describeOutfitColors(items.map((item) => ({ ...item, name: label(item) })), colorScheme)]
   const top = items.find((item) => hasCategory(item, 'top') && !['mid', 'outer'].includes(getFashionAttributes(item).layerRole))
   const bottom = items.find((item) => item.category === 'bottom')
-  const outer = items.find((item) => getFashionAttributes(item).layerRole === 'outer')
+  const outer = [...items].reverse().find((item) => item !== top && (hasCategory(item, 'outer') || getFashionAttributes(item).layerRole === 'outer'))
   const inner = top ?? items.find((item) => item.category === 'dress') ?? items[0]!
+  const middle = items.find((item) => item !== outer && item !== inner && (hasCategory(item, 'midlayer') || getFashionAttributes(item).layerRole === 'mid'))
   const lead = baseItem ?? outer ?? inner
   const base = bottom ? `${label(inner)}에 ${label(bottom)}` : label(inner)
   const summary = outer
@@ -424,7 +426,9 @@ function describeSelectedCombination(
     }
   }
   if (outer && weather && weather.apparentTemperatureC < 12) {
-    reasons.push(`체감 ${weather.apparentTemperatureC}°C라 겉옷을 더해 보온을 챙겼어요.`)
+    reasons.push(middle
+      ? `체감 ${weather.apparentTemperatureC}°C에 맞춰 ${label(middle)} 위에 겉옷을 겹쳐 입는 구성이에요.`
+      : `체감 ${weather.apparentTemperatureC}°C라 겉옷을 더해 보온을 챙겼어요.`)
   }
   return { headline: `${label(lead)} 중심 코디`, summary, reasons: reasons.slice(0, 3) }
 }
@@ -554,7 +558,13 @@ export const todayOutfitRecommendationService = {
         if (variantItems.has(id)) coreUsage.set(id, (coreUsage.get(id) ?? 0) + 1)
       }
     }
-    const repeats = { footwearRanks, coreUsage }
+    // 클라이언트는 최신순 ID만 보낸다. 현재 옷장에서 온전히 복원할 수 있는 배색만 비교한다.
+    const byId = new Map(classifiedItems.map((item) => [item.id, item]))
+    const recentPalettes = [...seenOutfits.values()].slice(0, 3).map((ids) => {
+      const items = ids.flatMap((id) => byId.get(id) ?? [])
+      return items.length === ids.length ? items : []
+    })
+    const repeats = { footwearRanks, coreUsage, recentPalettes }
     const buildCombinations = (excluded?: ReadonlySet<string>) => buildOutfitCombinations(
       recommendationItems,
       season,
@@ -591,9 +601,10 @@ export const todayOutfitRecommendationService = {
     }
 
     // 색감과 기온을 통과한 조합 안에서 상의·하의와 신발의 반복이 적은 후보를 AI에 보낸다.
-    const preferredRepeatRank = getOutfitReuseRank(combinations[0]!.items, repeats)
+    const suitable = preferWarmthFits(combinations)
+    const preferredRepeatRank = getOutfitReuseRank(suitable[0]!.items, repeats)
     const candidates = shortlistCombinations(
-      combinations.filter(({ items }) => getOutfitReuseRank(items, repeats) === preferredRepeatRank),
+      suitable.filter(({ items }) => getOutfitReuseRank(items, repeats) === preferredRepeatRank),
       variation,
     )
     // 사용권 결과에는 선택 번호만 저장하며, 모델 설정과 같은 후보 순서·현재 옷의 revision을 재사용 키로 삼는다.

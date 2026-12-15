@@ -38,6 +38,9 @@ export async function recoverPreviewJobs() {
 
 /** 임대한 작업 한 건을 생성·저장한다. 이미지 API 전송과 완료 저장마다 작업 토큰을 확인한다. */
 export async function processPreviewJob(job: AiPreviewJob & { leaseToken: string }) {
+  const claimedAt = performance.now()
+  const queueMs = Math.max(0, Date.now() - job.createdAt.getTime())
+  let requestedAt = claimedAt
   let stage = 'acquire-execution'
   let renewInProgress = false
   const heartbeat = setInterval(() => {
@@ -50,17 +53,26 @@ export async function processPreviewJob(job: AiPreviewJob & { leaseToken: string
     const image = await aiExecutor.run(job.userId, 'preview', { jobId: job.id, attempt: job.attempts }, async () => {
       stage = 'prepare-image-input'
       const preview = await outfitPreviewService.generate(job.userId, job.selectedItemIds, job.style, {
+        mobileOutput: process.env.LOOKBOOK_OUTPUT_MODE !== 'original',
         varyPreviousShot: true,
         onBeforeRequest: async () => {
           const started = await previewJobRepository.markRequestStarted(job.id, job.leaseToken)
           if (started.count !== 1) throw new ServiceError('AI 생성 작업의 실행 권한이 만료됐어요.', 'AI_INTERRUPTED')
+          requestedAt = performance.now()
           stage = 'generate-image'
         },
       })
+      const receivedAt = performance.now()
       stage = 'store-image'
       const asset = await imageService.storeGeneratedImage(job.userId, {
         ...preview, jobId: job.id,
         metadata: { purpose: 'outfitPreview', selectedItemIds: job.selectedItemIds, ...(job.style ? { style: job.style } : {}), ...(preview.lookbookShotIndex ? { lookbookShotIndex: preview.lookbookShotIndex } : {}) },
+      })
+      // 생성 요청은 응답 수신까지, 저장은 디코딩·업로드·자산 등록까지 측정한다.
+      console.info('[preview-job] image stored', {
+        jobId: job.id, queueMs, prepareMs: Math.round(requestedAt - claimedAt),
+        generationMs: Math.round(receivedAt - requestedAt), storageMs: Math.round(performance.now() - receivedAt),
+        mimeType: preview.mimeType,
       })
       return { assetId: asset.id, model: preview.model }
     })

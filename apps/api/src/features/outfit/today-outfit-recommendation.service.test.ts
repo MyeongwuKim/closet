@@ -629,6 +629,49 @@ test('현재 위치 날씨를 추천 결과에 유지한다', async (t) => {
   assert.equal(result.weather?.attributionUrl, 'https://open-meteo.com/')
 })
 
+test('체감 8도에 니트와 코트로 충분하면 불필요한 카디건을 AI 후보에서 뺀다', async (t) => {
+  setupWardrobe(t, [
+    createItem('니트', 'top', { seasons: ['winter'] }),
+    createItem('바지', 'bottom', { seasons: ['winter'] }),
+    createItem('카디건', 'midlayer', { seasons: ['winter'] }),
+    createItem('코트', 'outer', { seasons: ['winter'] }),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  let names: string[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const body = JSON.parse(String(options.body))
+    const prompt = JSON.parse(body.input.find(({ role }: { role: string }) => role === 'user').content)
+    names = prompt.wardrobe.map(({ 이름 }: { 이름: string }) => 이름)
+    return groundedAiResponse(options)
+  })
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, season: 'winter',
+    weather: {
+      date: input.date, temperatureC: 10, minTemperatureC: 4, maxTemperatureC: 12, apparentTemperatureC: 8,
+      precipitationProbability: 0, weatherCode: 0, summary: '맑음', recommendedSeason: 'winter',
+      source: 'open-meteo', attribution: 'Open-Meteo', attributionUrl: 'https://open-meteo.com/',
+    },
+  })
+  assert.equal(result.source, 'ai')
+  assert.deepEqual(new Set(names), new Set(['니트', '바지', '코트']))
+})
+
+test('재추천은 상의 ID가 달라도 방금 본 배색보다 궁합이 비슷한 다른 배색을 우선한다', async (t) => {
+  const red = { colorName: '레드', colorDetailName: '레드', colorHex: '#D22A2A' }
+  const blue = { colorName: '블루', colorDetailName: '블루', colorHex: '#1269CB' }
+  setupWardrobe(t, [
+    createItem('red-a', 'top', red), createItem('red-b', 'top', red),
+    createItem('blue-a', 'top', blue), createItem('blue-b', 'top', blue),
+    createItem('pants', 'bottom'),
+  ])
+  for (const [previous, expected] of [['red-a', blue.colorHex], ['blue-a', red.colorHex]] as const) {
+    const result = await todayOutfitRecommendationService.recommend(userId, {
+      ...input, seenOutfitItemIds: [[previous, 'pants']],
+    })
+    assert.equal(result.items.find(({ category }) => category === 'top')?.colorHex, expected)
+  }
+})
+
 test('체감 23도인 현재 날씨 추천에는 자동으로 아우터를 추가하지 않는다', async (t) => {
   setupWardrobe(t, [
     createItem('top', 'top'),

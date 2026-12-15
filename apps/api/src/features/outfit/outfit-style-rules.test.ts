@@ -765,3 +765,28 @@ test('같은 옷장에서는 색 궁합과 실제 상하의 볼륨 균형이 점
   assert.ok(preferred && other)
   assert.ok(preferred.score > other.score)
 })
+
+test('8도에 얇은 셔츠와 일반 재킷 사이에는 후보 세 번째의 얇은 카디건을 쓸 수 있다', () => {
+  const items = [
+    createItem('shirt', 'top', '셔츠', { fashionAttributes: { ...createLayerAttributes('mid', 'light'), layerRole: 'base' } }),
+    createItem('pants', 'bottom', '팬츠'),
+    createItem('jacket', 'outer', '재킷'),
+    ...(['heavy', 'heavy', 'light'] as const).map((warmth, i) =>
+      createItem('cardigan-' + i, 'midlayer', '카디건', { fashionAttributes: createLayerAttributes('mid', warmth) })),
+  ]
+  const [first] = buildOutfitCombinations(items, 'winter', undefined, 8)
+  assert.equal(first.warmthPenalty, 0)
+  assert.deepEqual(first.items.map(({ id }) => id), ['shirt', 'pants', 'cardigan-2', 'jacket'])
+})
+
+test('겸용 집업을 8도에는 외투로, 12도에는 중간 옷으로 한 번만 계산한다', () => {
+  const items = [
+    createItem('top', 'top', '니트'), createItem('pants', 'bottom', '팬츠'),
+    createItem('zip', 'midlayer', '집업', { additionalCategories: ['outer'] }),
+  ]
+  for (const temperature of [8, 12]) {
+    const [first] = buildOutfitCombinations(items, 'winter', 'zip', temperature)
+    assert.equal(first.warmthPenalty, 0)
+    assert.equal(first.items.filter(({ id }) => id === 'zip').length, 1)
+  }
+})

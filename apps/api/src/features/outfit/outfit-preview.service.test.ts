@@ -149,7 +149,7 @@ function createPreviewItem(id: string, category: ClothingCategory, fashionAttrib
   }
 }
 
-type CapturedImageRequest = { prompt: string; quality: string; output_format: string; output_compression?: number; images: { image_url: string }[] }
+type CapturedImageRequest = { size: string; prompt: string; quality: string; output_format: string; output_compression?: number; images: { image_url: string }[] }
 
 function readImageRequest(options: RequestInit | undefined): CapturedImageRequest {
   assert.equal(options?.method, 'POST')
@@ -187,6 +187,30 @@ async function requestMockPreview(
   assert.equal(requests.length, 1)
   return requests[0]!
 }
+
+test('앱은 gpt-image-2에만 작은 JPEG를 요청하고 평가와 기존 모델은 세로 PNG를 유지한다', async (t) => {
+  const items = [createPreviewItem('top', 'top'), createPreviewItem('bottom', 'bottom')]
+  t.mock.method(userRepository, 'findViewerById', async () => null)
+  t.mock.method(wardrobeRepository, 'findManyOwnedWithImagesByIds', async () => items)
+  const requests: CapturedImageRequest[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: unknown, options?: RequestInit) => {
+    requests.push(readImageRequest(options))
+    return Response.json({ data: [{ b64_json: 'fixture' }] })
+  })
+  const env = process.env
+  process.env = { ...env, OPENAI_API_KEY: 'test-key', OPENAI_IMAGE_MODEL: 'gpt-image-2' }
+  t.after(() => { process.env = env })
+  const generate = (mobileOutput: boolean) => outfitPreviewService.generate('viewer', ['top', 'bottom'], null, { mobileOutput })
+  assert.equal((await generate(true)).mimeType, 'image/jpeg')
+  assert.equal((await generate(false)).mimeType, 'image/png')
+  process.env.OPENAI_IMAGE_MODEL = 'gpt-image-1'
+  assert.equal((await generate(true)).mimeType, 'image/png')
+  assert.deepEqual(requests.map((r) => [r.size, r.quality, r.output_format, r.output_compression]), [
+    ['768x1152', 'medium', 'jpeg', 92],
+    ['1024x1536', 'medium', 'png', undefined],
+    ['1024x1536', 'medium', 'png', undefined],
+  ])
+})
 
 test('룩북은 선택 순서대로 원본 URL을 우선 전달하고 없으면 표시 사진을 사용한다', async (t) => {
   const original = 'https://wardrobe.example.test/original-top.jpg'

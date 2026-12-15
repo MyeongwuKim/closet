@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getColorHarmonyScore, getColorMatchEvidence, getColorPaletteKey, getColorSchemeFitScore, recommendOutfitColors, type ColorRuleItem } from './outfit-color-rules.js'
+import { getColorHarmonyScore, getColorMatchEvidence, getColorPaletteKey, getColorSchemeFitScore, createRecentPalettePenalty, recommendOutfitColors, type ColorRuleItem } from './outfit-color-rules.js'
 
 function item(hex: string | null, category: ColorRuleItem['category'] = 'top', name = '블루'): ColorRuleItem {
   return { name, category, colorName: name, colorHex: hex, colorMode: 'solid' }
@@ -36,6 +36,45 @@ test('후보 다양성의 색 계열은 실제 단색 HEX만 사용하고 신뢰
   assert.equal(getColorPaletteKey([black, blue]), getColorPaletteKey([blue, black]))
   assert.equal(getColorPaletteKey([black, item(null)]), null)
   assert.equal(getColorPaletteKey([{ ...blue, colorMode: 'patterned' }]), null)
+})
+
+function getRecentPalettePenalty(items: ColorRuleItem[], recent: ColorRuleItem[][]) {
+  return createRecentPalettePenalty(recent)(items)
+}
+
+test('최근 주요 옷의 배색이 가까울수록 감점하되 같은 기록을 누적하지 않는다', () => {
+  const previous = [item('#F6F1EC'), item('#AF9273', 'bottom')]
+  const similar = [item('#F3ECE2'), item('#AC8E65', 'bottom')]
+  const different = [item('#852D34'), item('#254F82', 'bottom')]
+  const score = getRecentPalettePenalty(similar, [previous])
+  assert.ok(score > 0 && score < 1.5)
+  assert.equal(getRecentPalettePenalty(previous, [previous, previous]), 1.5)
+  assert.equal(getRecentPalettePenalty(previous, [different, different, previous]), 0.5)
+  assert.equal(getRecentPalettePenalty(previous, [different, different, different, previous]), 0)
+  assert.ok(getRecentPalettePenalty(similar, [different, previous]) < score)
+  assert.equal(getRecentPalettePenalty(different, [previous]), 0)
+  assert.equal(getRecentPalettePenalty(previous, []), 0)
+  assert.equal(getRecentPalettePenalty([previous[0]!, different[1]!], [previous]), 0)
+})
+
+test('아이템 순서와 신발·액세서리는 배색 반복에 영향이 없고 확인할 수 없는 배색은 건너뛴다', () => {
+  const core = [item('#B9C8FA'), item('#343842', 'bottom')]
+  const recent = [[...core, item('#FFFFFF', 'shoes')]]
+  const penalty = createRecentPalettePenalty(recent)
+  assert.equal(penalty(core), 1.5)
+  assert.equal(penalty([...core].reverse().concat(item(null, 'accessory'))), 1.5)
+  assert.equal(penalty([{ ...core[0]!, colorMode: 'patterned' }, core[1]!]), 0)
+  assert.equal(getRecentPalettePenalty([item('#FFFFFF', 'shoes')], recent), 0)
+  for (const unknown of [item(null), item('invalid'), { ...item('#B9C8FA'), colorMode: 'patterned' }, { ...item('#B9C8FA'), colorMode: 'multicolor' }]) {
+    assert.equal(getRecentPalettePenalty([...core, unknown], recent), 0)
+    assert.equal(getRecentPalettePenalty(core, [[...core, unknown]]), 0)
+  }
+})
+
+test('무채색의 미세한 색조 차이는 허용하고 밝기가 크게 달라진 코디는 구분한다', () => {
+  const previous = [[item('#232323', 'dress')]]
+  assert.ok(getRecentPalettePenalty([item('#252322', 'dress')], previous) > 1)
+  assert.equal(getRecentPalettePenalty([item('#F0F0F0', 'dress')], previous), 0)
 })
 
 test('무채색과 같은 색·밝기 단일 조합을 톤온톤이나 톤인톤으로 과장하지 않는다', () => {

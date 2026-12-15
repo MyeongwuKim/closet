@@ -17,6 +17,7 @@
     "native:ios:dev": "pnpm --filter @closet/native ios:dev",
     "native:ios:prod": "pnpm --filter @closet/native ios:prod",
     "native:ios:local": "pnpm --filter @closet/native ios:local",
+    "native:ios:install": "pnpm --filter @closet/native ios:simulator",
     "native:ios:simulator": "pnpm --filter @closet/native ios:simulator",
     "native:ios:device": "pnpm --filter @closet/native ios:device",
     "native:android:dev": "pnpm --filter @closet/native android",
