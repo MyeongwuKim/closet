@@ -1,4 +1,4 @@
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, CloudSun, Flower2, Leaf, Snowflake, Sun } from 'lucide-react'
 import type { Season } from '@closet/types'
 import { seasonOptions } from '../../../../../constants/seasons'
 import {
@@ -6,6 +6,8 @@ import {
   RecommendationQuickReply,
 } from '../RecommendationChatUi'
 import type { RecommendationMode, SeasonChoice } from '../recommendationFlow'
+
+const seasonIcons = { spring: Flower2, summer: Sun, autumn: Leaf, winter: Snowflake }
 
 interface RecommendationSeasonStepProps {
   mode: RecommendationMode
@@ -30,7 +32,7 @@ export function RecommendationSeasonStep({
       aria-live="polite"
     >
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex min-h-full flex-col justify-center gap-3 py-1">
+        <div className="flex min-h-full flex-col justify-center gap-5 py-1">
           <RecommendationAssistantMessage>
             <p className="font-black">어떤 계절의 코디를 찾을까요?</p>
             <p className="mt-0.5 text-muted">
@@ -38,26 +40,26 @@ export function RecommendationSeasonStep({
             </p>
           </RecommendationAssistantMessage>
 
-          <div className="ml-10 flex flex-wrap justify-end gap-2">
+          <div className="grid grid-cols-2 gap-3">
             {!registeredSeasons && (
-              <div className="flex w-full justify-end sm:w-auto">
-                <RecommendationQuickReply
-                  delayMs={80}
-                  onClick={() => onSelect('current-weather')}
-                >
-                  {weatherLabel}로 받기
-                </RecommendationQuickReply>
-              </div>
-            )}
-            {options.map((option, index) => (
-              <RecommendationQuickReply
-                key={option.value}
-                delayMs={130 + index * 45}
-                onClick={() => onSelect(option.value)}
-              >
-                {option.label}
+              <RecommendationQuickReply option="weather" delayMs={80} onClick={() => onSelect('current-weather')}>
+                <CloudSun size={19} aria-hidden="true" /> {weatherLabel}로 받기
               </RecommendationQuickReply>
-            ))}
+            )}
+            {options.map((option, index) => {
+              const Icon = seasonIcons[option.value]
+              return (
+                <RecommendationQuickReply
+                  key={option.value}
+                  option="season"
+                  delayMs={130 + index * 45}
+                  onClick={() => onSelect(option.value)}
+                >
+                  <Icon size={22} aria-hidden="true" />
+                  {option.label}
+                </RecommendationQuickReply>
+              )
+            })}
           </div>
         </div>
       </div>

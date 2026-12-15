@@ -102,6 +102,7 @@ export function RecommendationHistorySheet({
   onClose,
 }: RecommendationHistorySheetProps) {
   const [view, setView] = useState<'list' | 'cards'>('list')
+  const showCards = view === 'cards' && entries.length > 1
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -129,7 +130,7 @@ export function RecommendationHistorySheet({
       }}
     >
       <section
-        className={`ai-recommendation-sheet ai-recommendation-sheet--history ${view === 'cards' ? 'ai-recommendation-sheet--history-deck' : ''} flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-2xl`}
+        className="ai-recommendation-sheet ai-recommendation-sheet--history flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-2xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="recommendation-history-title"
@@ -140,12 +141,21 @@ export function RecommendationHistorySheet({
             <History size={17} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 id="recommendation-history-title" className="text-base font-semibold">
-              추천 기록
-            </h2>
-            <p className="mt-1 text-xs leading-5 text-muted">
-              최근 추천 10개를 보관해요. 카드를 누르면 추천 이유를 보고
-              코디를 편집할 수 있어요.
+            <div className="flex min-h-9 items-center justify-between gap-1">
+              <h2 id="recommendation-history-title" className="text-base font-semibold">추천 기록</h2>
+              {!isLoading && !errorMessage && entries.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setView(showCards ? 'list' : 'cards')}
+                  className="inline-flex min-h-9 w-24 shrink-0 items-center justify-center gap-1 rounded-full border border-line text-xs font-bold hover:bg-canvas"
+                >
+                  {showCards ? <List size={15} aria-hidden="true" /> : <Layers size={15} aria-hidden="true" />}
+                  {showCards ? '목록 보기' : '카드로 보기'}
+                </button>
+              )}
+            </div>
+            <p className="mt-1 break-keep text-xs leading-5 text-muted">
+              최근 추천 10개를 보관해요. 코디를 선택하면 추천 이유를 보고 편집할 수 있어요.
             </p>
           </div>
           <button
@@ -159,11 +169,7 @@ export function RecommendationHistorySheet({
           </button>
         </header>
 
-        {!isLoading && !errorMessage && entries.length > 1 && <div className="history-view-toggle" role="group" aria-label="추천 기록 보기 방식">
-          <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={17} aria-hidden="true" /> 목록 보기</button>
-          <button type="button" aria-pressed={view === 'cards'} onClick={() => setView('cards')}><Layers size={17} aria-hidden="true" /> 카드로 보기</button>
-        </div>}
-        <div className="min-h-0 flex-auto space-y-2 overflow-y-auto overscroll-contain px-4 py-4">
+        <div key={view} className="history-view-content min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-4">
           {errorMessage ? (
             <div className="rounded-2xl border border-line bg-canvas px-5 py-8 text-center">
               <p className="text-sm font-black">추천 기록을 불러오지 못했어요</p>
@@ -198,11 +204,11 @@ export function RecommendationHistorySheet({
                 <History size={19} />
               </span>
               <p className="mt-3 text-sm font-black">아직 추천 기록이 없어요</p>
-              <p className="mt-1 text-xs leading-5 text-muted">
+              <p className="mt-1 break-keep text-xs leading-5 text-muted">
                 추천 결과는 최근 10개까지 자동으로 저장돼요.
               </p>
             </div>
-          ) : view === 'cards' && entries.length > 1 ? (
+          ) : showCards ? (
             <Suspense fallback={<p role="status" className="p-4 text-sm text-muted">추천 카드 불러오는 중…</p>}>
               <RecommendationHistoryDeck key={entries.map(({ id }) => id).join(':')} entries={entries} onSelect={onSelect} />
             </Suspense>

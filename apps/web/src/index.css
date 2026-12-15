@@ -712,11 +712,6 @@ textarea:focus-visible {
   animation: ai-recommendation-sheet-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* 추천 시트는 화면 단계에 맞춘 높이를 사용하고 넘치는 내용만 내부에서 스크롤한다. */
-.ai-recommendation-sheet--flow {
-  height: min(calc(30rem + env(safe-area-inset-bottom)), 80dvh);
-}
-
 .ai-recommendation-chat-enter {
   animation: ai-recommendation-chat-enter 380ms
     cubic-bezier(0.22, 1, 0.36, 1) both;

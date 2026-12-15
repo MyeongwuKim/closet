@@ -51,13 +51,13 @@ function RecommendationRefreshLoading({
 }) {
   return (
     <div
-      className="ai-recommendation-chat-enter flex min-h-0 flex-1 items-center gap-3 p-3"
+      className="ai-recommendation-chat-enter flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto text-center"
       role="status"
       aria-live="polite"
       aria-label="다른 추천 코디를 고르고 있어요"
     >
       <div
-        className="relative grid size-24 shrink-0 grid-cols-2 gap-1 overflow-hidden rounded-xl bg-canvas p-1.5"
+        className="relative grid min-h-20 w-full max-h-52 flex-1 grid-cols-2 gap-1 overflow-hidden rounded-xl bg-canvas p-1.5"
         aria-hidden="true"
       >
         {items.slice(0, 4).map((item, index) => (

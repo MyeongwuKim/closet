@@ -111,25 +111,25 @@
 @media (min-width: 768px) { .wardrobe-item-grid, .lookbook-cover-grid { gap: 22px 20px; } }
 
 /* 추천 결과는 실제 옷 사진이 제목보다 먼저 들어오는 한 장의 착장 보드로 표시한다. */
-/* 시작·조건·확인 단계는 작은 시트, 사진이 필요한 결과만 넓은 시트를 사용한다. */
-.ai-recommendation-sheet--flow { height: min(calc(34rem + env(safe-area-inset-bottom)), 80dvh); }
-.ai-recommendation-sheet--flow[data-stage='intro'] { height: min(calc(23rem + env(safe-area-inset-bottom)), 76dvh); }
-.ai-recommendation-sheet--flow[data-stage='season'] { height: min(calc(22rem + env(safe-area-inset-bottom)), 76dvh); }
-.ai-recommendation-sheet--flow[data-stage='waiting'] { height: min(calc(21rem + env(safe-area-inset-bottom)), 76dvh); }
-.ai-recommendation-sheet--flow[data-base-item='true'][data-stage='season'] { height: min(calc(25rem + env(safe-area-inset-bottom)), 76dvh); }
-.ai-recommendation-sheet--flow[data-base-item='true'][data-stage='result'] { height: min(calc(35rem + env(safe-area-inset-bottom)), 80dvh); }
+/* 조건을 바꾸거나 다시 추천해도 헤더와 하단 조작 위치를 유지한다. */
+.ai-recommendation-sheet--flow { height: min(calc(41rem + env(safe-area-inset-bottom)), 92dvh); }
+.ai-recommendation-sheet--flow[data-base-item='true'] { height: min(calc(45rem + env(safe-area-inset-bottom)), 92dvh); }
 .color-lab-recommendation-photo { min-height: 150px; height: clamp(154px,23dvh,220px); grid-auto-rows: minmax(0,1fr); background: var(--studio-photo); }
 .color-lab-recommendation-photo:not([data-count='3']):not([data-count='5']) .recommendation-photo-item:nth-last-child(2):nth-child(odd) { grid-column: 1 / -1; }
 .color-lab-recommendation-photo .recommendation-photo-item { background: transparent; }
 .color-lab-recommendation-photo[data-count='1'] { grid-template-columns: 1fr; }
 .color-lab-recommendation-photo .recommendation-photo-item img { max-width: 100%; max-height: 100%; object-fit: contain; }
-/* 기록이 적으면 콘텐츠에 맞추고, 많으면 목록 영역만 스크롤한다. */
-.ai-recommendation-sheet.ai-recommendation-sheet--history { height: auto; max-height: min(calc(40rem + env(safe-area-inset-bottom)), 80dvh); }
-.history-view-toggle { display: flex; flex-shrink: 0; gap: 6px; padding: 8px 16px 0; }
-.history-view-toggle button { display: inline-flex; min-height: 44px; flex: 1; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--color-line); border-radius: 10px; font-size: 13px; font-weight: 600; }
-.history-view-toggle button[aria-pressed='true'] { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-surface); }
-.recommendation-history-deck { padding: 8px 8px 6px; }
-.recommendation-stack { width: min(100%,340px); height: clamp(170px,25dvh,225px); margin: 0 auto; }
+/* 목록과 카드가 같은 높이를 쓰고 긴 기록은 본문에서만 스크롤한다. */
+.ai-recommendation-sheet--history { height: min(calc(30rem + env(safe-area-inset-bottom)), 85dvh); }
+@media (prefers-reduced-motion: no-preference) {
+  .history-view-content { animation: history-view-enter 210ms ease-out both; }
+}
+@keyframes history-view-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.recommendation-history-deck { display: flex; flex-direction: column; height: 100%; min-height: 225px; padding: 8px 8px 6px; }
+.recommendation-stack { width: min(100%,340px); flex: 1; margin: 0 auto; }
 .history-deck-card { display: flex; height: 100%; flex-direction: column; gap: 8px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-brand-secondary-soft); padding: 9px; }
 .history-deck-photos { display: grid; min-height: 0; flex: 1; grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: minmax(0,1fr); gap: 5px; }
 .history-deck-photos > span { display: flex; min-width: 0; min-height: 0; align-items: center; justify-content: center; overflow: hidden; border-radius: 8px; background: var(--color-surface); }

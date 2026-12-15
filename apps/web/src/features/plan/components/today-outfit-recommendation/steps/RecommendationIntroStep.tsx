@@ -1,3 +1,4 @@
+import { RecommendationIllustration } from '../RecommendationChatUi'
 import { AiCreditActionButton } from '../../../../lookbook/components/AiCreditActionButton'
 import { PreviewCreditSummary } from '../../../../lookbook/components/PreviewCreditSummary'
 import { Sparkles } from 'lucide-react'
@@ -15,14 +16,12 @@ export function RecommendationIntroStep({
   onChooseConditions,
 }: RecommendationIntroStepProps) {
   return (
-    <section className="flex h-full flex-col justify-center py-2 text-center">
-      <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-sage text-ink">
-        <Sparkles size={21} />
-      </span>
-      <h3 className="mt-3 text-base font-semibold tracking-[-0.02em]">
+    <section className="flex min-h-full flex-col justify-evenly py-2 text-center">
+      <RecommendationIllustration />
+      <h3 className="mt-5 text-lg font-semibold tracking-[-0.02em]">
         {dayLabel} 입을 코디를 골라드릴까요?
       </h3>
-      <p className="mx-auto mt-1.5 max-w-64 text-xs leading-5 text-muted">
+      <p className="mx-auto mt-1.5 max-w-64 text-sm leading-5 text-muted">
         옷장에서 날씨에 맞는 조합을 골라요.
       </p>
       <div className="mt-3"><PreviewCreditSummary kind="recommendation" /></div>

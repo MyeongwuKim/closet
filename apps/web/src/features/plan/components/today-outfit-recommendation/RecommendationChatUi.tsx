@@ -1,5 +1,15 @@
 import type { ReactNode } from 'react'
-import { Sparkles } from 'lucide-react'
+import { CloudSun, Palette, Shirt, Sparkles } from 'lucide-react'
+
+export function RecommendationIllustration() {
+  return (
+    <div aria-hidden="true" className="flex min-h-24 w-full items-center justify-center rounded-2xl bg-canvas py-[clamp(1rem,6dvh,3.5rem)]">
+      <span className="-rotate-12 rounded-2xl border border-line bg-sage p-4"><CloudSun size={30} /></span>
+      <span className="relative z-10 -mx-2 -translate-y-2 rounded-2xl border border-line bg-surface p-5 shadow-sm"><Shirt size={40} /></span>
+      <span className="rotate-12 rounded-2xl border border-line bg-brand-secondary-soft p-4"><Palette size={30} /></span>
+    </div>
+  )
+}
 
 export function RecommendationAssistantMessage({
   children,
@@ -24,6 +34,7 @@ interface RecommendationQuickReplyProps {
   disabled?: boolean
   secondary?: boolean
   delayMs?: number
+  option?: 'weather' | 'season'
 }
 
 export function RecommendationQuickReply({
@@ -32,6 +43,7 @@ export function RecommendationQuickReply({
   disabled,
   secondary,
   delayMs = 0,
+  option,
 }: RecommendationQuickReplyProps) {
   return (
     <button
@@ -39,10 +51,14 @@ export function RecommendationQuickReply({
       onClick={onClick}
       disabled={disabled}
       style={{ animationDelay: `${delayMs}ms` }}
-      className={`ai-recommendation-chat-enter rounded-full border px-3.5 py-2 text-xs font-bold transition disabled:opacity-60 ${
-        secondary
-          ? 'border-transparent bg-canvas text-muted hover:text-ink'
-          : 'border-line bg-surface text-ink hover:border-ink'
+      className={`ai-recommendation-chat-enter border px-3.5 py-2 text-xs font-bold transition disabled:opacity-60 ${
+        option === 'weather'
+          ? 'col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-xl border-line bg-sage'
+          : option === 'season'
+            ? 'flex min-h-[clamp(5rem,12dvh,7rem)] flex-col items-center justify-center gap-2 rounded-2xl border-line bg-canvas only:col-span-2'
+            : secondary
+              ? 'rounded-full border-transparent bg-canvas text-muted hover:text-ink'
+              : 'rounded-full border-line bg-surface text-ink hover:border-ink'
       }`}
     >
       {children}

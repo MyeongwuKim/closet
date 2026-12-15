@@ -1,14 +1,16 @@
+import { RecommendationIllustration } from './today-outfit-recommendation/RecommendationChatUi'
 import { Sparkles } from 'lucide-react'
 
 export function TodayOutfitRecommendationLoading({ dayLabel = '오늘' }: { dayLabel?: '오늘' | '내일' }) {
   return (
     <section
-      className="flex h-full flex-col items-center justify-center rounded-2xl border border-line bg-surface px-5 py-6 text-center"
+      className="flex h-full flex-col items-center justify-center bg-surface py-2 text-center"
       role="status"
       aria-live="polite"
       aria-label={`내 옷장에서 ${dayLabel}의 코디를 고르고 있어요`}
     >
-      <span className="relative flex size-12 items-center justify-center rounded-2xl bg-sage">
+      <RecommendationIllustration />
+      <span className="relative mt-6 flex size-12 items-center justify-center rounded-2xl bg-sage">
         <span className="absolute inset-0 animate-ping rounded-2xl bg-sage opacity-40 motion-reduce:animate-none" />
         <Sparkles
           className="ai-outfit-loading-sparkles relative"
