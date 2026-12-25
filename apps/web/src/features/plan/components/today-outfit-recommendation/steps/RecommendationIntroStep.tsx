@@ -6,6 +6,7 @@ import { Sparkles } from 'lucide-react'
 interface RecommendationIntroStepProps {
   dayLabel: '오늘' | '내일'
   onRecommendWithWeather: () => void
+  onRequest: () => void
   onChooseConditions: () => void
 }
 
@@ -13,6 +14,7 @@ interface RecommendationIntroStepProps {
 export function RecommendationIntroStep({
   dayLabel,
   onRecommendWithWeather,
+  onRequest,
   onChooseConditions,
 }: RecommendationIntroStepProps) {
   return (
@@ -37,6 +39,10 @@ export function RecommendationIntroStep({
         >
           <Sparkles size={17} />
         </AiCreditActionButton>
+        <button type="button" onClick={onRequest}
+          className="min-h-11 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-bold text-ink hover:border-ink">
+          원하는 옷을 말해보세요
+        </button>
         <button
           type="button"
           onClick={onChooseConditions}

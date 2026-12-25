@@ -31,6 +31,7 @@ interface TodayOutfitRecommendationResultProps {
   date: string
   season: Season
   colorScheme: ColorScheme
+  includeAlternatives?: boolean
   baseItemId?: string
   weather?: WeatherSnapshot | null
   hasScheduledOutfit: boolean
@@ -103,6 +104,7 @@ export function TodayOutfitRecommendationResult({
   date,
   season,
   colorScheme,
+  includeAlternatives,
   baseItemId,
   weather,
   hasScheduledOutfit,
@@ -122,6 +124,7 @@ export function TodayOutfitRecommendationResult({
   const wardrobeQuery = useWardrobeItemsQuery(isDetailOpen)
   const {
     recommendation,
+    choices,
     previousDate,
     hasPreviousDayPlan,
     recommendationQuery,
@@ -135,6 +138,7 @@ export function TodayOutfitRecommendationResult({
     date,
     season,
     colorScheme,
+    includeAlternatives,
     baseItemId,
     weather,
     hasScheduledOutfit,
@@ -242,6 +246,17 @@ export function TodayOutfitRecommendationResult({
           />
         ) : (
           <div className="color-lab-recommendation-result min-h-0 flex-1 overflow-y-auto pb-3">
+            {choices.length > 1 && (
+              <div role="group" aria-label="추천 코디 선택" className="mb-3 flex gap-1.5">
+                {choices.map((choice, index) => (
+                  <button key={choice.items.map(item => item.id).join(',')} type="button"
+                    disabled={isSaving} aria-pressed={choice === recommendation} onClick={() => actions.selectChoice(index)}
+                    className="min-h-11 flex-1 rounded-xl bg-canvas text-sm font-bold aria-pressed:bg-ink aria-pressed:text-white">
+                    코디 {index + 1}
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setActiveOverlay('detail-result')}

@@ -42,12 +42,26 @@ export {
   type TodayRecommendationHistoryEntry,
 } from '../utils/todayRecommendationHistory'
 
+const recommendationFields = `
+  date season ready combinationCount previousDayRepeatOnly seenOutfitsOnly headline summary style reasons colorSchemeApplied
+  profileSummary model source
+  thermalContext { revision direction strength sampleCount }
+  weather {
+    date temperatureC meanTemperatureC minTemperatureC maxTemperatureC
+    apparentTemperatureC precipitationProbability weatherCode
+    summary recommendedSeason source attribution attributionUrl
+  }
+  items { ${wardrobeItemFields} }
+`
+
 interface TodayOutfitRecommendationPayload
-  extends Omit<TodayOutfitRecommendation, 'items'> {
+  extends Omit<TodayOutfitRecommendation, 'items' | 'alternatives'> {
+  alternatives?: TodayOutfitRecommendationPayload[] | null
   items: WardrobeItemPayload[]
 }
 
 interface TodayOutfitRecommendationQueryOptions {
+  includeAlternatives?: boolean
   wardrobe?: WardrobeItem[]
   preferenceKey?: string
   previousDayOutfits?: string[][]
@@ -100,6 +114,7 @@ export function useTodayOutfitRecommendationQuery(
   variation: number,
   excludedOuterItemIds: string[],
   {
+    includeAlternatives = false,
     wardrobe,
     preferenceKey,
     previousDayOutfits,
@@ -117,7 +132,7 @@ export function useTodayOutfitRecommendationQuery(
   const weatherKey = getWeatherKey(weather)
   const matchesPreferences = (result: TodayOutfitRecommendation) => !wardrobe || canReuseWardrobeRecommendation(result.items, wardrobe, date, baseItemId ? [baseItemId] : [])
   return useQuery<TodayOutfitRecommendation>({
-    queryKey: queryKeys.planner.todayRecommendation(
+    queryKey: [...queryKeys.planner.todayRecommendation(
       viewerId,
       date,
       season,
@@ -131,10 +146,11 @@ export function useTodayOutfitRecommendationQuery(
       previousDayOutfits,
       seenOutfits,
       recentShoeItemIds,
-    ),
+    ), ...(includeAlternatives ? ['alternatives'] : [])],
     enabled: enabled && Boolean(viewerId) && Boolean(date) && (meanTemperatureC === null || Boolean(thermalContextRevision)),
-    meta: { baseItemId, colorScheme, weatherKey, thermalContextRevision, preferenceKey },
+    meta: { includeAlternatives, baseItemId, colorScheme, weatherKey, thermalContextRevision, preferenceKey },
     placeholderData: (previousData, previousQuery) =>
+      previousQuery?.meta?.includeAlternatives === includeAlternatives &&
       previousQuery?.meta?.baseItemId === baseItemId &&
       previousQuery?.meta?.colorScheme === colorScheme &&
       previousQuery?.meta?.weatherKey === weatherKey &&
@@ -180,6 +196,7 @@ export function useTodayOutfitRecommendationQuery(
                 previousDayOutfitItemIds?: string[][]
                 seenOutfitItemIds?: string[][]
                 recentShoeItemIds?: string[]
+                includeAlternatives?: boolean
                 baseItemId?: string
                 weather?: WeatherSnapshot
                 thermalContextRevision?: string
@@ -191,15 +208,8 @@ export function useTodayOutfitRecommendationQuery(
                 $input: TodayOutfitRecommendationInput!
               ) {
                 todayOutfitRecommendation(input: $input) {
-                  date season ready combinationCount previousDayRepeatOnly seenOutfitsOnly headline summary style reasons colorSchemeApplied
-                  profileSummary model source
-                  thermalContext { revision direction strength sampleCount }
-                  weather {
-                    date temperatureC meanTemperatureC minTemperatureC maxTemperatureC
-                    apparentTemperatureC precipitationProbability weatherCode
-                    summary recommendedSeason source attribution attributionUrl
-                  }
-                  items { ${wardrobeItemFields} }
+                  ${recommendationFields}
+                  ${includeAlternatives ? `alternatives { ${recommendationFields} }` : ''}
                 }
               }
             `,
@@ -213,6 +223,7 @@ export function useTodayOutfitRecommendationQuery(
                 ...(previousDayOutfits?.length ? { previousDayOutfitItemIds: previousDayOutfits } : {}),
                 ...(seenOutfits?.length ? { seenOutfitItemIds: seenOutfits } : {}),
                 ...(recentShoeItemIds?.length ? { recentShoeItemIds } : {}),
+                ...(includeAlternatives ? { includeAlternatives } : {}),
                 ...(baseItemId !== undefined ? { baseItemId } : {}),
                 ...(weather ? { weather } : {}),
                 ...(thermalContextRevision ? { thermalContextRevision } : {}),
@@ -243,28 +254,25 @@ export function useTodayOutfitRecommendationQuery(
         void client.invalidateQueries({ queryKey: previewCreditKeys.balance(viewerId, 'recommendation') })
       }
 
-      const recommendation = validateRecommendationBaseItem(
-        {
-          ...data.todayOutfitRecommendation,
-          items: data.todayOutfitRecommendation.items.map(toWardrobeItem),
-        },
-        baseItemId,
-      )
-      validateRecommendationDate(recommendation, date)
-      if (!matchesPreferences(recommendation)) throw new Error('추천 보류 설정이 바뀌었어요. 다시 추천받아주세요.')
-      if (!matchesThermalRecommendationContext(recommendation, thermalContextRevision)) throw new Error('추천에 반영된 착용 체감을 확인하지 못했어요. 다시 시도해주세요.')
-      if (recommendation.ready && recommendation.items.length > 0) {
-        storeTodayRecommendation(
-          viewerId,
-          date,
-          season,
-          null,
-          variation,
-          recommendation,
-          baseItemId,
-          colorScheme,
-        )
+      // 모든 후보를 먼저 검증한 후 각각 독립된 기록으로 남긴다.
+      const primary = data.todayOutfitRecommendation
+      const payloads = [primary, ...(includeAlternatives ? primary.alternatives ?? [] : [])]
+      const choices = payloads.map(payload => {
+        const choice = validateRecommendationBaseItem({
+          ...payload, alternatives: undefined, items: payload.items.map(toWardrobeItem),
+        }, baseItemId)
+        validateRecommendationDate(choice, date)
+        if (!matchesPreferences(choice)) throw new Error('추천 보류 설정이 바뀌었어요. 다시 추천받아주세요.')
+        if (!matchesThermalRecommendationContext(choice, thermalContextRevision)) throw new Error('추천에 반영된 착용 체감을 확인하지 못했어요. 다시 시도해주세요.')
+        return choice
+      })
+      for (const choice of [...choices].reverse()) {
+        if (choice.ready && choice.items.length > 0) {
+          storeTodayRecommendation(viewerId, date, season, null, variation, choice, baseItemId, colorScheme)
+        }
       }
+      const [recommendation, ...alternatives] = choices
+      if (includeAlternatives) return { ...recommendation, alternatives }
       return recommendation
     },
   })

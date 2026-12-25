@@ -7,6 +7,8 @@ import { ClosetItemVisual } from '../../../closet/components/ClosetItemVisual'
 import { useTodayOutfitRecommendationFlow } from '../../hooks/useTodayOutfitRecommendationFlow'
 import { RecommendationHistoryDialog } from './RecommendationHistoryDialog'
 import { RecommendationPlannerStatus } from './RecommendationPlannerStatus'
+import { getSeasonForDate } from './recommendationFlow'
+import { RecommendationRequestStep } from './steps/RecommendationRequestStep'
 import { RecommendationIntroStep } from './steps/RecommendationIntroStep'
 import { RecommendationResultStep } from './steps/RecommendationResultStep'
 import { RecommendationSeasonStep } from './steps/RecommendationSeasonStep'
@@ -25,12 +27,15 @@ interface TodayOutfitRecommendationPopoverProps {
 /** 기준 옷 또는 날짜의 날씨로 코디를 추천하고, 열린 시트에서 해당 날짜의 추천 기록을 확인한다. */
 export function TodayOutfitRecommendationPopover({
   date,
-  baseItem,
+  baseItem: initialItem,
   mode = 'today',
   initialWeather,
   onClose,
   onApplied,
 }: TodayOutfitRecommendationPopoverProps) {
+  const [request, setRequest] = useState('')
+  const [requestedItem, setRequestedItem] = useState<WardrobeItem>()
+  const baseItem = initialItem ?? requestedItem
   const navigate = useNavigate()
   const popoverRef = useRef<HTMLElement>(null)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
@@ -44,7 +49,7 @@ export function TodayOutfitRecommendationPopover({
     weather,
     locationWeather,
     actions,
-  } = useTodayOutfitRecommendationFlow({ date, baseItem, mode, initialWeather })
+  } = useTodayOutfitRecommendationFlow({ date, baseItem: initialItem, mode, initialWeather })
   const dayLabel = recommendationDayLabels[mode]
 
   useEffect(() => {
@@ -74,15 +79,30 @@ export function TodayOutfitRecommendationPopover({
   let stepContent
   let sheetStage: 'intro' | 'season' | 'waiting' | 'result'
   const usesWeather = seasonChoice === 'current-weather'
-  const onResultBack = baseItem
+  const returnToRequest = () => {
+    setRequestedItem(undefined)
+    actions.showRequest()
+  }
+  const onResultBack = requestedItem ? returnToRequest : baseItem
     ? (baseItem.seasons.length > 1 ? actions.showSeasons : undefined)
     : (usesWeather ? actions.showIntro : actions.showSeasons)
 
-  if (step === 'intro') {
+  if (step === 'request') {
+    sheetStage = 'intro'
+    stepContent = (
+      <RecommendationRequestStep text={request} onChange={setRequest} onBack={actions.showIntro}
+        onSelect={item => {
+          setRequestedItem(item)
+          const current = getSeasonForDate(date)
+          actions.selectSeason(item.seasons.includes(current) ? current : item.seasons[0] ?? current)
+        }} />
+    )
+  } else if (step === 'intro') {
     sheetStage = 'intro'
     stepContent = (
       <RecommendationIntroStep
         dayLabel={dayLabel}
+        onRequest={actions.showRequest}
         onRecommendWithWeather={() => actions.selectSeason('current-weather')}
         onChooseConditions={actions.showSeasons}
       />
@@ -135,6 +155,7 @@ export function TodayOutfitRecommendationPopover({
         season={selectedSeason}
         hasScheduledOutfit={hasScheduledOutfit}
         mode={mode}
+        includeAlternatives={Boolean(requestedItem)}
         baseItemId={baseItem?.id}
         weather={usesWeather ? weather : null}
         onOpenCloset={openCloset}
@@ -159,7 +180,7 @@ export function TodayOutfitRecommendationPopover({
         data-base-item={baseItem ? 'true' : undefined}
         role="dialog"
         aria-modal="true"
-        aria-label={baseItem ? '이 옷으로 AI 코디 추천' : `${dayLabel}의 AI 코디 추천`}
+        aria-label={initialItem ? '이 옷으로 AI 코디 추천' : `${dayLabel}의 AI 코디 추천`}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <span className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-line" aria-hidden="true" />

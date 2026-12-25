@@ -100,7 +100,7 @@ export function OutfitPreviewDialogView({
 
         <div className={`scrollbar-hidden min-h-0 flex-1 overflow-y-auto p-4 ${isSuccess ? 'flex flex-col' : ''}`}>
           {isLoading ? (
-            <div className="flex min-h-[31rem] flex-col items-center justify-center overflow-hidden rounded-3xl bg-canvas px-5 py-8 text-center shadow-[inset_0_0_0_1px_#dedad1]">
+            <div className="flex min-h-[min(26rem,55dvh)] flex-col items-center justify-center overflow-hidden rounded-3xl bg-canvas px-5 py-8 text-center shadow-[inset_0_0_0_1px_#dedad1]">
               <div className="relative flex size-40 items-center justify-center">
                 <span className="absolute inset-2 animate-spin rounded-full border border-dashed border-accent/45 [animation-duration:9s]" />
                 <span className="absolute inset-7 animate-pulse rounded-full bg-sage" />
@@ -130,7 +130,7 @@ export function OutfitPreviewDialogView({
               {!onRetryLoad && <p className="mt-2 max-w-64 text-xs leading-5 text-muted">
                 {isNativeWebViewRuntime()
                   ? '앱을 닫아도 생성은 계속돼요. 알림을 허용하면 완료 알림을 받을 수 있어요.'
-                  : '이미지 생성에는 시간이 조금 걸릴 수 있어요.'}
+                  : '다른 화면을 둘러보셔도 돼요. 룩북이 완성되면 앱에서 알려드릴게요.'}
               </p>}
 
               <div className="mt-6 flex gap-1.5" aria-hidden="true">
@@ -176,6 +176,17 @@ export function OutfitPreviewDialogView({
           )}
         </div>
 
+        {isLoading && !onRetryLoad && (
+          <footer className="shrink-0 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <button
+              type="button"
+              onClick={closePreview}
+              className="min-h-12 w-full rounded-xl bg-accent px-4 py-3 text-sm font-bold text-white"
+            >
+              닫고 계속 둘러보기
+            </button>
+          </footer>
+        )}
         {!isLoading && (
           <footer className="grid shrink-0 grid-cols-2 gap-2 border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             {creditSummary && <div className="col-span-2">{creditSummary}</div>}

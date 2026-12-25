@@ -50,6 +50,7 @@ import {
 } from './outfit-style-rules.js'
 
 interface TodayOutfitRecommendationInput {
+  includeAlternatives?: boolean | null
   date: string
   season: Season
   colorScheme?: string | null
@@ -611,6 +612,7 @@ export const todayOutfitRecommendationService = {
     const result = await withRecommendationCredit(userId, {
       ...getOpenAiRequestConfig(), colorRulesVersion: COLOR_RULES_VERSION, thermalContextRevision: thermalContext?.revision,
       date: input.date, season, colorScheme, variation, baseItemId, weather,
+      ...(input.includeAlternatives ? { includeAlternatives: true } : {}),
       candidates: candidates.map(({ id, items }) => ({
         id,
         items: items.map(({ id: itemId, updatedAt }) => ({ id: itemId, updatedAt })),
@@ -633,27 +635,46 @@ export const todayOutfitRecommendationService = {
     const aiCombination = candidates.find(({ id }) => id === result?.candidateId)
     const selectedCombination = aiCombination ?? candidates[0]!
     const aiModel = aiCombination ? result?.model : null
-    const colorSchemeApplied = getColorSchemeFitScore(selectedCombination.items, colorScheme) > 0
+    const combinationCount = new Set(combinations.map(({ items }) => getCoreCombinationKey(items))).size
     const thermalReason = describeThermalContext(thermalContext)
-    const description = describeSelectedCombination(selectedCombination.items, baseItem, weather, colorScheme)
-    const headline = colorScheme === 'auto' ? description.headline
-      : `${colorSchemeApplied ? colorSchemeLabels[colorScheme] : '기본 추천'} · ${description.headline}`
-    return {
-      date: input.date,
-      season,
-      ready: true,
-      combinationCount: new Set(combinations.map(({ items }) => getCoreCombinationKey(items))).size,
-      headline,
-      summary: description.summary,
-      style: null,
-      items: selectedCombination.items,
-      reasons: thermalReason ? [thermalReason, ...description.reasons].slice(0, 3) : description.reasons,
-      thermalContext,
-      profileSummary: [],
-      model: aiModel ?? `wardrobe-combination-${COLOR_RULES_VERSION}`,
-      source: aiModel ? 'ai' : 'fallback',
-      colorSchemeApplied,
-      weather,
+    // 각 코디의 설명은 해당 조합의 옷으로 계산하고 AI가 고른 조합에만 모델명을 표시한다.
+    const describeChoice = ({ items }: TodayOutfitCombination, model?: string | null) => {
+      const colorSchemeApplied = getColorSchemeFitScore(items, colorScheme) > 0
+      const description = describeSelectedCombination(items, baseItem, weather, colorScheme)
+      const headline = colorScheme === 'auto' ? description.headline
+        : `${colorSchemeApplied ? colorSchemeLabels[colorScheme] : '기본 추천'} · ${description.headline}`
+      return {
+        date: input.date,
+        season,
+        ready: true,
+        combinationCount,
+        headline,
+        summary: description.summary,
+        style: null,
+        items,
+        reasons: thermalReason ? [thermalReason, ...description.reasons].slice(0, 3) : description.reasons,
+        thermalContext,
+        profileSummary: [],
+        model: model ?? `wardrobe-combination-${COLOR_RULES_VERSION}`,
+        source: model ? 'ai' : 'fallback',
+        colorSchemeApplied,
+        weather,
+      }
     }
+
+    const primary = describeChoice(selectedCombination, aiModel)
+    if (!input.includeAlternatives) return primary
+
+    // 한 번의 추천 안에서 신발·액세서리만 바뀐 조합은 건너뛴다.
+    const used = new Set([getCoreCombinationKey(selectedCombination.items)])
+    const alternatives: typeof primary[] = []
+    for (const candidate of [...candidates, ...suitable]) {
+      const key = getCoreCombinationKey(candidate.items)
+      if (used.has(key)) continue
+      used.add(key)
+      alternatives.push(describeChoice(candidate))
+      if (alternatives.length === 2) break
+    }
+    return { ...primary, alternatives }
   },
 }

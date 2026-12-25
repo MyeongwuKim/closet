@@ -84,6 +84,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const progress = page.getByRole('dialog', { name: 'AI가 룩북을 만들고 있어요', exact: true })
     await expect(progress).toBeVisible()
     await expect(progress).toHaveAttribute('aria-busy', 'true')
+    await expect(progress.getByRole('button', { name: '닫고 계속 둘러보기' })).toBeInViewport()
     await expect.poll(() => state.startCalls).toBe(1)
     await page.screenshot({ path: testInfo.outputPath(`planner-preview-loading-${viewport.width}.png`), animations: 'disabled' })
     state.status = 'completed'
@@ -486,4 +487,20 @@ test('생성 실패는 오류 팝업으로 안내하고 사용자가 다시 만�
   expect(new Set(state.requestIds).size).toBe(2)
   state.status = 'completed'
   await expect(page.getByRole('dialog', { name: 'AI 룩북 미리보기', exact: true })).toBeVisible()
+})
+
+test('생성 팝업을 닫고 옷장을 둘러보다 완료 알림으로 결과를 연다', async ({ page, mockApi }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  mockApi.plannerEntries = [plannerEntry()]
+  const state = await installPreviewJobs(page, mockApi)
+  await page.goto(`/plan/${date}`)
+  await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+  await page.getByRole('button', { name: '닫고 계속 둘러보기' }).click()
+  await expect.poll(() => state.startCalls).toBe(1)
+  await page.goto('/closet')
+  await expect(page.getByRole('dialog', { name: 'AI가 룩북을 만들고 있어요' })).toHaveCount(0)
+  state.status = 'completed'
+  await page.getByRole('button', { name: '보러 가기', exact: true }).click()
+  await expect(page.getByRole('img', { name: '선택한 옷으로 생성한 AI 룩북 미리보기' })).toBeVisible()
+  expect(state.startCalls).toBe(1)
 })

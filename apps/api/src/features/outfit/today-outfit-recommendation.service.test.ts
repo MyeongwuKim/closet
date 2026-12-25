@@ -1052,3 +1052,28 @@ test('오늘 추천과 스타일 추천은 실제 모델 설정을 요청·사�
     return [key.model, key.reasoning.effort]
   }), [['gpt-6-luna', 'low'], ['gpt-6-luna', 'low'], ['gpt-6.1-terra', 'low'], ['gpt-6.1-terra', 'low']])
 })
+
+test('여러 코디 요청은 한 번 예약하고 기준 옷과 제외 조건을 지킨 서로 다른 핵심 구성 세 개를 제공한다', async (t) => {
+  setupWardrobe(t, [
+    createItem('outer', 'outer'), createItem('bottom', 'bottom'),
+    ...['a', 'b', 'c', 'd', 'e'].map((id) => createItem(id, 'top')),
+    createItem('shoe-a', 'shoes'), createItem('shoe-b', 'shoes'),
+  ])
+  const reserve = t.mock.method(recommendationCreditRepository, 'reserve', async () => ({ id: 'test', token: 'test', resultText: null }))
+  const request = { ...input, baseItemId: 'outer', seenOutfitItemIds: [['outer', 'bottom', 'a']] }
+  const result = await todayOutfitRecommendationService.recommend(userId, { ...request, includeAlternatives: true })
+  assert.equal(reserve.mock.callCount(), 1)
+  assert.ok('alternatives' in result)
+  assert.equal(result.alternatives.length, 2)
+  const tops = new Set<string>()
+  for (const choice of [result, ...result.alternatives]) {
+    assert.ok(choice.items.some(({ id }) => id === 'outer'))
+    assert.ok(!choice.items.some(({ id }) => id === 'a'))
+    tops.add(choice.items.find(({ category }) => category === 'top')!.id)
+    assert.equal(choice.source, 'fallback')
+  }
+  assert.equal(tops.size, 3)
+  const single = await todayOutfitRecommendationService.recommend(userId, request)
+  assert.ok(!('alternatives' in single))
+  assert.notDeepEqual(reserve.mock.calls[0].arguments[1], reserve.mock.calls[1].arguments[1])
+})

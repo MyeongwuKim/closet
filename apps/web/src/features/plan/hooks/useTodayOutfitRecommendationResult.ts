@@ -44,6 +44,7 @@ interface UseTodayOutfitRecommendationResultOptions {
   date: string
   season: Season
   colorScheme: ColorScheme
+  includeAlternatives?: boolean
   baseItemId?: string
   hasScheduledOutfit: boolean
   mode: RecommendationMode
@@ -55,6 +56,7 @@ export function useTodayOutfitRecommendationResult({
   date,
   season,
   colorScheme,
+  includeAlternatives,
   baseItemId,
   hasScheduledOutfit,
   mode,
@@ -122,6 +124,7 @@ export function useTodayOutfitRecommendationResult({
     variation,
     excludedOuterItemIds,
     {
+      includeAlternatives,
       baseItemId,
       weather,
       thermalContext,
@@ -164,7 +167,11 @@ export function useTodayOutfitRecommendationResult({
     },
   }
   const setDirectPlannerEntry = useSetDirectPlannerEntryMutation()
-  const queriedRecommendation = recommendationQuery.data
+  // 선택 변경은 이미 받은 조합 사이에서만 이뤄지며 재추천 시 첫 조합으로 돌아간다.
+  const [choiceIndex, selectChoice] = useState(0)
+  const primary = recommendationQuery.data
+  const choices = primary ? [primary, ...(primary.alternatives ?? [])] : []
+  const queriedRecommendation = choices[choiceIndex] ?? primary
   const isBaseItemMissing = Boolean(
     baseItemId &&
       queriedRecommendation?.ready &&
@@ -184,20 +191,20 @@ export function useTodayOutfitRecommendationResult({
 
   // 이전 아우터를 제외한 결과가 하나여도 제외 조건을 바꾸면 다른 옷을 고를 수 있다.
   // 제외 조건이 없는 전체 후보가 하나일 때만 재추천을 막는다.
-  const hasOtherCombination = recommendation?.combinationCount !== 1 || excludedOuterItemIds.length > 0
+  const hasOtherCombination = (recommendation?.combinationCount ?? Infinity) > choices.length || excludedOuterItemIds.length > 0
 
   /** 본 코디를 누적 제외하며 현재 신발을 가장 최근 이력으로 옮긴다. 기준 아이템은 유지한다. */
   const requestAnotherRecommendation = () => {
     if (recommendationQuery.isFetching || !hasOtherCombination) return
 
     const currentItems = recommendation?.items ?? []
-    const currentOutfit = getRecommendationCoreItemIds(currentItems)
-    const currentOutfitKey = JSON.stringify(currentOutfit)
+    const shown = [currentItems, ...choices.map(choice => choice.items)]
+    selectChoice(0)
     setRefresh({
       scope, variation: weather ? 0 : (variation + 1) % 21,
       excludedOuterItemIds: weather ? [] : getRefreshExcludedOuterItemIds(currentItems, baseItemId),
-      seenOutfits: [currentOutfit, ...seenOutfits.filter((ids) => JSON.stringify(ids) !== currentOutfitKey)].slice(0, MAX_SEEN_RECOMMENDATIONS),
-      recentShoeItemIds: [...new Set([...getRecentRecommendationShoeIds([currentItems]), ...recentShoeItemIds])].slice(0, MAX_SEEN_RECOMMENDATIONS),
+      seenOutfits: uniqueRecommendationOutfits([...shown.map(getRecommendationCoreItemIds), ...seenOutfits]).slice(0, MAX_SEEN_RECOMMENDATIONS),
+      recentShoeItemIds: [...new Set([...getRecentRecommendationShoeIds(shown), ...recentShoeItemIds])].slice(0, MAX_SEEN_RECOMMENDATIONS),
       sourceItems: currentItems,
     })
   }
@@ -249,6 +256,7 @@ export function useTodayOutfitRecommendationResult({
 
   return {
     recommendation,
+    choices,
     previousDate,
     hasPreviousDayPlan: previousDayContext?.hasPlan ?? false,
     recommendationQuery,
@@ -257,6 +265,7 @@ export function useTodayOutfitRecommendationResult({
     errorMessage,
     isSaving: setDirectPlannerEntry.isPending,
     actions: {
+      selectChoice,
       requestAnotherRecommendation,
       applyRecommendation,
     },

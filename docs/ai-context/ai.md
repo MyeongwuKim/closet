@@ -16,6 +16,8 @@
 
 ## 추천과 캐시
 
+오늘 추천의 `includeAlternatives: true`는 단일 추천과 사용권 캐시 키를 구분한다. 한 번의 예약과 모델 선택 후 같은 조건을 통과한 후보에서 핵심 구성이 다른 코디를 최대 두 개까지 `alternatives`로 제공한다. 추가 코디는 서버 규칙으로 선택하며 각각의 설명과 `source: fallback`을 반환한다.
+
 | 기능 | API 진입점 |
 | --- | --- |
 | 선택한 옷의 컬러·후보 추천 | [outfit-recommendation.service.ts](../../apps/api/src/features/outfit/outfit-recommendation.service.ts) |

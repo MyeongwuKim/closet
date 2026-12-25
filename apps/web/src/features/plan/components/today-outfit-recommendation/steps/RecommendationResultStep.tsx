@@ -10,6 +10,7 @@ interface RecommendationResultStepProps {
   season: Season
   hasScheduledOutfit: boolean
   mode: RecommendationMode
+  includeAlternatives?: boolean
   baseItemId?: string
   weather?: WeatherSnapshot | null
   onBack?: () => void
@@ -24,6 +25,7 @@ export function RecommendationResultStep({
   season,
   hasScheduledOutfit,
   mode,
+  includeAlternatives,
   baseItemId,
   weather,
   onBack,
@@ -42,6 +44,7 @@ export function RecommendationResultStep({
           colorScheme="auto"
           hasScheduledOutfit={hasScheduledOutfit}
           mode={mode}
+          includeAlternatives={includeAlternatives}
           baseItemId={baseItemId}
           weather={weather}
           onOpenCloset={onOpenCloset}

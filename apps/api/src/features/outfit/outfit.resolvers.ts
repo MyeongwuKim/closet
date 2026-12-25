@@ -78,6 +78,7 @@ export const outfitResolvers = {
         input,
       }: {
         input: {
+          includeAlternatives?: boolean | null
           date: string
           season: Season
           colorScheme?: string | null

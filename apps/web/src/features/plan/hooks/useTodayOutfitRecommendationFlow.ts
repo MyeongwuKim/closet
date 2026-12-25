@@ -85,6 +85,7 @@ export function useTodayOutfitRecommendationFlow({
     locationWeather,
     actions: {
       selectSeason,
+      showRequest: () => setStep('request'),
       showIntro: () => setStep('intro'),
       showSeasons: () => setStep('season'),
     },
