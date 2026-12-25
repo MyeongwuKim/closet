@@ -1,0 +1,64 @@
+name: Notify Discord of deployment result
+
+on:
+  workflow_run:
+    workflows:
+      - Publish web bundle to R2
+      - Publish native update policy to R2
+    branches: [develop, main]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  notify:
+    if: >-
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    continue-on-error: true
+    steps:
+      - name: Send final workflow result
+        shell: bash
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PROJECT: ${{ github.event.repository.name }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RESULT: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          if [[ -z "$DISCORD_WEBHOOK_URL" ]]; then
+            echo "::warning::DISCORD_WEBHOOK_URL is not configured."
+            exit 0
+          fi
+
+          case "$RESULT" in
+            success)   label='성공'; color=3066993 ;;
+            cancelled) label='취소'; color=9807270 ;;
+            failure)   label='실패'; color=15158332 ;;
+            *)         label="실패 ($RESULT)"; color=15158332 ;;
+          esac
+
+          payload=$(jq -nc --arg label "$label" --argjson color "$color" '{
+            allowed_mentions: {parse: []},
+            embeds: [{
+              title: "배포 실행 상세 보기",
+              url: env.RUN_URL,
+              color: $color,
+              fields: [
+                {name: "프로젝트", value: env.PROJECT},
+                {name: "워크플로", value: env.WORKFLOW},
+                {name: "브랜치", value: env.BRANCH},
+                {name: "실행 결과", value: $label}
+              ]
+            }]
+          }')
+
+          # 웹훅 주소는 표준 입력으로 전달하고 응답 본문과 오류에 포함될 수 있는 주소는 출력하지 않는다.
+          if ! curl --disable --silent --fail --output /dev/null --max-time 15 \
+            --header 'Content-Type: application/json' --data-binary "$payload" \
+            --config - <<< "url = \"$DISCORD_WEBHOOK_URL\""; then
+            echo "::warning::Discord notification failed."
+          fi

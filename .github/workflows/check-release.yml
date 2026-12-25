@@ -1,0 +1,22 @@
+name: Check web and native releases
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check web bundle publication and native policy
+        run: |
+          node --test scripts/publish-web-bundle-r2.test.mjs scripts/resolve-web-bundle-version.test.mjs scripts/r2-config.test.mjs scripts/publish-native-update-policy-r2.test.mjs
+          node scripts/publish-native-update-policy-r2.mjs --validate-only

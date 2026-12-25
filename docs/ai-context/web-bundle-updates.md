@@ -18,6 +18,10 @@ ZIP → 버전별 manifest → latest manifest 순서로 업로드한다. 이후
 
 ## 배포 흐름과 설정
 
+main에 push하면 [발행 검사](../../.github/workflows/check-release.yml)가 웹 번들 게시·버전 결정과 네이티브 정책 테스트를 실행하고 dev/prod 정책 JSON을 검증한다. 이 검사에서는 R2에 게시하지 않는다.
+
+[Discord 알림](../../.github/workflows/notify-deployment.yml)은 기본 브랜치에서 develop·main의 웹 번들 및 네이티브 정책 발행 완료 이벤트를 받는다. 각 발행 워크플로의 최종 결과를 실행당 한 번 전송한다. 발행 워크플로의 이름을 변경할 때는 알림의 `workflow_run.workflows`도 함께 수정한다. 저장소 Actions Secret `DISCORD_WEBHOOK_URL`이 없으면 알림을 건너뛴다. 알림 실패는 배포 결과에 영향을 주지 않는다.
+
 [웹 발행 workflow](../../.github/workflows/publish-web-bundle-r2.yml)는 develop의 웹·공용 타입·생성기·버전·발행 설정 변경 시 dev를 발행한다. prod는 자동 발행하지 않는다. GitHub Actions의 **Publish web bundle to R2 → Run workflow**에서 채널·선택적 웹 버전을 지정한다. 수동 실행 workflow는 GitHub 기본 브랜치에도 파일이 있어야 목록에 표시된다. dev는 공용 타입·웹 단위·발행 스크립트·번들 로더 검사 후 웹 번들 빌드·네이티브 타입·번들 핵심 E2E를 거쳐 배포한다. API 전체 검사와 250개 전체 화면 E2E를 선행하지 않는다.
 
 전체 회귀 검사는 [regression workflow](../../.github/workflows/regression.yml)의 main push 또는 수동 실행에서만 수행한다. prod 웹 수동 발행은 GitHub Actions API로 **배포할 커밋 SHA와 같은 커밋**의 해당 workflow 통과 기록을 확인하고 재사용한다. 다른 커밋·실패·진행 중·취소 기록으로는 배포하지 않는다. 통과 기록이 없으면 전체 검사를 해당 커밋에서 먼저 완료하고 prod 발행을 다시 실행한다. prod 발행이 전체 검사를 중복 실행하지 않는다. 기본 GITHUB_TOKEN의 actions 읽기 권한을 사용하므로 추가 Secret은 필요 없다.
