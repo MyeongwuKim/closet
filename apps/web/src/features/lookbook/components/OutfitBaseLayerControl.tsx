@@ -39,7 +39,7 @@ export function OutfitBaseLayerControl({
       <button
         type="button"
         ref={triggerRef}
-        className="inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-1 rounded-md text-xs font-medium text-accent hover:bg-sage/40 focus-visible:outline-2 focus-visible:outline-accent"
+        className="inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-1 rounded-md text-xs font-medium break-keep text-accent hover:bg-sage/40 focus-visible:outline-2 focus-visible:outline-accent"
         aria-haspopup="dialog"
         onClick={() => setIsOpen(true)}
       >

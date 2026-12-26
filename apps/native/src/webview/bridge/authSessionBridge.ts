@@ -6,8 +6,12 @@ export async function handleNativeAuthSessionRequest(
   webViewRef: WebViewRef,
   onAuthSessionChange?: (accessToken: string | null) => Promise<void> | void,
 ) {
+  const { accessToken } = request
   try {
-    await onAuthSessionChange?.(request.accessToken)
+    if (accessToken !== null && (!accessToken.trim() || accessToken.startsWith('native-session:'))) {
+      throw new Error('로그인 정보를 확인해주세요.')
+    }
+    await onAuthSessionChange?.(accessToken)
     postNativeBridgeResponse(webViewRef, request.id, {
       ok: true,
       data: null,

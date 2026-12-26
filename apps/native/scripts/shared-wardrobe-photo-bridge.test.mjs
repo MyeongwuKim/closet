@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createContext, runInContext } from 'node:vm'
 import { createClosetWebViewBridgeScript } from '../src/webview/bridge/injectedScript.ts'
-import { parseNativeBridgeRequest, isTrustedSharedWardrobePhotoOrigin } from '../src/webview/bridge/messageGuards.ts'
+import { isTrustedWebViewOrigin } from '../src/webview/bridge/webViewPolicy.ts'
+import { parseNativeBridgeRequest } from '../src/webview/bridge/messageGuards.ts'
 import { collectSharedWardrobePhotoThumbnails, getSharedWardrobePhotoMetadata, selectSharedWardrobePhotoFiles } from '../src/webview/bridge/sharedWardrobePhotoTransfer.ts'
 import { createSharedWardrobePhotoNavigationScript } from '../src/wardrobeShare/sharedWardrobePhotoNavigation.ts'
 
@@ -73,10 +74,10 @@ test('공유 원본 정리 요청은 파일 경로나 과도한 요청 목록을
 })
 
 test('공유 사진의 읽기 및 삭제는 웹 번들의 내부 origin만 허용한다', () => {
-  assert.equal(isTrustedSharedWardrobePhotoOrigin('https://closet.native/#/closet'), true)
-  assert.equal(isTrustedSharedWardrobePhotoOrigin('https://closet.native/closet'), true)
+  assert.equal(isTrustedWebViewOrigin('https://closet.native/#/closet'), true)
+  assert.equal(isTrustedWebViewOrigin('https://closet.native/closet'), true)
   for (const url of [undefined, 'about:blank', 'blob:https://closet.native/id', 'data:text/html,body', 'http://closet.native/', 'https://closet.native.example/', 'https://user@closet.native/']) {
-    assert.equal(isTrustedSharedWardrobePhotoOrigin(url), false)
+    assert.equal(isTrustedWebViewOrigin(url), false)
   }
 })
 

@@ -8,6 +8,9 @@
 import type { WeatherSnapshot } from '@closet/types'
 import { WeatherMotionIcon } from './WeatherMotionIcon'
 import { openNativeExternalUrl } from '../../../native-bridge'
+import { useUiStore } from '../../../stores/useUiStore'
+
+const attributionUrl = 'https://open-meteo.com/'
 
 interface WeatherSnapshotSummaryProps {
   weather: WeatherSnapshot
@@ -26,12 +29,14 @@ export function WeatherSnapshotSummary({
         {weather.apparentTemperatureC}°
       </span>
       <a
-        href={weather.attributionUrl}
+        href={attributionUrl}
         target="_blank"
         rel="noreferrer"
         onClick={(event) => {
           event.preventDefault()
-          void openNativeExternalUrl(weather.attributionUrl)
+          void openNativeExternalUrl(attributionUrl).catch(() => {
+            useUiStore.getState().pushToast('날씨 출처를 열지 못했어요.', 'error')
+          })
         }}
         className="ml-1.5 text-[9px] font-medium text-muted underline underline-offset-2 hover:text-ink"
       >

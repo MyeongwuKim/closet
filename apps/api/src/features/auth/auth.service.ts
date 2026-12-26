@@ -1,11 +1,12 @@
 import {
   randomBytes,
-  scryptSync,
+  scrypt,
   timingSafeEqual,
 } from 'node:crypto'
 import { ServiceError } from '../../graphql/errors.js'
 import { pushDeviceRepository } from '../push/push.repository.js'
 import { authRepository } from './auth.repository.js'
+import { beginLoginAttempt } from './loginAttempts.js'
 import { hashSessionToken } from './sessionToken.js'
 
 const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000
@@ -16,8 +17,12 @@ export interface TestLoginInput {
   displayName?: string | null
 }
 
-function hashPassword(password: string, salt: string) {
-  return scryptSync(password, salt, 64).toString('hex')
+const NEW_PASSWORD_MIN = 12
+
+function deriveKey(password: string, salt: string) {
+  return new Promise<Buffer>((resolve, reject) => {
+    scrypt(password, salt, 64, (error, key) => error ? reject(error) : resolve(key))
+  })
 }
 
 function normalizeLoginInput(input: TestLoginInput) {
@@ -46,38 +51,54 @@ function normalizeLoginInput(input: TestLoginInput) {
   return { loginId, password: input.password, displayName }
 }
 
+/** 자동 가입 기본값은 로컬 개발과 지정된 개발 서비스에서만 켠다. */
+function allowsTestSignup() {
+  const configured = process.env.ALLOW_TEST_ACCOUNT_SIGNUP
+  if (configured !== undefined) return configured.trim().toLowerCase() === 'true'
+  if (process.env.K_SERVICE) return process.env.K_SERVICE === 'wearroom-api-dev'
+  return process.env.NODE_ENV !== 'production'
+}
+
+/** 기존 계정은 종전 비밀번호로 검증한다. 신규 비밀번호 기준과 자동 가입 설정은 미등록 ID에만 적용한다. */
+async function authenticate({ loginId, password, displayName }: ReturnType<typeof normalizeLoginInput>) {
+  const account = await authRepository.findTestAccount(loginId)
+  if (account) {
+    const expectedHash = Buffer.from(account.passwordHash, 'hex')
+    const receivedHash = await deriveKey(password, account.passwordSalt)
+    if (expectedHash.length === receivedHash.length && timingSafeEqual(expectedHash, receivedHash)) {
+      return authRepository.updateLastLogin(account.userId)
+    }
+  } else if (allowsTestSignup()) {
+    if (Array.from(password.trim()).length < NEW_PASSWORD_MIN) {
+      throw new ServiceError('새 계정의 비밀번호는 앞뒤 공백을 제외하고 12자 이상 입력해주세요.', 'INVALID_TEST_LOGIN')
+    }
+    const passwordSalt = randomBytes(16).toString('hex')
+    return authRepository.createTestUser({
+      loginId,
+      displayName,
+      passwordSalt,
+      passwordHash: (await deriveKey(password, passwordSalt)).toString('hex'),
+    })
+  } else {
+    // 자동 가입을 끈 환경에서도 계정 유무로 인증 처리 시간이 크게 달라지지 않게 한다.
+    await deriveKey(password, randomBytes(16).toString('hex'))
+  }
+  throw new ServiceError('테스트 ID 또는 비밀번호가 맞지 않아요.', 'INVALID_TEST_CREDENTIALS')
+}
+
 export const authService = {
   async testLogin(input: TestLoginInput) {
     const normalized = normalizeLoginInput(input)
-    const account = await authRepository.findTestAccount(normalized.loginId)
+    const finish = await beginLoginAttempt(normalized.loginId)
     let viewer
-
-    if (account) {
-      const expectedHash = Buffer.from(account.passwordHash, 'hex')
-      const receivedHash = Buffer.from(
-        hashPassword(normalized.password, account.passwordSalt),
-        'hex',
-      )
-      if (
-        expectedHash.length !== receivedHash.length ||
-        !timingSafeEqual(expectedHash, receivedHash)
-      ) {
-        throw new ServiceError(
-          '테스트 ID 또는 비밀번호가 맞지 않아요.',
-          'INVALID_TEST_CREDENTIALS',
-        )
-      }
-      viewer = await authRepository.updateLastLogin(account.userId)
-    } else {
-      const passwordSalt = randomBytes(16).toString('hex')
-      viewer = await authRepository.createTestUser({
-        loginId: normalized.loginId,
-        displayName: normalized.displayName,
-        passwordSalt,
-        passwordHash: hashPassword(normalized.password, passwordSalt),
-      })
+    try {
+      viewer = await authenticate(normalized)
+    } catch (error) {
+      await finish(error instanceof ServiceError && error.code === 'INVALID_TEST_CREDENTIALS' ? 'failure' : 'error')
+      throw error
     }
 
+    await finish('success')
     const accessToken = randomBytes(32).toString('base64url')
     await authRepository.createSession(
       viewer.id,

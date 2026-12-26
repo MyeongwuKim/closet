@@ -26,7 +26,9 @@ test('옷장에서 원피스만 골라도 코디북에 저장하고 다시 열 �
   await savedOutfit.click()
   const detail = page.getByRole('dialog', { name: '원피스 한 벌 코디 코디 상세', exact: true })
   await expect(detail.getByText(/옷 1개$/)).toBeVisible()
-  await expect(detail.getByLabel('완성한 코디 구성').getByText('원피스', { exact: true })).toBeVisible()
+  const item = detail.getByRole('region', { name: '코디 구성', exact: true })
+    .getByRole('button', { name: '네이비 원피스 상세정보 보기', exact: true })
+  await expect(item.getByText('원피스', { exact: true })).toBeVisible()
 })
 
 test('추천한 원피스 한 벌을 코디 상세에서 오늘 일정에 담을 수 있다', async ({ page, mockApi }) => {

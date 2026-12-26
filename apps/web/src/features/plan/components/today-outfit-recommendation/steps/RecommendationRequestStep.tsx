@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import type { WardrobeItem } from '@closet/types'
 import { useWardrobeItemsQuery } from '../../../../closet/api/wardrobeQueries'
@@ -9,20 +8,21 @@ import { matchRequest } from '../matchRequest'
 
 interface RequestProps {
   text: string
+  pickedId?: string
+  onPick: (id: string) => void
   onChange: (text: string) => void
   onSelect: (item: WardrobeItem) => void
   onBack: () => void
 }
 
 /** 입력은 기기에서만 검색하고 사용자가 확인한 기준 옷으로 추천을 시작한다. */
-export function RecommendationRequestStep({ text, onChange, onSelect, onBack }: RequestProps) {
+export function RecommendationRequestStep({ text, pickedId, onPick, onChange, onSelect, onBack }: RequestProps) {
   const wardrobe = useWardrobeItemsQuery(true)
-  const [pickedId, setPickedId] = useState<string>()
   const matches = text.trim() ? matchRequest(text, wardrobe.data ?? []) : []
   const picked = matches.find(item => item.id === pickedId) ?? matches[0]
 
   return (
-    <section className="flex h-full min-h-0 flex-col gap-3">
+    <section className="flex h-full min-h-0 flex-col gap-3 [@media(max-height:620px)]:h-auto">
       <button type="button" className="inline-flex min-h-9 items-center gap-1 self-start text-sm font-bold" onClick={onBack}>
         <ChevronLeft size={16} /> 추천 방식
       </button>
@@ -30,7 +30,7 @@ export function RecommendationRequestStep({ text, onChange, onSelect, onBack }: 
       <input id="outfit-request" type="search" maxLength={120} value={text}
         placeholder="검은색 아우터 중심으로 코디해 줘"
         className="w-full rounded-xl border border-line bg-canvas px-3 py-3 text-base focus:outline-accent"
-        onChange={event => { setPickedId(undefined); onChange(event.target.value) }} />
+        onChange={event => onChange(event.target.value)} />
       <p role="status" className="text-sm text-muted">
         {wardrobe.isError ? '옷장을 불러오지 못했어요.' : wardrobe.isLoading ? '옷장을 확인하고 있어요.'
           : !text.trim() ? '색상과 옷 종류 또는 상품명을 적어주세요.'
@@ -41,7 +41,7 @@ export function RecommendationRequestStep({ text, onChange, onSelect, onBack }: 
       <div className="min-h-16 flex-1 space-y-2 overflow-y-auto">
         {!wardrobe.isError && matches.map(item => (
           <button type="button" key={item.id} aria-pressed={picked?.id === item.id}
-            onClick={() => setPickedId(item.id)}
+            onClick={() => onPick(item.id)}
             className="flex w-full items-center gap-3 rounded-xl border border-line p-2 text-left aria-pressed:border-ink aria-pressed:bg-canvas">
             <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface"><ClosetItemVisual item={item} compact /></span>
             <span className="min-w-0 flex-1 truncate text-sm font-bold">{item.name}</span>

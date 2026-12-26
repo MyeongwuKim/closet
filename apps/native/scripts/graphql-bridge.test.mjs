@@ -14,7 +14,7 @@ function createBridge(beginPreviewSubmission, supportsWardrobeCutout = false) {
   const timers = new Map()
   let timerId = 0
   const context = createContext({
-    window: {},
+    window: { location: new URL('https://closet.native/') },
     DOMException,
     setTimeout(callback) {
       timers.set(++timerId, callback)
@@ -22,6 +22,7 @@ function createBridge(beginPreviewSubmission, supportsWardrobeCutout = false) {
     },
     clearTimeout(id) { timers.delete(id) },
   })
+  context.window.top = context.window
   const webViewRef = {
     current: { injectJavaScript: (script) => runInContext(script, context) },
   }

@@ -8,6 +8,8 @@ test('앱 번들의 viewport만 교체하고 화면 너비와 safe area를 유�
   const html = constrainNativeDocument(source)
   assert.equal(html.match(/name="viewport"/g).length, 1)
   assert.match(html, /width=device-width/)
+  assert.match(html, /Content-Security-Policy.*frame-src 'none'; form-action 'none'; base-uri https:\/\/closet\.native/)
+  assert.match(html, /name="referrer" content="no-referrer"/)
   assert.match(html, /maximum-scale=1.0, user-scalable=no, viewport-fit=cover/)
   assert.match(html, /<title>Closet<\/title>/)
   assert.match(html, /<body><main>옷장<\/main><\/body>/)

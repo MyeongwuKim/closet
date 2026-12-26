@@ -31,7 +31,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       else if (request.query.includes('query OutfitPreviewJob(')) data = { outfitPreviewJob: state }
       else if (request.query.includes('query OutfitPreviewAsset')) data = { outfitPreviewAsset: { assetId: 'preview-asset-one', imageUrl, mimeType: 'image/png', model: 'fixture-model' } }
       else { await route.fallback(); return }
-      await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data }) })
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': new URL(route.request().frame().url()).origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify({ data }) })
     })
     await page.goto('/lookbook/new?items=item-1,item-2')
     await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
@@ -65,7 +65,7 @@ test('전송 후 중단된 작업은 안내를 표시하고 자동으로 새 생
     const request = route.request().postDataJSON()
     if (request.query.includes('mutation StartOutfitPreview')) startCalls += 1
     if (!request.query.includes('query OutfitPreviewJobs')) { await route.fallback(); return }
-    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data: { outfitPreviewJobs: [state] } }) })
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': new URL(route.request().frame().url()).origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify({ data: { outfitPreviewJobs: [state] } }) })
   })
   await page.goto('/plan')
   const popup = page.getByRole('dialog', { name: 'AI 룩북을 만들지 못했어요', exact: true })

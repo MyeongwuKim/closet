@@ -46,7 +46,9 @@ export const userResolvers = {
     deleteMyAccount: async (_parent: unknown, { confirmation }: { confirmation: string }, context: GraphQLContext) => {
       try {
         const viewer = await context.getViewer()
-        return await accountDeletionService.deleteAccount(viewer.id, confirmation)
+        const deleted = await accountDeletionService.deleteAccount(viewer.id, confirmation)
+        if (deleted) context.webSession?.clear()
+        return deleted
       } catch (error) {
         throw toGraphQLError(error, '회원탈퇴를 완료하지 못했어요. 다시 시도해주세요.', 'ACCOUNT_DELETION_FAILED')
       }

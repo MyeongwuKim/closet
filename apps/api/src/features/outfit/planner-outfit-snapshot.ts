@@ -15,7 +15,9 @@ export function outfitSnapshotData(outfit: SnapshotOutfit): CreateOutfitData {
   return {
     userId: outfit.userId, name: outfit.name, style: outfit.style, seasons: [...outfit.seasons],
     source: outfit.source, note: outfit.note,
-    items: outfit.items.map(({ wardrobeItemId, slot, layerOrder, isBaseLayer }) => ({ wardrobeItemId, slot, layerOrder, isBaseLayer: isBaseLayer || undefined })),
+    items: outfit.items.map(({ wardrobeItemId, slot, layerOrder, isBaseLayer }) => ({
+      wardrobeItemId, slot, layerOrder, ...(isBaseLayer ? { isBaseLayer: true } : {}),
+    })),
     ...(preview?.imageAssetId ? { generation: { userId: outfit.userId, imageAssetId: preview.imageAssetId, model: preview.model } } : {}),
   }
 }

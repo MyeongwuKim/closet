@@ -7,7 +7,7 @@ import './OutfitCompactWardrobe.css'
 
 interface OutfitCompactWardrobeProps {
   items: WardrobeItem[]
-  selectedCount: number
+  selectedCount?: number
   onPick: (item: WardrobeItem) => void
   onExpand: (category: OutfitSelectionCategory | null) => void
 }
@@ -22,7 +22,7 @@ export function OutfitCompactWardrobe({ items, selectedCount, onPick, onExpand }
   return (
     <section className="outfit-compact-wardrobe" aria-label="옷장 빠른 선택">
       <div className="outfit-compact-wardrobe__header">
-        <div><span>MY CLOSET</span><strong>내 옷장 <small>{selectedCount}개 담김</small></strong></div>
+        <strong>내 옷장{selectedCount !== undefined && <small>{selectedCount}개 담김</small>}</strong>
         <button type="button" onClick={() => onExpand(activeCategory)} className="outfit-compact-wardrobe__expand">옷장 펼치기 <ChevronUp size={16} aria-hidden="true" /></button>
       </div>
       <div className="outfit-compact-wardrobe__categories" aria-label="옷 종류">

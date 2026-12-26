@@ -1,5 +1,6 @@
 import { loadEnvFile } from 'node:process'
 import { buildApp } from './app.js'
+import { installRequestLimitStorage } from './lib/requestLimits.js'
 import { ensureAiStorage } from './lib/ai/ai-storage.js'
 import { createSharedAiExecutor } from './lib/ai/shared-ai-executor.js'
 import { installAiExecutor } from './lib/ai/ai-execution.js'
@@ -18,6 +19,7 @@ try {
 }
 
 // 저장소와 인덱스 준비가 실패하면 메모리 제한으로 우회하지 않고 시작을 중단한다.
+await installRequestLimitStorage()
 await ensureAiStorage()
 await ensureWearWeatherStorage()
 await ensureAccountImageCleanupStorage()

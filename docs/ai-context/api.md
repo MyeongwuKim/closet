@@ -10,9 +10,19 @@ GraphQL 계약은 [schema.ts](../../apps/api/src/graphql/schema.ts), 기능별 r
 
 [errors.ts](../../apps/api/src/graphql/errors.ts)는 `ServiceError.code`를 GraphQL의 `extensions.code`로 전달한다. 웹의 로그인 만료·사용권 부족·작업 복원 분기가 이 코드를 사용한다. GraphQL 요청 전체의 크기 제한과 이미지 개별 입력 검증은 서로 다른 단계에 있다.
 
+[requestPolicy.ts](../../apps/api/src/graphql/requestPolicy.ts)는 GraphQL POST를 IP당 분당 1,200회, 로그인을 IP당 분당 30회로 제한한다. 인증된 계정당 분당 최상위 필드 300개, 사진 분석·배경 제거·추천·생성은 합산 30회를 허용한다. 한 요청에서 로그인을 한 번, 고비용 작업을 한 번만 실행한다. 문서는 65,536자·4,000토큰, 필드 깊이 12단계, 최상위 필드 12개, 조각을 펼친 선택 항목 500개까지 허용한다. 사진 데이터는 변수로 보낸다. 일반 예외의 내부 원인과 호출 스택은 응답에서 제외한다.
+
+[requestLimits.ts](../../apps/api/src/lib/requestLimits.ts)는 서버 시작 시 MongoDB의 `RequestLimit` 컬렉션과 만료 인덱스를 준비한다. 같은 DB를 사용하는 인스턴스는 IP·로그인 IP·사용자·고비용 작업·로그인 ID별 횟수를 공유한다. 식별자 원문은 저장하지 않는다. 각 키의 첫 요청 시점부터 MongoDB 시각으로 집계하며 만료 확인과 차감을 한 문서에서 원자적으로 처리한다. TTL 삭제가 늦어도 다음 기간에 이월되지 않는다. 로그인 실패와 인증 진행 중인 요청을 합산하고 오류는 해당 횟수만 복구한다. 성공 시 같은 기간의 기록만 지운다. 서버 시작에 실패하거나 저장소가 응답하지 않을 때 메모리 제한으로 우회하지 않는다. 서버 진입점을 거치지 않는 단위 테스트는 메모리 저장소를 사용한다.
+
+`TRUST_PROXY_HOPS` 기본값은 0이다. 프록시 뒤에서는 실제 접속 경로와 전달 헤더 덮어쓰기 정책을 확인한 후 신뢰할 홉 수만 설정한다. `WEB_ORIGIN`에는 경로 없는 HTTP(S) 출처를 쉼표로 구분한다.
+
+옷·코디북 이름은 40자, 날짜 코디 이름은 50자, 스타일은 20자, 일정 제목은 100자, 코디·일정 메모는 1,000자까지 허용한다. 표시용 문자열은 제어문자를 거절하고 메모는 줄바꿈과 탭도 허용한다. 일반 기호는 원문을 유지하고 화면에서 텍스트로 렌더링한다.
+
 ## 인증 현황
 
-[context.ts](../../apps/api/src/graphql/context.ts)는 Bearer 토큰에서 요청별 사용자 조회를 제공한다. [auth.service.ts](../../apps/api/src/features/auth/auth.service.ts)의 테스트 로그인은 기존 계정을 검증하거나 새 ID의 계정을 생성하고 서버 세션을 저장한다. 테스트 로그인도 실제 API DB를 사용한다.
+[context.ts](../../apps/api/src/graphql/context.ts)는 요청마다 한 번만 사용자를 조회한다. 앱과 이전 클라이언트는 Bearer 인증을 유지한다. 일반 브라우저는 [webSession.ts](../../apps/api/src/features/auth/webSession.ts)에서 `WEB_ORIGIN`에 등록된 출처, JSON 본문과 `X-Closet-Web-Session` 식별자를 확인한 후 해당 식별자와 일치하는 HttpOnly 쿠키를 사용한다. HTTPS 쿠키에는 Secure·SameSite=None·Partitioned를 설정하며 양쪽 모두 로컬 루프백인 HTTP 개발 환경에서는 SameSite=Lax를 쓴다. 웹 로그인 응답의 `accessToken`은 빈 문자열이다. 기존 브라우저 토큰은 인증에 성공한 후에만 쿠키로 옮기고 DB 세션의 만료 시각은 연장하지 않는다.
+
+[auth.service.ts](../../apps/api/src/features/auth/auth.service.ts)의 테스트 로그인도 실제 API DB를 사용한다. 운영 모드 및 Cloud Run에서는 새 ID의 자동 가입이 기본으로 닫혀 있다. 로컬 비운영 환경과 개발 서비스 `K_SERVICE=wearroom-api-dev`에서는 기본으로 열려 있다. `ALLOW_TEST_ACCOUNT_SIGNUP`을 지정하면 명시적인 `true`만 가입을 허용한다. 신규 비밀번호는 앞뒤 공백을 제외하고 최소 12자이며 기존 계정의 로그인은 유지한다. 첫 시도부터 10분 동안 정규화한 ID별로 실패·진행 중인 요청을 5회까지 허용하고 성공 시 초기화한다.
 
 토큰은 임의 문자열이며 서버에는 [sessionToken.ts](../../apps/api/src/features/auth/sessionToken.ts)의 해시로 저장된다. JWT 검증 구조가 아니다. 로그아웃은 세션과 해당 세션의 푸시 기기 등록을 함께 제거한다.
 

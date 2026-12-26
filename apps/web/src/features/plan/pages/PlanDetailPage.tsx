@@ -13,7 +13,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { useUiStore } from '../../../stores/useUiStore'
 import { useClosetStore } from '../../closet/stores/useClosetStore'
@@ -39,6 +39,7 @@ import {
 import {
   createEmptyWeeklyPlan,
   getCurrentWeekStart,
+  isPlannerDate,
 } from '../data/weeklyPlan'
 import { usePlanStore } from '../stores/usePlanStore'
 import { PlannerOutfitPicker } from '../components/PlannerOutfitPicker'
@@ -92,11 +93,7 @@ export function PlanDetailPage() {
   const setDirectPlannerEntry = useSetDirectPlannerEntryMutation()
   const clearPlannerEntry = useClearPlannerEntryMutation()
   const saveToLookbook = useSavePlannerOutfitToLookbookMutation()
-  const parsedDate = date ? new Date(`${date}T00:00:00`) : null
-  const weekStartsOn =
-    parsedDate && !Number.isNaN(parsedDate.getTime())
-      ? getCurrentWeekStart(parsedDate)
-      : ''
+  const weekStartsOn = isPlannerDate(date) ? getCurrentWeekStart(new Date(`${date}T00:00:00`)) : ''
   const plannerWeekQuery = usePlannerWeekQuery(weekStartsOn)
   const fallbackEntry = weekStartsOn
     ? createEmptyWeeklyPlan(weekStartsOn).find((plan) => plan.date === date)
@@ -185,7 +182,7 @@ export function PlanDetailPage() {
     }
   }, [backPath, isEditing, isLookbookOpen, isRemoveConfirmOpen, navigate, previewDialog.isOpen, setDirectPlannerEntry.isPending])
 
-  if (!entry || !savedEntry) return null
+  if (!entry || !savedEntry) return <Navigate to="/plan" replace />
 
   const hasArchivedItems = outfitItems.some((item) => item.archivedAt)
   const isEmpty = outfitItems.length === 0

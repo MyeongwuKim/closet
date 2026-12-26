@@ -8,18 +8,20 @@ interface ClosetPageHeaderProps {
   onToggleSearch: () => void
   onAddItem: () => void
   addButtonRef?: Ref<HTMLButtonElement>
+  rediscoveryControl?: ReactNode
   filterControl?: ReactNode
   countLabel: string
   subcategoryControl?: ReactNode
 }
 
-/** 페이지 제목은 접근성 이름으로 유지하고 목록 개수·필터·검색·추가를 한 도구 행에 묶는다. 분석 중에는 추가 동작을 실행하지 않는다. */
+/** 페이지 제목은 접근성 이름으로 유지하고 목록 개수·재발견·필터·검색·추가를 한 도구 행에 묶는다. 분석 중에는 추가 동작을 실행하지 않는다. */
 export function ClosetPageHeader({
   analyzingCount,
   isSearchOpen,
   onToggleSearch,
   onAddItem,
   addButtonRef,
+  rediscoveryControl,
   filterControl,
   countLabel,
   subcategoryControl,
@@ -32,6 +34,7 @@ export function ClosetPageHeader({
         {subcategoryControl}
       </div>
       <div className="closet-results-actions">
+        {rediscoveryControl}
         <CollectionSearchButton label="옷장 검색" isOpen={isSearchOpen} onToggle={onToggleSearch} />
         {filterControl}
         <CollectionAddButton

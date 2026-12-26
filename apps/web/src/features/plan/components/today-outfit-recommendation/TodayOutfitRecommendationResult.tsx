@@ -327,22 +327,24 @@ export function TodayOutfitRecommendationResult({
         )}
 
         <div className="shrink-0 pb-2"><PreviewCreditSummary kind="recommendation" /></div>
-        <div
-          className="grid shrink-0 grid-cols-2 gap-2 border-t border-line/70 pt-3"
-        >
-          <AiCreditActionButton
-            kind="recommendation"
-            label={hasOtherCombination ? '다른 추천' : '다른 조합 없음'}
-            adLabel="광고 보고 다른 추천"
-            onClick={actions.requestAnotherRecommendation}
-            disabled={recommendationQuery.isFetching || !hasOtherCombination || isSaving}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-secondary-soft bg-brand-secondary-soft px-3 py-3 text-xs font-bold text-brand-secondary-ink disabled:opacity-50"
-          >
-            <RefreshCw
-              className={recommendationQuery.isFetching ? 'animate-spin' : ''}
-              size={15}
-            />
-          </AiCreditActionButton>
+        <div className={`grid shrink-0 gap-2 border-t border-line/70 pt-3 ${hasOtherCombination ? 'min-[375px]:grid-cols-2' : ''}`}>
+          {hasOtherCombination ? (
+            <AiCreditActionButton
+              kind="recommendation"
+              label="다른 추천"
+              adLabel="광고 보고 다른 추천"
+              onClick={actions.requestAnotherRecommendation}
+              disabled={recommendationQuery.isFetching || isSaving}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-secondary-soft bg-brand-secondary-soft px-3 py-3 text-xs font-bold text-brand-secondary-ink disabled:opacity-50"
+            >
+              <RefreshCw
+                className={recommendationQuery.isFetching ? 'animate-spin' : ''}
+                size={15}
+              />
+            </AiCreditActionButton>
+          ) : (
+            <p className="text-center text-xs text-muted">지금 조건에서는 다른 조합이 없어요.</p>
+          )}
           <button
             type="button"
             onClick={() => void lookbookOffer.apply({ items: recommendation.items, name: formatRecommendationHeadline(recommendation.headline), season })}

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { WardrobeItem, WeatherSnapshot } from '@closet/types'
 import { History, Sparkles, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
+import { trapDialogFocus } from '../../../../lib/dialogFocus'
 import { ClosetItemVisual } from '../../../closet/components/ClosetItemVisual'
 import { useTodayOutfitRecommendationFlow } from '../../hooks/useTodayOutfitRecommendationFlow'
 import { RecommendationHistoryDialog } from './RecommendationHistoryDialog'
@@ -34,10 +35,13 @@ export function TodayOutfitRecommendationPopover({
   onApplied,
 }: TodayOutfitRecommendationPopoverProps) {
   const [request, setRequest] = useState('')
+  const [pickedId, setPickedId] = useState<string>()
   const [requestedItem, setRequestedItem] = useState<WardrobeItem>()
   const baseItem = initialItem ?? requestedItem
   const navigate = useNavigate()
   const popoverRef = useRef<HTMLElement>(null)
+  const historyButtonRef = useRef<HTMLButtonElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const {
     step,
@@ -52,16 +56,26 @@ export function TodayOutfitRecommendationPopover({
   } = useTodayOutfitRecommendationFlow({ date, baseItem: initialItem, mode, initialWeather })
   const dayLabel = recommendationDayLabels[mode]
 
+  useLayoutEffect(() => {
+    const opener = document.activeElement
+    closeButtonRef.current?.focus({ preventScroll: true })
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
+    }
+  }, [])
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.defaultPrevented || (event.key !== 'Escape' && event.key !== 'Tab')) return
 
-      const dialogs = document.querySelectorAll(':is([role="dialog"], [role="alertdialog"])[aria-modal="true"]')
-      if (dialogs.item(dialogs.length - 1) !== popoverRef.current) return
-      onClose()
+      // 기록과 설명이 별도 포털에 열려도 최상위 창 안에서만 Tab으로 이동한다.
+      const dialogs = document.querySelectorAll<HTMLElement>(':is([role="dialog"], [role="alertdialog"])[aria-modal="true"]')
+      const top = dialogs.item(dialogs.length - 1)
+      if (event.key === 'Tab') trapDialogFocus(event, top)
+      else if (top === popoverRef.current) onClose()
     }
 
     window.addEventListener('keydown', handleKeyDown)
@@ -91,7 +105,9 @@ export function TodayOutfitRecommendationPopover({
     sheetStage = 'intro'
     stepContent = (
       <RecommendationRequestStep text={request} onChange={setRequest} onBack={actions.showIntro}
+        pickedId={pickedId} onPick={setPickedId}
         onSelect={item => {
+          setPickedId(item.id)
           setRequestedItem(item)
           const current = getSeasonForDate(date)
           actions.selectSeason(item.seasons.includes(current) ? current : item.seasons[0] ?? current)
@@ -183,13 +199,13 @@ export function TodayOutfitRecommendationPopover({
         aria-label={initialItem ? '이 옷으로 AI 코디 추천' : `${dayLabel}의 AI 코디 추천`}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <span className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-line" aria-hidden="true" />
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-5 pt-2 pb-3">
+        <span className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-line [@media(orientation:landscape)_and_(max-height:500px)]:hidden" aria-hidden="true" />
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-5 pt-2 pb-3 [@media(orientation:landscape)_and_(max-height:500px)]:py-1">
           <div className="min-w-0">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">
               <Sparkles className="text-brand-secondary-ink" size={16} /> {mode === 'tomorrow' ? '내일 코디 추천' : 'AI 추천 코디'}
             </h2>
-            <p className="mt-0.5 truncate text-[11px] text-muted">
+            <p className="mt-0.5 truncate text-[11px] text-muted [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
               {baseItem ? '이 옷을 포함한 코디를 추천해요.' : '옷장에 등록한 옷으로 추천해요.'}
             </p>
           </div>
@@ -197,6 +213,7 @@ export function TodayOutfitRecommendationPopover({
             {mode === 'today' && (
               <button
                 type="button"
+                ref={historyButtonRef}
                 onClick={() => setIsHistoryOpen(true)}
                 className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-[11px] font-bold text-muted transition hover:border-ink hover:text-ink"
                 aria-label="추천 기록 보기"
@@ -210,15 +227,15 @@ export function TodayOutfitRecommendationPopover({
               onClick={onClose}
               className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-canvas"
               aria-label="AI 코디 추천 닫기"
-              autoFocus
+              ref={closeButtonRef}
             >
               <X size={18} />
             </button>
           </div>
         </header>
         {baseItem && (
-          <div className="flex shrink-0 items-center gap-2.5 border-b border-line bg-sage/40 px-4 py-2.5">
-            <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface">
+          <div className="flex shrink-0 items-center gap-2.5 border-b border-line bg-sage/40 px-4 py-2.5 [@media(orientation:landscape)_and_(max-height:500px)]:py-1">
+            <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface [@media(orientation:landscape)_and_(max-height:500px)]:size-8">
               <ClosetItemVisual item={baseItem} compact />
             </span>
             <div className="min-w-0">
@@ -227,7 +244,7 @@ export function TodayOutfitRecommendationPopover({
             </div>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 [&>section]:mt-0">
+        <div key={step} className="min-h-0 flex-1 overflow-y-auto px-5 py-4 [&>section]:mt-0">
           {stepContent}
         </div>
       </section>
@@ -236,7 +253,10 @@ export function TodayOutfitRecommendationPopover({
           date={date}
           baseItemId={baseItem?.id}
           scope={baseItem ? 'current' : 'all'}
-          onClose={() => setIsHistoryOpen(false)}
+          onClose={() => {
+            setIsHistoryOpen(false)
+            historyButtonRef.current?.focus({ preventScroll: true })
+          }}
         />
       )}
     </div>,

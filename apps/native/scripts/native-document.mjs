@@ -1,7 +1,11 @@
 // These constraints belong to the app bundle; the browser build keeps its normal zoom behavior.
 export function constrainNativeDocument(html) {
   const viewport = '<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />'
+  // 앱은 인라인 모듈을 사용하므로 브라우저용 script-src 대신 하위 문서와 폼 전송을 차단한다.
   return html
+    .replace('<head>', `<head>
+    <meta http-equiv="Content-Security-Policy" content="object-src 'none'; frame-src 'none'; form-action 'none'; base-uri https://closet.native" />
+    <meta name="referrer" content="no-referrer" />`)
     .replace(/<meta\b(?=[^>]*\bname\s*=\s*["']viewport["'])[^>]*>\s*/gi, '')
     .replace(/<\/head>/i, `${viewport}
     <style data-closet-native-interactions>

@@ -384,3 +384,27 @@ test('수정한 소재와 보온감을 패션 속성에 저장한다', async (t)
     ribbedNeckline: 'unknown',
   })
 })
+
+test('옷 등록·수정은 한글과 특수문자를 유지하고 너무 긴 이름과 제어문자를 거절한다', async (t) => {
+  const create = mockWardrobeCreate(t)
+  const name = '봄 <셔츠> & "바지" 👖'.padEnd(40, '옷')
+  const created = await wardrobeService.create('viewer', { ...createInput, name })
+  assert.equal(created.name, name)
+  t.mock.method(wardrobeRepository, 'findById', async () => created)
+  const update = t.mock.method(wardrobeRepository, 'update', async () => created)
+  for (const [field, code] of [
+    [{ name: name + '옷' }, 'INVALID_WARDROBE_ITEM'],
+    [{ name: '옷\u0000' }, 'INVALID_WARDROBE_ITEM'],
+    [{ brandName: '브랜드\u007f' }, 'INVALID_WARDROBE_BRAND'],
+    [{ tags: ['색\u0007상'] }, 'INVALID_WARDROBE_TAGS'],
+    [{ storageLocation: '위치\u0080' }, 'INVALID_STORAGE_LOCATION'],
+    [{ colorName: '색'.repeat(31) }, 'INVALID_WARDROBE_COLOR'],
+    [{ subcategory: '옷'.repeat(41) }, 'INVALID_WARDROBE_ITEM'],
+  ] as const) {
+    const input = 'tags' in field ? { tags: [...field.tags] } : field
+    await assert.rejects(wardrobeService.create('viewer', { ...createInput, ...input }), { code })
+    await assert.rejects(wardrobeService.update('viewer', created.id, input), { code })
+  }
+  assert.equal(create.mock.callCount(), 1)
+  assert.equal(update.mock.callCount(), 0)
+})

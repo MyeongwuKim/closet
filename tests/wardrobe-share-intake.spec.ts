@@ -324,7 +324,7 @@ test('분석 오류가 난 공유 원본은 실패 목록에서 재시도할 수
   expect((await getShareState(page)).acknowledged).toEqual([])
   expect((await getShareState(page)).photos).toHaveLength(1)
   mockApi.classificationFailureMessage = null
-  mockApi.classificationFailureCode = null
+  delete mockApi.classificationFailureCode
   await failed.getByRole('button', { name: 'rejected-shirt.png 다시 시도' }).click()
   await expect(confirmation(page)).toBeVisible()
   expect((await getShareState(page)).acknowledged).toEqual([])

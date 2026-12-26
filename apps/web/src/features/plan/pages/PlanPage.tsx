@@ -44,6 +44,7 @@ import {
   formatDateOnly,
   formatMonthKey,
   getCurrentWeekStart,
+  isPlannerDate,
   moveArrayItem,
   moveWeeklyPlanOutfits,
   placePlanOutfitInDate,
@@ -115,18 +116,14 @@ export function PlanPage() {
         ? 'month'
         : 'today'
   const requestedDay = searchParams.get('date')
-  const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(requestedDay ?? '')
-    ? (requestedDay as string)
-    : today
+  const selectedDate = isPlannerDate(requestedDay) ? requestedDay : today
   const isFutureDayView = viewMode === 'today' && selectedDate > today
   const isTomorrow = selectedDate === getKoreaPlannerTomorrow(today)
   const weatherDate = isFutureDayView ? selectedDate : today
   const forecast = usePlannerLocationWeather(weatherDate)
-  const weekStartsOn = entries[0]?.date ?? ''
+  const weekStartsOn = getCurrentWeekStart(new Date(`${selectedDate}T00:00:00`))
   const requestedMonth = searchParams.get('month')
-  const monthKey = /^\d{4}-\d{2}$/.test(requestedMonth ?? '')
-    ? (requestedMonth as string)
-    : today.slice(0, 7)
+  const monthKey = requestedMonth && isPlannerDate(`${requestedMonth}-01`) ? requestedMonth : today.slice(0, 7)
   const periodStart = viewMode === 'today' ? selectedDate : viewMode === 'week' ? weekStartsOn : `${monthKey}-01`
   const currentPeriodStart = viewMode === 'today'
     ? today
@@ -151,11 +148,12 @@ export function PlanPage() {
     viewMode === 'month',
   )
 
-  useEffect(() => {
-    if (plannerWeekQuery.data?.length) {
-      hydrateEntries(plannerWeekQuery.data)
-    }
-  }, [hydrateEntries, plannerWeekQuery.data])
+  // 첫 진입·새로고침·이력 이동 모두 URL의 주를 먼저 맞춘 뒤 해당 주의 조회 결과를 적용한다.
+  useLayoutEffect(() => {
+    if (viewMode !== 'week') return
+    setWeek(weekStartsOn)
+    if (plannerWeekQuery.data?.length) hydrateEntries(plannerWeekQuery.data)
+  }, [hydrateEntries, plannerWeekQuery.data, setWeek, viewMode, weekStartsOn])
 
   useEffect(() => {
     if (isDraggingRowRef.current) return
@@ -290,13 +288,13 @@ export function PlanPage() {
     [canMoveTo, entries, movePlannerEntry, pushToast, restoreDisplayRows, weekStartsOn],
   )
 
-  /** 주간 날짜는 스토어에서, 일간과 월간 날짜는 URL에서 바꾸고 이동 방향을 기록한다. */
+  /** 보기별 기준 날짜를 URL에 남기고 이동 방향을 기록한다. */
   const goToPeriod = (nextStart: string) => {
     if (nextStart === periodStart) return
     setTransitionDirection(nextStart < periodStart ? 'backward' : 'forward')
 
     if (viewMode === 'week') {
-      setWeek(nextStart)
+      setSearchParams({ view: 'week', date: nextStart }, { flushSync: true })
     } else if (viewMode === 'month') {
       setSearchParams({ view: 'month', month: nextStart.slice(0, 7) })
     } else {
@@ -346,8 +344,7 @@ export function PlanPage() {
         : viewMode === 'today'
           ? new Date(`${selectedDate}T00:00:00`)
           : todayDate
-    setWeek(getCurrentWeekStart(referenceDate))
-    setSearchParams({ view: 'week' }, { flushSync: true })
+    setSearchParams({ view: 'week', date: getCurrentWeekStart(referenceDate) }, { flushSync: true })
   }
 
   const periodTransitionClass =

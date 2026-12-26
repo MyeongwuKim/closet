@@ -95,6 +95,8 @@ GraphQL·알림 이동처럼 TypeScript를 직접 import하는 `.mjs`는 로컬 
 
 | 실제 DB 통합 검사 | 실행 조건과 데이터 영향 |
 | --- | --- |
+| 여러 인스턴스의 요청 제한 | `TEST_DATABASE_URL=mongodb://127.0.0.1:포트/closet_limits_test_숫자`로 별도의 빈 로컬 DB를 지정하고 루트에서 `pnpm --filter @closet/api exec node --import tsx --test src/lib/requestLimits.integration.test.ts`를 실행한다. 독립 클라이언트의 동시 차감, 로그인 초기화·오류 복구·만료, TTL 인덱스 복구를 검증하고 테스트 컬렉션을 삭제한다. |
+| 코디북 동시 저장 | 별도의 빈 `closet_outfit_test_숫자` MongoDB 복제 세트 DB를 `TEST_DATABASE_URL`로 지정하고 API 작업 디렉터리에서 `node --import tsx --test src/features/outfit/outfit-duplicate.integration.test.ts`를 실행한다. 동시 생성·수정 대상 제외·날짜 전용 복사본 보존을 확인하고 테스트 DB를 삭제한다. |
 | 회원탈퇴 | `TEST_DATABASE_URL`에 별도의 빈 `closet_account_test_숫자` MongoDB 주소를 지정하고 API 작업 디렉터리에서 `node --import tsx --test src/features/user/account-deletion.integration.test.ts`로 실행한다. 기존 컬렉션이 있으면 중단하며 트랜잭션을 지원하는 인스턴스가 필요하다. 테스트 계정 삭제·롤백·모든 세션 폐기·다른 계정 보존·늦은 이미지 저장·사진 정리 재시도를 확인하고 소유한 전용 DB만 종료 시 삭제한다. CF는 대체한다. |
 | 공유 실행기·미리보기 작업·공통 사용권 | `AI_INTEGRATION_DATABASE`가 skip을 제어한다. DB 연결은 별도의 `DATABASE_URL`을 사용하며 플래그 자체가 주소를 테스트 DB로 바꾸지 않는다. |
 | 이미지 참조·고아·삭제 옷 사진 정리 | `TEST_DATABASE_URL`에 별도의 빈 `closet_image_orphan_test_숫자` MongoDB 주소를 지정한다. `image-orphan-cleanup.integration.test.ts`와 `archived-wardrobe-image-cleanup.integration.test.ts`는 각각 독립 프로세스·별도 빈 DB에서 실행한다. 트랜잭션을 지원하는 테스트 인스턴스가 필요하며 종료 시 소유한 전용 DB를 삭제한다. CF는 대체한다. |

@@ -1,5 +1,15 @@
 /* Color Lab: 내 옷으로 오늘을 결정하는 작업 공간. 사진 배경은 중립으로 두고 실제 선택·기록 영역에만 색을 사용한다. */
 .studio-app-header { box-shadow: none; }
+.wearroom-shell[data-room="wardrobe"] > .studio-app-header { container: catalog-header / inline-size; }
+
+/* 글자가 커져도 브랜드와 두 동작이 한 줄에 들어가도록 버튼 주변 공간부터 줄인다. */
+@container catalog-header (width < 19rem) {
+  .studio-app-header .app-header-content { padding-inline: 12px; height: 64px; }
+  .studio-app-header .studio-brand { font-size: min(29px, 7vw); }
+  .studio-app-header [role="group"] { gap: 6px; }
+  .studio-app-header [aria-haspopup="dialog"] { min-width: 44px; width: auto; height: 48px; min-height: 44px; }
+  .studio-app-header .ai-recommendation-button { padding-inline: 9px; gap: 4px; }
+}
 .studio-brand { font-size: 29px; }
 .studio-rail-brand { display: none; }
 .studio-desktop-nav-link { gap: 8px; }
@@ -77,9 +87,9 @@
 .closet-gallery-card[data-selected='true'] .collection-photo { background: var(--color-sage); }
 .wardrobe-item-grid.closet-masonry-grid { --closet-masonry-columns: 2; position: relative; grid-template-columns: repeat(var(--closet-masonry-columns), minmax(0, 1fr)); grid-auto-rows: 1px; align-items: start; row-gap: 0; }
 /* 서로 다른 필터를 사용해도 탭을 오갈 때 목록의 시작 기준선은 같다. */
-.closet-page, .lookbook-page { --catalog-facet-height: 82px; }
+.closet-page, .lookbook-page { --catalog-facet-height: 59px; }
 @media (min-width: 768px) {
-  .closet-page, .lookbook-page { --catalog-facet-height: 87px; }
+  .closet-page, .lookbook-page { --catalog-facet-height: 64px; }
 }
 .closet-page .closet-filter-row, .lookbook-page .lookbook-archive-facets { min-height: var(--catalog-facet-height); }
 .closet-page .closet-results-toolbar, .lookbook-page .lookbook-archive-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin-block: 7px 5px; }
@@ -121,6 +131,7 @@
 .color-lab-recommendation-photo .recommendation-photo-item img { max-width: 100%; max-height: 100%; object-fit: contain; }
 /* 목록과 카드가 같은 높이를 쓰고 긴 기록은 본문에서만 스크롤한다. */
 .ai-recommendation-sheet--history { height: min(calc(30rem + env(safe-area-inset-bottom)), 85dvh); }
+.ai-recommendation-sheet--history[data-compact='true'] { height: auto; max-height: 85dvh; }
 @media (prefers-reduced-motion: no-preference) {
   .history-view-content { animation: history-view-enter 210ms ease-out both; }
 }
@@ -157,7 +168,16 @@
   .app-layout:has(.color-lab-dock):has(.closet-page, .lookbook-page) { padding-bottom: 0; }
   .app-layout:has(.color-lab-dock) .wearroom-shell:has(.closet-page, .lookbook-page) { height: calc(100dvh - var(--app-shell-offset)); }
   .app-layout:has(.color-lab-dock) .catalog-scroll-region { padding-bottom: calc(16px + var(--app-bottom-space)); scroll-padding-bottom: var(--app-bottom-space); }
-  .app-layout:has(.color-lab-dock) .closet-page.has-rediscovery .catalog-scroll-region { padding-bottom: calc(4.5rem + var(--app-bottom-space)); }
+  .closet-page.has-rediscovery { container: closet / inline-size; }
+  .app-layout:has(.closet-page.has-rediscovery) { --app-bottom-space: calc(72px + env(safe-area-inset-bottom)); }
+  @container closet (width < 17rem) {
+    .closet-card-name { word-break: keep-all; }
+    .app-layout:has(.color-lab-dock) .closet-page.has-rediscovery .catalog-scroll-region {
+      margin-bottom: var(--app-bottom-space);
+      scroll-padding-bottom: 6px;
+      padding-bottom: 8px;
+    }
+  }
   .app-layout:has(.color-lab-dock) .closet-page.has-selection .catalog-scroll-region { padding-bottom: calc(144px + var(--app-bottom-space)); }
 }
 

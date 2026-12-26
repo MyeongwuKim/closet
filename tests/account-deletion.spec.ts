@@ -5,7 +5,7 @@ test.use({ seedMockSession: false })
 
 async function openAccount(page: Page) {
   await page.goto('/login')
-  await page.evaluate(() => localStorage.setItem('closet-test-access-token', 'account-deletion-fixture'))
+  await page.evaluate(() => localStorage.setItem('closet-test-access-token', 'web-session:9ae20472-aeb7-4db6-93d4-d508b23d5464'))
   await page.goto('/settings/account')
   await expect(page.getByText('closet_test', { exact: true })).toBeVisible()
 }

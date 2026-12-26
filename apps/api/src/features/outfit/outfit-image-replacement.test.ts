@@ -223,6 +223,10 @@ test('원피스 한 벌로 코디북을 만들고 기존 코디도 원피스 한
   const expectedItems = [{ ...input.items[0], slot: 'dress' }]
   assert.deepEqual(created.items, expectedItems)
 
+  // 같은 원피스가 이미 저장돼 있으면 기존 코디를 동일한 조합으로 바꿀 수 없다.
+  await assert.rejects(outfitService.update('viewer', 'outfit', input), { code: 'DUPLICATE_OUTFIT' })
+  assert.equal(fixture.data(), undefined)
+  fixture.records.delete(created.id)
   await outfitService.update('viewer', 'outfit', input)
   assert.deepEqual(fixture.data()?.items, { deleteMany: {}, create: expectedItems })
 })

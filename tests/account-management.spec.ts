@@ -1,5 +1,25 @@
 import { test, expect } from './support/fixture'
 
+test.describe('다른 탭의 로그인 변경', () => {
+  test.use({ seedMockSession: false })
+
+  test('계정이 바뀌면 이전 계정 화면을 버리고 로그아웃도 즉시 반영한다', async ({ page, context, mockApi }) => {
+    void mockApi
+    const other = await context.newPage()
+    await other.goto('/login')
+    await other.evaluate(() => localStorage.setItem('closet-test-access-token', 'web-session:' + crypto.randomUUID()))
+    await page.goto('/settings/account')
+    await expect(page.getByText('closet_test', { exact: true })).toBeVisible()
+    await other.evaluate(() => localStorage.setItem('closet-test-access-token', 'web-session:' + crypto.randomUUID()))
+    await expect(page).toHaveURL(/\/plan$/)
+    await expect(page.getByText('closet_test', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('navigation', { name: '주요 메뉴' })).toBeVisible()
+    await other.evaluate(() => localStorage.removeItem('closet-test-access-token'))
+    await expect(page).toHaveURL(/\/login$/)
+    await expect(page.getByRole('heading', { name: '테스트 계정으로 시작하기' })).toBeVisible()
+  })
+})
+
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`${viewport.width}px에서 계정 메뉴로 로그인 정보를 열고 키보드로 복귀한다`, async ({ page, mockApi }, testInfo) => {
     void mockApi

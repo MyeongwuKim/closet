@@ -3,8 +3,6 @@
   border-radius: 16px 16px 0 0; background: var(--color-surface);
 }
 .outfit-compact-wardrobe__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.outfit-compact-wardrobe__header > div { display: grid; gap: 2px; }
-.outfit-compact-wardrobe__header > div > span { color: var(--color-accent); font: 10px var(--font-editorial); letter-spacing: .08em; }
 .outfit-compact-wardrobe__header strong { font-size: 15px; }
 .outfit-compact-wardrobe__header small { color: var(--color-muted); font-size: 11px; font-weight: 500; margin-left: 4px; }
 .outfit-compact-wardrobe__expand { display: flex; min-height: 44px; gap: 4px; align-items: center; color: var(--color-accent); font-size: 12px; font-weight: 700; }
@@ -21,3 +19,9 @@
 .outfit-compact-wardrobe__rail p { font-size: 12px; color: var(--color-muted); padding: 10px 0; }
 .outfit-compact-wardrobe__more { flex: 0 0 85px; font-size: 12px; color: var(--color-accent); border: 1px dashed var(--color-line); border-radius: 5px; }
 @media (max-height: 700px) { .outfit-compact-wardrobe__item { flex-basis: 64px; } }
+
+@media (max-width: 767px) and (max-height: 620px) {
+  .outfit-compact-wardrobe { padding-block: 0 5px; }
+  .outfit-compact-wardrobe__categories { margin: 0 0 4px; }
+  .outfit-compact-wardrobe__photo { aspect-ratio: 1.35; }
+}

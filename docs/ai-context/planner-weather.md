@@ -8,6 +8,8 @@
 
 API 진입점은 [planner.service.ts](../../apps/api/src/features/planner/planner.service.ts), 데이터 접근은 같은 폴더의 `planner.repository.ts`다. 웹은 `apps/web/src/features/plan`이며 [plannerQueries.ts](../../apps/web/src/features/plan/api/plannerQueries.ts)의 일정 변경은 플래너와 옷장·착용 통계 쿼리 갱신으로 이어진다.
 
+주간 이동 시 `/plan?view=week&date=YYYY-MM-DD`에 해당 주의 월요일을 기록한다. 새로고침과 뒤로 가기에서도 URL을 기준으로 주를 복원한다. 유효하지 않은 날짜·월은 한국 기준 오늘·이번 달로 대체하고, 잘못된 날짜 상세 경로는 `/plan`으로 돌려보낸다.
+
 하루·월간 보기에서 이미 조회한 같은 주의 주간 보기나 편집으로 이동하면 화면에 반영된 주간 코디를 유지한다. 주가 바뀔 때만 빈 날짜를 준비하고 해당 주의 조회 결과를 적용한다.
 
 플래너 본문을 좌우로 스와이프하거나 이전·다음 버튼을 누르면 일간·주간·월간 단위로 이동한다. ‘오늘’, ‘이번 주’, ‘이번 달’은 한국 날짜 기준의 현재 기간을 연다. 세로 스크롤과 주간 코디 드래그 핸들은 각각의 동작을 유지한다.

@@ -7,6 +7,7 @@ import type {
 } from '@prisma/client'
 import type { FashionItemAttributes } from '@closet/types'
 import { ServiceError } from '../../graphql/errors.js'
+import { assertTextCharacters } from '../../lib/inputText.js'
 import { parseDateOnly } from '../../lib/date.js'
 import { getKoreaDate } from '@closet/types/wardrobe-preferences'
 import { imageRepository } from '../image/image.repository.js'
@@ -52,6 +53,24 @@ export interface CreateWardrobeItemInput {
 export interface UpdateWardrobeItemInput
   extends Omit<UpdateWardrobeItemData, 'fashionAttributes'> {
   fashionAttributes?: FashionItemAttributes
+}
+
+/** 등록과 수정에 같은 입력 기준을 적용한다. 수정 시 생략한 이름은 유지한다. */
+function validateWardrobeText(input: CreateWardrobeItemInput | UpdateWardrobeItemInput) {
+  if (input.name !== undefined) {
+    assertTextCharacters(input.name, 'INVALID_WARDROBE_ITEM')
+    if (!input.name?.trim()) throw new ServiceError('아이템 이름을 입력해주세요.', 'INVALID_WARDROBE_ITEM')
+    if (input.name.trim().length > 40) throw new ServiceError('아이템 이름은 40자 이내로 입력해주세요.', 'INVALID_WARDROBE_ITEM')
+  }
+  assertTextCharacters(input.brandName, 'INVALID_WARDROBE_BRAND')
+  assertTextCharacters(input.storageLocation, 'INVALID_STORAGE_LOCATION')
+  assertTextCharacters(input.sizeLabel, 'INVALID_WARDROBE_SIZE')
+  assertTextCharacters(input.colorName, 'INVALID_WARDROBE_COLOR')
+  assertTextCharacters(input.colorDetailName, 'INVALID_WARDROBE_COLOR')
+  assertTextCharacters(input.colorHex, 'INVALID_WARDROBE_COLOR')
+  assertTextCharacters(input.subcategory, 'INVALID_WARDROBE_ITEM')
+  if ((input.colorName?.length ?? 0) > 30) throw new ServiceError('색상명은 30자 이내로 입력해주세요.', 'INVALID_WARDROBE_COLOR')
+  if ((input.subcategory?.length ?? 0) > 40) throw new ServiceError('세부 종류는 40자 이내로 입력해주세요.', 'INVALID_WARDROBE_ITEM')
 }
 
 /** 보관 위치는 공백을 정리하고, 생략은 유지·null과 빈 입력은 삭제로 처리한다. */
@@ -333,6 +352,7 @@ function normalizeTags(tags: string[] | undefined) {
   const normalizedTagSet = new Set<string>()
 
   for (const value of tags ?? []) {
+    assertTextCharacters(value, 'INVALID_WARDROBE_TAGS')
     const tag = value
       .normalize('NFKC')
       .replace(/^#+/, '')
@@ -458,9 +478,11 @@ export const wardrobeService = {
    * 표시 자산은 일반 옷 사진이나 누끼 PNG를 받는다. 자른 사진을 표시할 때도 편집 전 옷 사진을 따로 연결할 수 있다.
    */
   async create(userId: string, input: CreateWardrobeItemInput) {
+    validateWardrobeText(input)
     const name = input.name.trim()
-    if (!name) {
-      throw new ServiceError('아이템 이름을 입력해주세요.', 'INVALID_WARDROBE_ITEM')
+    assertTextCharacters(input.classificationModel, 'INVALID_WARDROBE_ITEM')
+    if ((input.classificationModel?.length ?? 0) > 128) {
+      throw new ServiceError('분류 모델 이름은 128자 이내로 입력해주세요.', 'INVALID_WARDROBE_ITEM')
     }
     validateGarmentMeasurements(input)
 
@@ -536,9 +558,7 @@ export const wardrobeService = {
     input: UpdateWardrobeItemInput,
   ) {
     const currentItem = await requireWardrobeItem(userId, itemId)
-    if (input.name !== undefined && !input.name.trim()) {
-      throw new ServiceError('아이템 이름을 입력해주세요.', 'INVALID_WARDROBE_ITEM')
-    }
+    validateWardrobeText(input)
     validateGarmentMeasurements(input)
 
     const nextCategory =

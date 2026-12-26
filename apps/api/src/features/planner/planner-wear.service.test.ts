@@ -210,8 +210,10 @@ test('코디북·직접 등록 모두 명시한 실제 착용만 같은 저장 �
     assert.ok(call.arguments[0])
     assert.equal(call.arguments[0].confirmWornAt?.toISOString(), '2026-11-04T14:59:00.000Z')
   }
-  await plannerService.setEntry(userId, { weekStartsOn, date: '2026-11-04', outfitId })
+  const occasion = '친구와 점심\n전시회 & <공연>'.padEnd(1000, '가')
+  await plannerService.setEntry(userId, { weekStartsOn, date: '2026-11-04', outfitId, occasion })
   assert.ok(save.mock.calls[2].arguments[0])
+  assert.equal(save.mock.calls[2].arguments[0].occasion, occasion)
   assert.equal(save.mock.calls[2].arguments[0].confirmWornAt, undefined)
 })
 
@@ -393,4 +395,17 @@ test('착용 확인 API는 로그인 없이는 저장하지 않는다', async (t
   const response = await app.inject({ method: 'POST', url: '/graphql', payload: { query: 'mutation { setPlannerEntryWorn(input: { weekStartsOn: "2026-11-02", date: "2026-11-04", outfitId: "000000000000000000000002", worn: true }) { id } }' } })
   assert.equal(response.json().errors?.[0]?.extensions?.code, 'UNAUTHENTICATED')
   assert.equal(save.mock.callCount(), 0)
+})
+
+test('일정에 저장되는 제목·메모·날씨의 한도와 제어문자를 쓰기 전에 검사한다', async (t) => {
+  const input = { weekStartsOn, date: '2026-11-04' }
+  const find = t.mock.method(plannerRepository, 'findWeek', async () => null)
+  const outfit = t.mock.method(outfitRepository, 'findById', async () => null)
+  const invalid = { code: 'INVALID_PLANNER_TEXT' }
+  for (const fields of [{ title: '일'.repeat(101) }, { occasion: '가'.repeat(1001) }, { weatherSummary: '맑음\0' }]) {
+    await assert.rejects(plannerService.setEntry(userId, { ...input, outfitId, ...fields }), invalid)
+  }
+  await assert.rejects(plannerService.setDirectEntry(userId, { ...input, itemIds: [], weatherSummary: '가'.repeat(501) }), invalid)
+  assert.equal(find.mock.callCount(), 0)
+  assert.equal(outfit.mock.callCount(), 0)
 })

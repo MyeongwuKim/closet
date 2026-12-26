@@ -15,7 +15,12 @@ export function LoginPage() {
   const [displayName, setDisplayName] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
 
-  if (isLoggedIn()) return <Navigate to="/plan" replace />
+  const from = location.state?.from
+  const destination = typeof from === 'string' && /^\/(?![/\\])/.test(from) && !/^\/login(?:[?#/]|$)/.test(from)
+    ? from
+    : '/plan'
+
+  if (isLoggedIn()) return <Navigate to={destination} replace />
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -27,8 +32,7 @@ export function LoginPage() {
         password,
         displayName: displayName || undefined,
       })
-      const from = (location.state as { from?: string } | null)?.from
-      navigate(from && from !== '/login' ? from : '/plan', { replace: true })
+      navigate(destination, { replace: true })
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : '로그인하지 못했어요.',
@@ -42,9 +46,9 @@ export function LoginPage() {
         <LoginWelcome />
         <div className="mx-6 rounded-2xl bg-sage p-4 sm:mx-8">
           <h2 className="text-sm font-semibold">테스트 계정으로 시작하기</h2>
-          <p className="mt-2 text-xs leading-5 text-muted">
-            처음 사용하는 ID는 테스트 계정으로 자동 생성돼요. 옷장과 코디,
-            플래너 정보는 이 계정에 저장돼요.
+          <p className="mt-2 text-xs leading-5 break-keep text-muted">
+            신규 가입이 열려 있으면 처음 쓰는 ID로 계정이 만들어져요.
+            새 비밀번호는 12자 이상 입력해주세요.
           </p>
         </div>
 
@@ -74,7 +78,7 @@ export function LoginPage() {
               minLength={4}
               maxLength={72}
               autoComplete="current-password"
-              placeholder="4자 이상"
+              placeholder="기존 비밀번호 또는 새 비밀번호"
               className="h-12 rounded-xl border border-line bg-canvas px-3 outline-none focus:border-ink"
               required
             />
@@ -92,7 +96,7 @@ export function LoginPage() {
           </label>
 
           {errorMessage && (
-            <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">
+            <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2.5 text-sm font-medium break-keep text-danger">
               {errorMessage}
             </p>
           )}

@@ -5,7 +5,7 @@ import { createWardrobeRegistrationDraft, toWardrobeRegistrationInput } from '..
 import type { ClassificationCandidate } from '../src/stores/useUiStore'
 
 test('업로드 도중 계정이 바뀌면 새 계정으로 업로드 확인·옷 생성을 이어가지 않는다', async (t) => {
-  let token = 'account-a'
+  let token = 'web-session:account-a'
   const originalWindow = globalThis.window
   const originalFetch = globalThis.fetch
   Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage: { getItem: () => token } } })
@@ -17,7 +17,9 @@ test('업로드 도중 계정이 바뀌면 새 계정으로 업로드 확인·�
     const request = JSON.parse(String(options?.body))
     const operation = request.query.match(/mutation (\w+)/)?.[1]
     operations.push(operation)
-    assert.equal((options?.headers as Record<string, string>).authorization, 'Bearer account-a')
+    assert.equal(options?.credentials, 'include')
+    assert.equal((options?.headers as Record<string, string>)['x-closet-web-session'], 'web-session:account-a')
+    assert.equal((options?.headers as Record<string, string>).authorization, undefined)
     return Response.json({ data: { prepareImageUpload: { uploadUrl: 'https://upload.example.test', uploadFilename: 'shirt.png', asset: { id: 'asset', deliveryUrl: null } } } })
   }
   const candidate: ClassificationCandidate = {

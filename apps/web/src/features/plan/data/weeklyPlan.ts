@@ -35,6 +35,12 @@ export function formatDateOnly(date: Date) {
   return `${year}-${month}-${day}`
 }
 
+/** 링크의 날짜를 달력과 대조해 2월 30일처럼 Date가 다음 달로 보정하는 값도 제외한다. */
+export function isPlannerDate(value: string | null | undefined): value is string {
+  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    formatDateOnly(new Date(`${value}T00:00:00`)) === value)
+}
+
 export function formatMonthKey(date: Date) {
   return formatDateOnly(date).slice(0, 7)
 }

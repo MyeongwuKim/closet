@@ -38,6 +38,21 @@
   aspect-ratio: 6 / 5;
 }
 
+.outfit-styling-layout .composer-look-canvas__empty-mark {
+  color: var(--color-accent);
+  opacity: 1;
+}
+
+.outfit-styling-layout .composer-look-canvas__empty-mark svg {
+  width: clamp(18px, 8cqh, 38px);
+  height: clamp(18px, 8cqh, 38px);
+}
+
+.outfit-styling-layout .composer-look-canvas__slot[data-empty='true'] .composer-look-canvas__slot-caption {
+  color: var(--color-ink);
+  font-size: clamp(10px, 3cqh, 12px);
+}
+
 .outfit-styling-layout__wardrobe {
   position: relative;
   display: flex;
@@ -148,11 +163,6 @@
   }
 
   /* 보드가 시트 높이에 따라 변할 때 슬롯 안의 아이콘·이미지 여백도 함께 조절한다. */
-  .outfit-styling-layout .composer-look-canvas__empty-mark svg {
-    width: clamp(20px, 6cqh, 42px);
-    height: clamp(20px, 6cqh, 42px);
-  }
-
   .outfit-styling-layout .composer-look-canvas__visual-item img {
     padding: clamp(3px, 1.35cqh, 10px);
   }
@@ -226,6 +236,10 @@
     padding: 0;
   }
 
+  .outfit-styling-layout--studio .outfit-styling-layout__stage-inner {
+    width: min(100%, 700px);
+  }
+
   .outfit-styling-layout--board-only {
     grid-template-columns: minmax(0, 1fr);
     padding: 0;
@@ -234,6 +248,10 @@
   .outfit-styling-layout .composer-look-canvas__composition {
     height: clamp(340px, 46vh, 440px);
     aspect-ratio: auto;
+  }
+
+  .outfit-styling-layout--studio .composer-look-canvas__composition {
+    height: clamp(340px, min(62dvh, 42vw), 580px);
   }
 
   .outfit-styling-layout__wardrobe {
@@ -279,7 +297,13 @@
 @media (max-width: 767px) {
   .outfit-styling-layout--studio .outfit-styling-layout__compact { display: block; flex: none; }
   .outfit-styling-layout--studio .outfit-styling-layout__stage { padding: 8px 12px; }
-  .outfit-styling-layout--studio .outfit-styling-layout__stage-inner { min-height: 196px; }
+  /* 확대 시 보드와 빠른 선택 목록을 함께 스크롤해 하단 저장 영역과 겹치지 않게 한다. */
+  .outfit-styling-layout--studio:not(.outfit-styling-layout--expanded) { overflow-y: auto; }
+  .outfit-styling-layout--studio:not(.outfit-styling-layout--expanded) .outfit-styling-layout__stage {
+    flex: 1 0 max(clamp(242px, 42dvh, 260px), 12rem);
+    overflow: visible;
+  }
+  .outfit-styling-layout--studio .outfit-styling-layout__stage-inner { min-height: 0; }
   .outfit-styling-layout--studio.outfit-styling-layout--expanded { --outfit-sheet-height: min(68dvh, calc(100dvh - 215px)); }
   .outfit-styling-layout--studio .outfit-wardrobe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .outfit-styling-layout--studio .outfit-wardrobe-grid .collection-photo { border-radius: 5px; }

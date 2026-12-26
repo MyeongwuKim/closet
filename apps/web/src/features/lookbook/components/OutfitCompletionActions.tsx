@@ -52,14 +52,14 @@ export function OutfitCompletionActions({
           {duplicateMessage}
         </p>
       )}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-[8px] break-keep [&_.truncate]:whitespace-normal">
         <AiCreditActionButton
           requiresCredit={!isPreviewPending && !hasAvailableLookbook && !canResumePreview}
           label={isPreviewPending ? '진행 상태 보기' : hasAvailableLookbook ? 'AI 룩북 보기' : isRestoringPreview ? '확인 중…' : 'AI 룩북 만들기'}
           adLabel="광고 보고 AI 룩북 만들기"
           onClick={onOpenLookbook}
           disabled={isCompleting || Boolean(completionMessage) || (!isPreviewPending && !hasAvailableLookbook && isRestoringPreview)}
-          className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-2 text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-65"
+          className="flex min-h-[clamp(48px,3rem,60px)] items-center justify-center gap-[5px] rounded-xl border border-line bg-surface px-[6px] text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-65"
         >
           <Sparkles size={16} strokeWidth={1.7} aria-hidden="true" />
         </AiCreditActionButton>
@@ -67,7 +67,7 @@ export function OutfitCompletionActions({
           <Link
             to={existingOutfitPath}
             replace
-            className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-3 text-sm font-semibold text-white transition-colors hover:bg-ink"
+            className="flex min-h-[clamp(48px,3rem,60px)] items-center justify-center gap-2 rounded-xl bg-accent px-3 text-sm font-semibold text-white transition-colors hover:bg-ink"
           >
             기존 코디 열기
             <ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -77,7 +77,7 @@ export function OutfitCompletionActions({
             type="button"
             onClick={onComplete}
             disabled={isCompleting || Boolean(completionMessage)}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-3 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+            className="flex min-h-[clamp(48px,3rem,60px)] items-center justify-center gap-2 rounded-xl bg-accent px-3 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
           >
             {completeLabel}
             <ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />

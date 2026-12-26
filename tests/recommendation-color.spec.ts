@@ -193,15 +193,14 @@ for (const viewport of [
     const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
     await expect(sheet).toHaveAttribute('data-stage', 'intro')
     const introHeight = (await sheet.boundingBox())!.height
-    expect(introHeight).toBeLessThanOrEqual(400)
+    expect(introHeight).toBeCloseTo(Math.min(41 * 16, viewport.height * 0.92), 0)
     await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
     await expect(sheet).toHaveAttribute('data-stage', 'season')
-    expect((await sheet.boundingBox())!.height).toBeLessThanOrEqual(400)
+    expect((await sheet.boundingBox())!.height).toBeCloseTo(introHeight, 0)
     await sheet.getByRole('button', { name: '봄', exact: true }).click()
     await expect(sheet.getByRole('heading', { name: '니트 중심 코디' })).toBeVisible()
     const resultHeight = (await sheet.boundingBox())!.height
-    expect(resultHeight).toBeGreaterThan(introHeight)
-    expect(resultHeight).toBeLessThanOrEqual(560)
+    expect(resultHeight).toBeCloseTo(introHeight, 0)
     await expect(sheet.getByRole('button', { name: /톤온톤|톤인톤|무채색/ })).toHaveCount(0)
     expect(requests.map(({ variables }) => [variables!.input!.season, variables!.input!.colorScheme])).toEqual([['spring', 'auto']])
     await expect(sheet.getByRole('button', { name: '다른 추천' })).toBeInViewport({ ratio: 0.95 })
@@ -230,7 +229,7 @@ test('옷 정보를 바꾼 뒤 다시 추천받으면 이전 기록 대신 갱�
     recommendationCalls += 1
     mockApi.operations.push('TodayOutfitRecommendation')
     const input = request.variables.input
-    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data: { todayOutfitRecommendation: {
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': new URL(route.request().frame().url()).origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify({ data: { todayOutfitRecommendation: {
       date: input.date, season: input.season, ready: true, style: null,
       headline: `${mockApi.wardrobeItems[0].name} 중심 코디`, summary: '현재 옷장 정보로 추천했어요.',
       colorSchemeApplied: true, items: mockApi.wardrobeItems, reasons: ['상하의를 함께 골랐어요.'], profileSummary: [], model: 'e2e-mock', source: 'fallback', weather: null,
@@ -272,7 +271,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       }
       mockApi.operations.push('TodayOutfitRecommendation')
       const input = request.variables.input
-      await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data: { todayOutfitRecommendation: {
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': new URL(route.request().frame().url()).origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify({ data: { todayOutfitRecommendation: {
         date: input.date, season: input.season, ready: true, combinationCount: 1, style: null,
         headline: '함께 입을 수 있는 코디', summary: '지금 조건으로 고를 수 있는 조합이에요.',
         colorSchemeApplied: true, items: mockApi.wardrobeItems, reasons: ['상하의를 함께 골랐어요.'], profileSummary: [], model: 'e2e-mock', source: 'fallback', weather: null,
@@ -282,7 +281,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
     await page.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
     await page.getByRole('button', { name: '봄', exact: true }).click()
-    await expect(page.getByRole('button', { name: '다른 조합 없음', exact: true })).toBeDisabled()
+    await expect(page.getByText('지금 조건에서는 다른 조합이 없어요.')).toBeVisible()
+    await expect(page.getByRole('button', { name: /다른 추천/ })).toHaveCount(0)
     await expect(page.getByRole('button', { name: '오늘 일정에 담기', exact: true })).toBeEnabled()
   })
 }

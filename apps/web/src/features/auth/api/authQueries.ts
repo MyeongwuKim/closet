@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { clearAccessToken, setAccessToken } from '../../../lib/auth'
-import { graphqlRequest } from '../../../lib/graphql'
+import { clearAccessToken, getAccessToken, hasBrowserSessionChanged, setAccessToken, withSessionLock } from '../../../lib/auth'
+import { confirmWebSession, graphqlRequest } from '../../../lib/graphql'
 import { queryKeys } from '../../../lib/queryKeys'
 import { syncNativeAuthSession } from '../../../native-bridge'
 import type { ViewerProfile } from '../../settings/api/profileQueries'
@@ -17,11 +17,13 @@ export function useTestLoginMutation() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (input: TestLoginVariables) => {
+    mutationFn: (input: TestLoginVariables) => withSessionLock(async () => {
+      const native = window.ClosetNative
+      const marker = native ? null : `web-session:${crypto.randomUUID()}`
       const data = await graphqlRequest<
         {
           testLogin: {
-            accessToken: string
+            accessToken?: string
             viewer: ViewerProfile
           }
         },
@@ -30,7 +32,7 @@ export function useTestLoginMutation() {
         `
           mutation TestLogin($input: TestLoginInput!) {
             testLogin(input: $input) {
-              accessToken
+              ${native ? 'accessToken' : ''}
               viewer {
                 id displayName email isTemporary rediscoveryPushEnabled completionPushEnabled
                 styleProfile {
@@ -47,12 +49,24 @@ export function useTestLoginMutation() {
           }
         `,
         { input },
+        undefined,
+        marker ? { marker } : 'default',
       )
-      return data.testLogin
-    },
-    onSuccess: ({ accessToken, viewer }) => {
-      setAccessToken(accessToken)
-      void syncNativeAuthSession(accessToken)
+      const { accessToken, viewer } = data.testLogin
+      if (native) {
+        if (!accessToken) throw new Error('앱 로그인 정보를 확인해주세요.')
+        // 앱은 보안 저장소 갱신이 성공한 후에만 웹에 세션 식별값을 남긴다.
+        await native.setAuthSession(accessToken)
+        setAccessToken(`native-session:${crypto.randomUUID()}`)
+      } else if (marker) {
+        await confirmWebSession(marker, viewer.id)
+        if (hasBrowserSessionChanged()) throw new Error('로그인 계정이 바뀌었어요. 새로고침해주세요.')
+        setAccessToken(marker)
+      }
+      return { viewer }
+    }),
+    onSuccess: ({ viewer }) => {
+      if (hasBrowserSessionChanged()) return
       queryClient.clear()
       useClosetStore.getState().hydrateItems([])
       useLookbookStore.getState().hydrateOutfits([])
@@ -65,11 +79,13 @@ export function useLogoutMutation() {
   const queryClient = useQueryClient()
 
   return useMutation({
+    onMutate: () => ({ token: getAccessToken() }),
     mutationFn: () =>
-      graphqlRequest<{ logout: boolean }>(
+      withSessionLock(() => graphqlRequest<{ logout: boolean }>(
         'mutation Logout { logout }',
-      ),
-    onSettled: () => {
+      )),
+    onSettled: (_data, _error, _variables, session) => {
+      if (getAccessToken() !== session?.token || hasBrowserSessionChanged()) return
       clearAccessToken()
       void syncNativeAuthSession(null)
       queryClient.clear()

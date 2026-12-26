@@ -4,7 +4,7 @@
 
 `apps/web`은 React·Vite·Tailwind 기반이다. [router.tsx](../../apps/web/src/app/router.tsx)의 주요 경로는 `/plan`, `/closet`, `/lookbook`, `/settings`다. `/recommend`와 `/profile`에는 호환용 이동 경로가 남아 있다. 브라우저에서는 browser router, 네이티브 런타임에서는 hash router를 사용한다.
 
-로그인 경로 바깥의 주요 화면은 `RequireAuth`와 [AppLayout.tsx](../../apps/web/src/components/layout/AppLayout.tsx)를 거친다. AppLayout은 헤더·탭·화면 Outlet·스크롤 복원과 날씨 지역 동기화를 연결한다. 상세·작성·설정 하위 경로에서는 하단 탭이 숨겨진다.
+로그인 경로 바깥의 주요 화면은 `RequireAuth`와 [AppLayout.tsx](../../apps/web/src/components/layout/AppLayout.tsx)를 거친다. 보호된 화면에서 로그인으로 이동할 때는 경로와 쿼리, 해시를 함께 전달한다. 로그인 후에는 앱 내부 경로로 복귀하고 유효한 경로가 없으면 `/plan`을 연다. AppLayout은 헤더·탭·화면 Outlet·스크롤 복원과 날씨 지역 동기화를 연결한다. 상세·작성·설정 하위 경로에서는 하단 탭이 숨겨진다.
 
 화면은 `apps/web/src/features/*/pages`, 관련 UI·Hook·API 함수는 같은 기능 폴더에 있다. 공통 스타일은 `apps/web/src/index.css`, 공통 레이아웃은 `apps/web/src/components/layout`에 있다.
 
@@ -33,9 +33,9 @@
 
 옷장·코디북의 상단 조작부는 목록 개수를 받기 전부터 표시한다. `TabRouteSkeleton`은 실제 필터 높이와 `WardrobeCabinet`을 재사용해 코드 로딩 → 필터 조회 → 목록 조회 사이에도 카드 위치를 유지한다. 선택 칩·옷장 검색·태그 결과 안내와 재발견 진입 버튼 공간도 로딩 때 확보한다. 회귀 검사는 `tests/catalog-loading.spec.ts`, 서랍 조건·초점·복원 검사는 `tests/closet-filters.spec.ts`, 복수 선택·칩 순서·가로 스크롤·브랜드 삭제 검사는 `tests/closet-multifilters.spec.ts`다.
 
-오늘 추천의 문장 검색은 `matchRequest.ts`에서 색상·옷 종류·상품명을 대조한다. 원문은 기기에만 두고 확인한 기준 옷 ID와 `includeAlternatives`를 보낸다. 등록 계절 중 대상 날짜의 계절을 우선하고 없으면 첫 등록 계절을 쓴다. 각 코디는 개별 기록으로 저장하며 화면에서 선택을 바꿀 때 API를 호출하지 않는다.
+오늘 추천의 문장 검색은 `matchRequest.ts`에서 색상·옷 종류·상품명을 대조한다. 검색어를 수정해도 선택한 옷이 후보에 남아 있으면 선택을 유지한다. Tab은 맨 위 대화상자 안에서 순환하고 닫으면 해당 창을 연 버튼으로 포커스가 돌아간다. 원문은 기기에만 두고 확인한 기준 옷 ID와 `includeAlternatives`를 보낸다. 등록 계절 중 대상 날짜의 계절을 우선하고 없으면 첫 등록 계절을 쓴다. 각 코디는 개별 기록으로 저장하며 화면에서 선택을 바꿀 때 API를 호출하지 않는다.
 
-코디 만들기와 오늘 추천은 코디북 저장 화면을 공유한다. AI 추천은 선택한 날짜를 먼저 저장한 뒤 같은 옷 조합이 코디북에 없을 때만 추가 여부를 묻는다. 추가를 고르면 이름과 추천 계절을 미리 채운 코디 정보 입력창을 열며, 여기서 수정한 정보는 새 코디북 기록에만 적용한다. 일반 코디 만들기에서 같은 옷 조합을 찾으면 `/lookbook?outfit=<id>`의 기존 코디 상세로 연결한다. 코디북은 목록에 없을 때도 해당 ID를 조회한다. 코디 상세에서 옷을 추가·교체한 뒤 변경사항을 저장하면 기존 코디에 반영할지 새 코디로 저장할지 고른다. 이름·스타일·계절만 바꾸면 기존 코디에 반영한다. 플래너에서 직접 구성할 때도 `스타일 · 계절 설정`으로 같은 입력 화면을 연다.
+코디 만들기와 오늘 추천은 코디북 저장 화면을 공유한다. 코디 만들기에서 옷을 고른 뒤 화면을 닫거나 뒤로 가면 `useOutfitComposerLeaveGuard`가 초안 폐기를 확인한다. 저장 완료 후 복귀하거나 같은 조합의 기존 코디를 열 때는 확인을 생략한다. AI 추천은 선택한 날짜를 먼저 저장한 뒤 같은 옷 조합이 코디북에 없을 때만 추가 여부를 묻는다. 추가를 고르면 이름과 추천 계절을 미리 채운 코디 정보 입력창을 열며, 여기서 수정한 정보는 새 코디북 기록에만 적용한다. 일반 코디 만들기에서 같은 옷 조합을 찾으면 `/lookbook?outfit=<id>`의 기존 코디 상세로 연결한다. 코디북은 목록에 없을 때도 해당 ID를 조회한다. 코디 상세에서 옷을 추가·교체한 뒤 변경사항을 저장하면 기존 코디에 반영할지 새 코디로 저장할지 고른다. 이름·스타일·계절만 바꾸면 기존 코디에 반영한다. 플래너에서 직접 구성할 때도 `스타일 · 계절 설정`으로 같은 입력 화면을 연다.
 
 빈 날짜 상세는 `OutfitEmptyState`의 공통 옷걸이 보드와 코디 선택·직접 구성 버튼을 사용한다. 코디북 선택 버튼은 빈 날짜에서만 헤더 대신 보드 안에 표시한다. 일간·주간·월간의 미배정 날짜 직접 구성과 옷장·코디북에서 시작하는 새 코디는 모두 `OutfitComposerPage`의 같은 착장 보드·빠른 선택 스튜디오를 사용한다. 빈 날짜 상세에서 만들기를 시작하면 저장 또는 종료 뒤 해당 날짜 상세로 돌아온다. 기존 기록의 수정은 `OutfitSlotEditor`가 같은 착장 보드와 빠른 선택을 제공하고 기존 칸의 다중 선택 확인 및 변경사항 저장을 유지한다.
 
@@ -73,7 +73,15 @@ AI 룩북 프로필은 기존 스타일 프로필 경로를 유지한다. 성별
 
 [graphql.ts](../../apps/web/src/lib/graphql.ts)는 브라우저의 API 요청과 `window.ClosetNative.requestGraphql` 전송을 연결한다. API 오류의 `extensions.code`와 세션 만료도 여기서 처리한다. [queryKeys.ts](../../apps/web/src/lib/queryKeys.ts)는 쿼리 키를, [queryClient.ts](../../apps/web/src/lib/queryClient.ts)는 공통 조회·재시도 옵션을 정의한다.
 
-[authQueries.ts](../../apps/web/src/features/auth/api/authQueries.ts)는 로그인·로그아웃 시 웹 토큰과 네이티브 세션을 동기화하고 Query 캐시 및 옷장·룩북 Store를 초기화한다. 추천 기록·생성 요청 복원은 각 기능의 사용자별 키를 사용한다. 설정 저장은 시작 계정·인증 토큰을 실제 캐시·로컬 프로필 반영 직전에도 검사해, 로그아웃·다른 계정·같은 계정 재로그인 뒤의 늦은 응답을 적용하지 않는다.
+[authQueries.ts](../../apps/web/src/features/auth/api/authQueries.ts)는 로그인·로그아웃 시 Query 캐시 및 옷장·룩북 Store를 초기화한다. 일반 웹은 로그인 응답에서 사용자 정보만 요청하고, API가 발급한 HttpOnly 쿠키로 `me` 조회에 성공하면 localStorage에 `web-session:` 식별자만 남긴다. 이후 요청은 쿠키와 같은 식별자를 `X-Closet-Web-Session` 헤더에 함께 전송한다. 앱은 SecureStore에 토큰을 보관하고 WebView에서는 `native-session:` 식별자를 사용한다. 브리지가 없으면 앱 식별자를 HTTP로 전송하지 않는다.
+
+웹보다 먼저 API에 쿠키 지원을 배포하고, `WEB_ORIGIN`에 웹의 정확한 HTTPS 출처를 지정한다. [main.tsx](../../apps/web/src/main.tsx)는 구버전 웹의 Bearer가 남아 있으면 시작 시 한 번 `me`로 인증하고 쿠키만으로 다시 확인한 뒤 저장된 토큰을 식별자로 교체한다. 실패 시 기존 토큰을 지우고 다시 로그인하도록 한다. 쿠키가 차단되면 일반 웹에서 로그인이 완료되지 않는다.
+
+[auth.ts](../../apps/web/src/lib/auth.ts)는 탭을 열거나 해당 탭에서 로그인·로그아웃했을 때의 식별자를 기억한다. 다른 탭에서 계정을 바꿨다면 이전 탭의 요청을 중단한다. Web Locks를 지원하는 브라우저에서는 이관·로그인·로그아웃·탈퇴를 같은 잠금으로 직렬화해 쿠키 발급과 만료 응답이 뒤바뀌지 않도록 한다.
+
+웹 배포 빌드는 [vite.config.ts](../../apps/web/vite.config.ts)에서 동일 출처의 스크립트만 허용한다. API 주소는 빌드 시 `VITE_API_URL`로 지정하고 이미지 전송은 Cloudflare Images 출처를 사용한다. 외부 프레임 삽입 방지용 `frame-ancestors` 등 HTTP 전용 정책은 웹 호스팅에서 설정해야 한다. 앱 번들은 인라인 모듈을 사용하므로 [native-document.mjs](../../apps/native/scripts/native-document.mjs)에서 하위 프레임·객체·폼 전송을 별도로 제한한다.
+
+추천 기록·생성 요청 복원은 각 기능의 사용자별 키를 사용한다. 설정 저장은 시작 계정·인증 토큰을 실제 캐시·로컬 프로필 반영 직전에도 검사해, 로그아웃·다른 계정·같은 계정 재로그인 뒤의 늦은 응답을 적용하지 않는다.
 
 ## 기능 진입점
 
@@ -105,7 +113,7 @@ AI 룩북 프로필은 기존 스타일 프로필 경로를 유지한다. 성별
 
 ## 잊고 있던 옷
 
-옷장 기본 목록에서 `WardrobeRediscoveryButton`을 하단 탭 위에 고정한다. 목록은 마지막 아이템이 버튼 아래 가려지지 않도록 하단 공간을 둔다. 버튼이나 재발견 푸시에서 `/closet/rediscovery`의 `WardrobeRediscoveryPage` 전체 화면 목록을 연다. 검색·필터·다중 선택·옷 상세에서는 입구 버튼을 숨긴다. `useWardrobeRediscovery`는 화면을 연 동안 계정 ID와 한국 날짜로 조회를 구분하고 재진입·날짜 전환·앱 복귀 시 현재 후보를 확인한다. 후보는 서버의 전체 활성 옷장에서 선정한다.
+옷장 기본 목록에서 `WardrobeRediscoveryButton`을 목록 위 검색 버튼 옆에 둔다. 버튼이나 재발견 푸시에서 `/closet/rediscovery`의 `WardrobeRediscoveryPage` 전체 화면 목록을 연다. 검색·필터·다중 선택·옷 상세에서는 입구 버튼을 숨긴다. `useWardrobeRediscovery`는 화면을 연 동안 계정 ID와 한국 날짜로 조회를 구분하고 재진입·날짜 전환·앱 복귀 시 현재 후보를 확인한다. 후보는 서버의 전체 활성 옷장에서 선정한다.
 
 `WardrobeRediscoveryCarousel`은 한 벌의 큰 사진과 다음 카드 일부를 보여주며 직접 스와이프·버튼·방향키로만 이동한다. 한 벌이면 넘김 조작을 숨긴다. 마지막 착용 기록의 경과일과 `lastWornTemperatureC`(그날 하루 평균)를 표시하고, 기록이 없으면 경과일·기온을 만들지 않는다. 옷 상세의 `from` 경로에 현재 카드 ID를 담아 돌아오면 해당 카드로 복원한다. 로딩·오류 재시도·후보 소멸의 빈 상태를 제공한다.
 

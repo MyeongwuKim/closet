@@ -92,6 +92,29 @@ async function lockAttachment(tx: Prisma.TransactionClient, ownerId: string, gen
   await lockGeneratedImageForReference(tx, ownerId, generation.imageAssetId)
 }
 
+function candidateWhere(userId: string, itemIds: string[], excludeOutfitId?: string): Prisma.OutfitWhereInput {
+  return {
+    userId,
+    id: excludeOutfitId ? { not: excludeOutfitId } : undefined,
+    AND: itemIds.map(wardrobeItemId => ({ items: { some: { wardrobeItemId } } })),
+  }
+}
+
+/** 옷 참조 잠금을 얻은 뒤 재검사해야 쓰기 충돌로 재시도한 요청도 먼저 저장된 조합을 볼 수 있다. */
+async function rejectSavedDuplicate(tx: Prisma.TransactionClient, userId: string, itemIds: string[], excludeOutfitId?: string) {
+  const key = outfitCompositionKey(itemIds)
+  if (!key) return
+  const candidates = await tx.outfit.findMany({
+    where: candidateWhere(userId, itemIds, excludeOutfitId),
+    select: { name: true, plannerOnly: true, items: { select: { wardrobeItemId: true } } },
+  })
+  const duplicate = candidates.find(candidate => !candidate.plannerOnly &&
+    outfitCompositionKey(candidate.items.map(item => item.wardrobeItemId)) === key)
+  if (duplicate) {
+    throw new ServiceError(`같은 옷 조합이 이미 '${duplicate.name}' 코디로 저장되어 있어요.`, 'DUPLICATE_OUTFIT')
+  }
+}
+
 export const outfitRepository = {
   async findMany(userId: string, filter: OutfitFilter) {
     const itemFilters = (filter.wardrobeItemIds ?? []).map(
@@ -125,13 +148,7 @@ export const outfitRepository = {
     excludeOutfitId?: string,
   ) {
     const outfits = await prisma.outfit.findMany({
-      where: {
-        userId,
-        id: excludeOutfitId ? { not: excludeOutfitId } : undefined,
-        AND: wardrobeItemIds.map((wardrobeItemId) => ({
-          items: { some: { wardrobeItemId } },
-        })),
-      },
+      where: candidateWhere(userId, wardrobeItemIds, excludeOutfitId),
       include: outfitInclude,
     })
     return outfits.filter((outfit) => !outfit.plannerOnly)
@@ -140,7 +157,9 @@ export const outfitRepository = {
   /** 코디와 첫 이미지 연결을 함께 저장한다. 옷·사진 정리와의 경합은 같은 트랜잭션에서 각 참조를 잠가 막는다. */
   create(data: CreateOutfitData) {
     return aiTransaction(async (tx) => {
-      await lockWardrobeItemsForReference(tx, data.userId, data.items.map((item) => item.wardrobeItemId))
+      const itemIds = data.items.map((item) => item.wardrobeItemId)
+      await lockWardrobeItemsForReference(tx, data.userId, itemIds)
+      if (!data.plannerOnly) await rejectSavedDuplicate(tx, data.userId, itemIds)
       await lockAttachment(tx, data.userId, data.generation)
       return tx.outfit.create({
         data: {
@@ -180,7 +199,9 @@ export const outfitRepository = {
     return aiTransaction(async (tx): Promise<OutfitImageMutationResult> => {
       const current = await tx.outfit.findUniqueOrThrow({ where: { id }, include: outfitInclude })
       await preservePlannerSnapshots(tx, current)
-      await lockWardrobeItemsForReference(tx, current.userId, data.items.map((item) => item.wardrobeItemId))
+      const itemIds = data.items.map((item) => item.wardrobeItemId)
+      await lockWardrobeItemsForReference(tx, current.userId, itemIds)
+      if (!current.plannerOnly) await rejectSavedDuplicate(tx, current.userId, itemIds, id)
       const selected = data.generation ?? (data.resetGenerations ? undefined : currentAttachment(current))
       await lockAttachment(tx, current.userId, selected)
       const retainedAssetId = selected?.imageAssetId

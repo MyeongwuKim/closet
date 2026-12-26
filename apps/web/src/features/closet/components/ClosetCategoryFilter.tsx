@@ -100,15 +100,12 @@ function CatalogCategoryRail({
 
   return (
     <div className={`closet-category-rail ${className}`} aria-busy={isLoading}>
-      <div className="closet-category-heading">
-        <span>옷 종류</span>
-        {!isLoading && (edges.left || edges.right) && (
-          <div className="closet-category-arrows">
-            <button type="button" aria-label="이전 옷 종류" disabled={!edges.left} onClick={() => scroll(-1)}><ChevronLeft size={14} aria-hidden="true" /></button>
-            <button type="button" aria-label="다음 옷 종류" disabled={!edges.right} onClick={() => scroll(1)}><ChevronRight size={14} aria-hidden="true" /></button>
-          </div>
-        )}
-      </div>
+      {!isLoading && (edges.left || edges.right) && (
+        <div className="closet-category-arrows">
+          <button type="button" aria-label="이전 옷 종류" disabled={!edges.left} onClick={() => scroll(-1)}><ChevronLeft size={14} aria-hidden="true" /></button>
+          <button type="button" aria-label="다음 옷 종류" disabled={!edges.right} onClick={() => scroll(1)}><ChevronRight size={14} aria-hidden="true" /></button>
+        </div>
+      )}
       <div ref={scrollRef} className="scrollbar-hidden closet-category-scroll" role="group" aria-label="옷 카테고리" inert={isLoading}>
         <div className="closet-category-tabs" ref={contentsRef}>
           {isLoading ? Array.from({ length: 4 }, (_, index) =>

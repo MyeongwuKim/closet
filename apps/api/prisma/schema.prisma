@@ -307,6 +307,17 @@ model AiExecution {
   @@index([expiresAt])
 }
 
+// 서버 시작 시 expiresAt 단일 필드 TTL 인덱스를 생성한다. 식별자는 범위와 요청 키의 해시다.
+model RequestLimit {
+  id         String   @id @map("_id")
+  generation String
+  used       Int
+  accepted   Boolean
+  expiresAt  DateTime
+
+  @@index([expiresAt], map: "request_limit_ttl")
+}
+
 // UTC 분·날짜별 횟수를 트랜잭션 안에서 갱신해 여러 API 서버가 같은 한도를 사용한다.
 model AiQuota {
   id          String   @id @map("_id")

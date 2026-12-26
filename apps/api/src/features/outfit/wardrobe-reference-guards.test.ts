@@ -196,3 +196,29 @@ test('새 AI 작업은 삭제된 옷이면 사용권을 예약하거나 큐에 �
   assert.equal(calls.includes('reserve-credit'), false)
   assert.equal(calls.includes('create-job'), false)
 })
+
+test('코디북과 날짜 코디의 이름·스타일을 검사하고 메모의 줄바꿈은 보존한다', async (t) => {
+  const items = [{ wardrobeItemId: 'dress', layerOrder: 0 }]
+  const input = { ...outfitData, name: '가'.repeat(40), items }
+  t.mock.method(outfitRepository, 'findById', async () => input as never)
+  t.mock.method(wardrobeRepository, 'findManyOwnedByIds', async () => [{ id: 'dress', category: 'dress', seasons: ['spring'], additionalCategories: [] }] as never)
+  t.mock.method(outfitRepository, 'findSavedCandidatesByItems', async () => [])
+  const save = t.mock.method(outfitRepository, 'create', async (data: CreateOutfitData) => data)
+  const note = '봄 <셔츠> & 바지\r\n옷'.padEnd(1000, '옷')
+  const saved = await outfitService.create('viewer', { ...input, note })
+  assert.equal(saved.note, note)
+  for (const field of [{ name: '나'.repeat(41) }, { name: '가\u0000' }, { style: '가\u0080' }]) {
+    const code = field.style ? 'INVALID_OUTFIT_STYLE' : 'INVALID_OUTFIT'
+    await assert.rejects(outfitService.create('viewer', { ...input, ...field }), { code })
+    await assert.rejects(outfitService.update('viewer', 'outfit', { ...input, ...field }), { code })
+  }
+  for (const value of [note + '옷', '메모\0']) {
+    await assert.rejects(outfitService.create('viewer', { ...input, note: value }), { code: 'INVALID_OUTFIT' })
+  }
+  const planner = { itemIds: ['dress'], name: '옷'.repeat(50) }
+  assert.equal((await outfitService.preparePlannerOutfit('viewer', planner)).name, planner.name)
+  for (const name of [planner.name + '옷', '가\u0000']) {
+    await assert.rejects(outfitService.preparePlannerOutfit('viewer', { ...planner, name }), { code: 'INVALID_OUTFIT' })
+  }
+  assert.equal(save.mock.callCount(), 1)
+})

@@ -10,6 +10,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   test(`${viewport.width}px: 설정 메뉴를 세 그룹에서 같은 높이로 탐색한다`, async ({ page, mockApi }, testInfo) => {
     await page.setViewportSize(viewport)
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.route('**/graphql', async route => {
+      if (!route.request().postDataJSON().query.includes('query WardrobeStatistics')) return route.fallback()
+      await route.fulfill({ json: { data: { wardrobeStatistics: {
+        totalItems: 0, totalOutfits: 0, wearRecordCount: 0, unwornCount: 0, unwornOutfitCount: 0,
+        throughDate: '2026-12-25', categories: [], colors: [], wornStyles: [], mostWorn: [], mostWornOutfits: [],
+      } } } })
+    })
     await page.goto('/settings')
     const menu = page.getByRole('navigation', { name: '설정 메뉴' })
     await expect(menu.getByRole('link')).toHaveCount(6)
@@ -29,10 +36,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     }
     await page.screenshot({ path: testInfo.outputPath('settings.png'), animations: 'disabled' })
 
-    const routes = [['AI 룩북 프로필', '/settings/style-profile'], ...menuGroups.flatMap(group => group.links)] as const
+    const routes = [['AI 룩북 프로필', '/settings/style-profile'], ...menuGroups.map(group => group.links).flat()] as const
     for (const [name, path] of routes) {
       await menu.getByRole('link', { name, exact: name !== 'AI 룩북 프로필' }).click()
       await expect(page).toHaveURL(new RegExp(path + '$'))
+      if (path === '/settings/statistics') await expect(page.getByText('아직 옷장에 옷이 없어요', { exact: true })).toBeVisible()
       await page.goBack()
       await expect(page).toHaveURL(/\/settings$/)
       await expect(menu).toBeVisible()

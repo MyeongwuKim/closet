@@ -8,11 +8,13 @@ export const authResolvers = {
     testLogin: async (
       _parent: unknown,
       { input }: { input: TestLoginInput },
+      context: GraphQLContext,
     ) => {
       try {
         const result = await authService.testLogin(input)
+        context.webSession?.issue(result.accessToken)
         return {
-          accessToken: result.accessToken,
+          accessToken: context.webSession ? '' : result.accessToken,
           viewer: toViewerResponse(result.viewer),
         }
       } catch (error) {
@@ -30,6 +32,7 @@ export const authResolvers = {
     ) => {
       try {
         await authService.logout(context.accessToken)
+        context.webSession?.clear()
         return true
       } catch (error) {
         throw toGraphQLError(error, '로그아웃하지 못했어요.', 'LOGOUT_FAILED')

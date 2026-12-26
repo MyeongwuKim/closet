@@ -28,7 +28,9 @@ WebView 및 로딩 안내는 세이프 영역을 기준으로 배치한다. 별�
 
 iOS 앱에 [PreviewSubmissionModule.swift](../../apps/native/modules/preview-submission/ios/PreviewSubmissionModule.swift)가 포함되어 있으면 `requestPreviewStart`와 `preview-submission-in-background`를 제공한다. `StartOutfitPreview`를 보내기 전에 UIKit에 실행 시간 연장을 요청하고 접수 응답·취소·시간 초과나 iOS 실행 시간 만료 시 해제한다. 접수 요청은 기존 GraphQL 주소와 세션을 사용한다. 이 기능을 설치하려면 네이티브 iOS 빌드가 필요하다. 구버전 iOS·Android·브라우저는 일반 전송 경로를 사용한다.
 
-인증은 SecureStore와 웹 토큰의 동기화로 이어진다. 권한 상태 조회와 시스템 권한 요청은 분리되어 있고, 허용된 로그인 기기는 푸시 토큰을 등록한다. 카메라·위치 결과는 성공 외에 취소·거절·오류 등을 상태값으로 전달한다.
+[WebView 정책](../../apps/native/src/webview/bridge/webViewPolicy.ts)은 내장·업데이트 문서의 `https://closet.native` 출처에서만 준비 신호와 브리지 요청을 처리한다. 주입과 응답도 최상위 내부 문서로 제한한다. `originWhitelist`는 WebView 라이브러리의 자동 외부 실행을 피하기 위해 모든 이동을 앱 콜백으로 보내고, 콜백은 내부 주소만 WebView에 남기며 HTTP·HTTPS·메일·전화만 기기 앱에 전달한다. 검사는 `pnpm --filter @closet/api exec node --import tsx --test ../native/scripts/webview-policy.test.mjs`를 사용한다.
+
+네이티브는 SecureStore의 세션으로 GraphQL을 전송한다. WebView 시작 시 기존 로그인 키에는 `native-session:`으로 시작하는 임의 식별자를 기록한다. 같은 세션의 WebView 재로딩은 식별자를 유지하고, 로그인 전환 시 문서를 교체하고 이전 문서에 대한 응답을 폐기한다. 권한 상태 조회와 시스템 권한 요청은 분리되어 있고, 허용된 로그인 기기는 푸시 토큰을 등록한다. 카메라·위치 결과는 성공 외에 취소·거절·오류 등을 상태값으로 전달한다.
 
 옷 사진 추가창의 ‘앨범에서 선택’은 `selectWardrobePhotos`를 제공하는 앱에서 시스템 사진 보관함을 바로 연다. 선택한 사진은 [wardrobeAlbumBridge.ts](../../apps/native/src/webview/bridge/wardrobeAlbumBridge.ts)에서 한 장씩 전달하고 선택 완료 시 기존 등록 대기열에 넣는다. JPEG·PNG·WebP 파일은 그대로 읽으며 HEIC·HEIF는 JPEG로 변환한다. 브리지가 없는 앱과 웹에서는 파일 입력을 사용한다. 이미지 드롭·붙여넣기도 기존 사진 검증과 분석을 거친다. macOS Finder에서 iOS 시뮬레이터 창으로 떨어뜨린 이미지는 사진 앱에 가져오므로 앨범에서 선택할 수 있다.
 

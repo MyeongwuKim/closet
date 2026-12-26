@@ -1,6 +1,7 @@
 import type { ClothingCategory, OutfitSource, Season } from '@prisma/client'
 import { hasMinimumOutfitItems } from '@closet/types/outfit-items'
 import { ServiceError } from '../../graphql/errors.js'
+import { assertTextCharacters } from '../../lib/inputText.js'
 import { imageService } from '../image/image.service.js'
 import { wardrobeRepository } from '../wardrobe/wardrobe.repository.js'
 import { hasCompleteOutfitBase } from './outfit-composition.js'
@@ -41,6 +42,23 @@ export interface PlannerOnlyOutfitInput {
 interface SavedDuplicateMetadata {
   style: string
   source: OutfitSource
+}
+
+/** 날짜 코디는 기존 추천 제목과 이전 기록을 받을 수 있어 50자까지 유지한다. */
+function normalizeOutfitText(rawName: string, rawStyle: string, plannerOnly = false) {
+  assertTextCharacters(rawName, 'INVALID_OUTFIT')
+  assertTextCharacters(rawStyle, 'INVALID_OUTFIT_STYLE')
+  const name = rawName.trim() || (plannerOnly ? '직접 고른 코디' : '')
+  const style = rawStyle.trim().replace(/\s+/g, ' ') || (plannerOnly ? '직접 구성' : '')
+  const maxLength = plannerOnly ? 50 : 40
+  if (!name) throw new ServiceError('코디 이름을 입력해주세요.', 'INVALID_OUTFIT')
+  if (name.length > maxLength) {
+    throw new ServiceError(`코디 이름은 ${maxLength}자 이내로 입력해주세요.`, 'INVALID_OUTFIT')
+  }
+  if (!style || style.length > 20) {
+    throw new ServiceError('코디 스타일은 20자 이내로 입력해주세요.', 'INVALID_OUTFIT_STYLE')
+  }
+  return { name, style }
 }
 
 function normalizeSeasons(seasons: Season[], allowEmpty = false) {
@@ -105,7 +123,7 @@ function resolveSavedOutfitItems(
     return {
       wardrobeItemId: item.wardrobeItemId,
       slot,
-      isBaseLayer: item.isBaseLayer || undefined,
+      ...(item.isBaseLayer ? { isBaseLayer: true } : {}),
       layerOrder: Number.isInteger(item.layerOrder) ? item.layerOrder : index,
     }
   })
@@ -200,20 +218,13 @@ export const outfitService = {
   },
 
   async create(userId: string, input: CreateOutfitInput) {
-    const name = input.name.trim()
-    const style = input.style.trim().replaceAll(/\s+/g, ' ')
+    const { name, style } = normalizeOutfitText(input.name, input.style)
+    assertTextCharacters(input.note, 'INVALID_OUTFIT', true)
+    const note = input.note?.trim() || null
+    if (note && note.length > 1000) throw new ServiceError('코디 메모는 1000자 이내로 입력해주세요.', 'INVALID_OUTFIT')
     const seasons = normalizeSeasons(input.seasons)
     const itemIds = input.items.map(({ wardrobeItemId }) => wardrobeItemId)
 
-    if (!name) {
-      throw new ServiceError('코디 이름을 입력해주세요.', 'INVALID_OUTFIT')
-    }
-    if (!style || style.length > 20) {
-      throw new ServiceError(
-        '코디 스타일은 20자 이내로 입력해주세요.',
-        'INVALID_OUTFIT_STYLE',
-      )
-    }
     const wardrobeItems = await requireOutfitWardrobeItems(userId, itemIds)
     const duplicate = await findSavedDuplicate(userId, itemIds)
     if (duplicate) {
@@ -275,7 +286,7 @@ export const outfitService = {
       style,
       seasons,
       source: imageAssetId ? 'ai' : (input.source ?? 'manual'),
-      note: input.note?.trim() || null,
+      note,
       items: outfitItems,
       generation: imageAssetId && generationModel
         ? {
@@ -290,6 +301,7 @@ export const outfitService = {
 
   /** 날짜 저장을 위한 입력을 검증한다. 실제 코디 생성과 날짜 연결은 플래너 트랜잭션에서 함께 처리한다. */
   async preparePlannerOutfit(userId: string, input: PlannerOnlyOutfitInput) {
+    const { name, style } = normalizeOutfitText(input.name ?? '', input.style ?? '', true)
     const wardrobeItems = await requireOutfitWardrobeItems(userId, input.itemIds)
     const positions = input.items ?? input.itemIds.map((wardrobeItemId, layerOrder) => ({ wardrobeItemId, layerOrder }))
     if (positions.length !== input.itemIds.length || positions.some((item, index) => item.wardrobeItemId !== input.itemIds[index])) {
@@ -305,23 +317,8 @@ export const outfitService = {
       )
     }
     const imageAsset = input.previewImage
-      ? await resolveOutfitPreviewImage(userId, input.previewImage, input.itemIds, input.style?.trim() || '직접 구성')
+      ? await resolveOutfitPreviewImage(userId, input.previewImage, input.itemIds, style)
       : null
-    const name = input.name?.trim() || '직접 고른 코디'
-    const style = input.style?.trim() || '직접 구성'
-
-    if (name.length > 50) {
-      throw new ServiceError(
-        '코디 이름은 50자 이내로 입력해주세요.',
-        'INVALID_OUTFIT',
-      )
-    }
-    if (style.length > 20) {
-      throw new ServiceError(
-        '코디 스타일은 20자 이내로 입력해주세요.',
-        'INVALID_OUTFIT_STYLE',
-      )
-    }
 
     return {
       userId,
@@ -379,23 +376,13 @@ export const outfitService = {
 
   async update(userId: string, outfitId: string, input: UpdateOutfitInput) {
     const currentOutfit = await requireOutfit(userId, outfitId)
-    const name = input.name.trim()
-    const style = input.style.trim().replaceAll(/\s+/g, ' ')
+    const { name, style } = normalizeOutfitText(input.name, input.style)
     const seasons = normalizeSeasons(
       input.seasons,
       currentOutfit.seasons.length === 0,
     )
     const itemIds = input.items.map(({ wardrobeItemId }) => wardrobeItemId)
 
-    if (!name) {
-      throw new ServiceError('코디 이름을 입력해주세요.', 'INVALID_OUTFIT')
-    }
-    if (!style || style.length > 20) {
-      throw new ServiceError(
-        '코디 스타일은 20자 이내로 입력해주세요.',
-        'INVALID_OUTFIT_STYLE',
-      )
-    }
     const wardrobeItems = await requireOutfitWardrobeItems(userId, itemIds)
     const duplicate = await findSavedDuplicate(
       userId,

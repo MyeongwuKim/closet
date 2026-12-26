@@ -2,7 +2,7 @@ import type { WardrobeItem } from '@closet/types'
 import { Check, ChevronRight, GripVertical, Lock } from 'lucide-react'
 import { useCallback, useRef } from 'react'
 import { useDrag, useDrop } from 'react-dnd'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   placePlanOutfitInDate,
   shouldMovePlanRow,
@@ -101,7 +101,8 @@ export function PlanDayRow({
   onMovePreview,
   onDragEnd,
 }: PlanDayRowProps) {
-  const backPath = '/plan?view=week'
+  const { pathname, search } = useLocation()
+  const backPath = `${pathname}${search}`
   const rowRef = useRef<HTMLDivElement | null>(null)
   const handleRef = useRef<HTMLButtonElement | null>(null)
   const canDrag = Boolean(entry.outfitId) && !entry.wornAt && !disabled

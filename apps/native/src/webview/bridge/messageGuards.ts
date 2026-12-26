@@ -129,17 +129,6 @@ export function isNativeSelectWardrobePhotosRequest(
   return isRecord(value) && value.type === 'closet:native-select-wardrobe-photos' && hasRequestId(value)
 }
 
-/** 공유 사진은 앱에 내장된 웹 문서의 origin에서만 읽거나 정리할 수 있다. */
-export function isTrustedSharedWardrobePhotoOrigin(url: unknown) {
-  if (typeof url !== 'string') return false
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'https:' && parsed.origin === 'https://closet.native' && !parsed.username && !parsed.password
-  } catch {
-    return false
-  }
-}
-
 /** 파일 경로 대신 공유 저장소가 발급한 UUID와 요청별 최대 개수만 허용한다. */
 function hasSharedPhotoIds(ids: unknown, maximum: number): ids is string[] {
   return Array.isArray(ids) && ids.length > 0 && ids.length <= maximum

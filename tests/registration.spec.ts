@@ -564,6 +564,7 @@ test('여러 사진을 처리하지 못하면 한 팝업에서 각각 제외할 
 test('원본 URL이 없는 저장 후보는 업로드 전에 거절한다', async ({ page, mockApi }) => {
   mockApi.wardrobeItems = []
   await page.goto('/closet')
+  await expect(page.getByRole('heading', { name: '옷장이 비어 있어요' })).toBeVisible()
   await page.evaluate(async () => {
     const storePath = '/src/stores/useUiStore.ts'
     const { useUiStore } = await import(/* @vite-ignore */ storePath)
@@ -612,7 +613,7 @@ test('여러 사진을 골라도 분류 요청은 한 번에 하나씩 실행한
     active += 1
     peak = Math.max(peak, active)
     await new Promise((resolve) => setTimeout(resolve, 80))
-    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data: { classifyWardrobeImage: {
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': new URL(route.request().frame().url()).origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify({ data: { classifyWardrobeImage: {
       category: 'top', categoryLabel: '상의', subcategory: 'shirt', subcategoryLabel: '셔츠',
       suggestedName: '분석한 셔츠', colorName: '화이트', colorDetailName: '화이트', colorHex: '#ffffff', colorRgb: [255, 255, 255],
       colorMode: 'solid', fashionAttributes: null, confidence: 0.9, model: 'e2e-mock', candidates: [],
@@ -687,7 +688,7 @@ test('AI 사용량 제한 응답에는 추가 컷아웃 요청을 보내지 않�
       return
     }
     mockApi.operations.push('ClassifyWardrobeImage')
-    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ errors: [{ message: 'AI 사용 횟수 제한에 도달했어요.', extensions: { code: 'AI_RATE_LIMITED' } }] }) })
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': new URL(route.request().frame().url()).origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify({ errors: [{ message: 'AI 사용 횟수 제한에 도달했어요.', extensions: { code: 'AI_RATE_LIMITED' } }] }) })
   })
   await page.goto('/closet')
   await selectWardrobePhoto(page)

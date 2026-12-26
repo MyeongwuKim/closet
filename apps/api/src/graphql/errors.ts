@@ -26,7 +26,6 @@ export function toGraphQLError(
   return new GraphQLError(fallbackMessage, {
     extensions: {
       code: fallbackCode,
-      cause: error instanceof Error ? error.message : 'Unknown error',
     },
   })
 }

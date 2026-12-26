@@ -86,7 +86,8 @@ for (const width of [390, 1440]) {
     await expect(composer.getByRole('button', { name: /테스트 셔츠.*상의.*아이템 바꾸기/ })).toBeVisible()
     if (width === 390) {
       const quick = composer.getByRole('region', { name: '옷장 빠른 선택' })
-      await expect(quick).toContainText('1개 담김')
+      await expect(composer.getByText('선택한 아이템 1개', { exact: true })).toBeVisible()
+      await expect(quick).not.toContainText(/개 담김|MY CLOSET/)
       await expect(quick.getByRole('button', { name: '테스트 바지 빠르게 담기' })).toBeVisible()
     }
     await page.screenshot({ path: testInfo.outputPath(`closet-composer-${width}.png`), animations: 'disabled' })

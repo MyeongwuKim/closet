@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { graphqlRequest } from '../../../lib/graphql'
 import { queryKeys } from '../../../lib/queryKeys'
-import { clearAccessToken, getAccessToken } from '../../../lib/auth'
+import { clearAccessToken, getAccessToken, withSessionLock } from '../../../lib/auth'
 import { syncNativeAuthSession } from '../../../native-bridge'
 import { useClosetStore } from '../../closet/stores/useClosetStore'
 import { useLookbookStore } from '../../lookbook/stores/useLookbookStore'
@@ -34,12 +34,12 @@ export function useDeleteAccountMutation() {
   const client = useQueryClient()
   return useMutation({
     onMutate: () => ({ token: getAccessToken(), ownerId: client.getQueryData<ViewerProfile>(queryKeys.me)?.id }),
-    mutationFn: async () => {
+    mutationFn: () => withSessionLock(async () => {
       const data = await graphqlRequest<{ deleteMyAccount: boolean }, { confirmation: string }>(
         'mutation DeleteMyAccount($confirmation: String!) { deleteMyAccount(confirmation: $confirmation) }', { confirmation: '회원탈퇴' },
       )
       if (!data.deleteMyAccount) throw new Error('회원탈퇴를 완료하지 못했어요. 다시 시도해주세요.')
-    },
+    }),
     onSuccess: async (_data, _variables, session) => {
       if (getAccessToken() !== session.token) throw new ViewerSessionChangedError()
       await client.cancelQueries()

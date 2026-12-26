@@ -7,6 +7,7 @@ import { SettingsDetailLayout } from '../components/SettingsDetailLayout'
 import { AccountDeletionDialog } from '../components/AccountDeletionDialog'
 import { ViewerSessionChangedError } from '../api/profileQueries'
 import { useUiStore } from '../../../stores/useUiStore'
+import { isLoggedIn } from '../../../lib/auth'
 import './SettingsIdentity.css'
 
 /** 설정 → 계정 관리에서 로그인 정보를 확인한다. 로그아웃과 최종 확인을 거친 서버 회원탈퇴를 제공하며 실패 시 현재 계정을 유지한다. */
@@ -19,10 +20,10 @@ export function AccountSettingsPage() {
   const closeDeletion = useCallback(() => setDeleteOpen(false), [])
   const pushToast = useUiStore(state => state.pushToast)
 
-  /** 서버 응답 실패 때도 기존 로그아웃 훅이 로컬 인증을 정리하므로 로그인 화면으로 이동한다. */
+  /** 로그아웃 응답을 기다리는 동안 다른 탭에서 로그인한 계정은 유지한다. */
   const signOut = async () => {
     await logout.mutateAsync().catch(() => undefined)
-    navigate('/login', { replace: true })
+    if (!isLoggedIn()) navigate('/login', { replace: true })
   }
 
   /** 확인창에서만 서버 탈퇴를 실행한다. 성공은 로그인으로 이동하고 오류는 같은 화면에서 재시도할 수 있게 알린다. */

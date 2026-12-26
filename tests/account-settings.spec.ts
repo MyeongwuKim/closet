@@ -90,6 +90,46 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 test.describe('로그인 화면', () => {
   test.use({ seedMockSession: false })
 
+  for (const destination of ['/plan?view=month&month=2027-02', '/closet?season=spring&q=shirt#results']) {
+    test(`로그인 후 요청한 경로와 검색 조건을 복원한다 ${destination}`, async ({ page, mockApi }) => {
+      void mockApi
+      await page.route('**/graphql', async route => {
+        if (!route.request().postDataJSON().query.includes('mutation TestLogin')) return route.fallback()
+        expect(route.request().postDataJSON().query).not.toContain('accessToken')
+        expect(route.request().headers()['x-closet-web-session']).toMatch(/^web-session:/)
+        await route.fulfill({ json: { data: { testLogin: { viewer: viewer('e2e-user', 175) } } } })
+      })
+      await page.goto(destination)
+      await expect(page).toHaveURL('/login')
+      await page.getByLabel('테스트 ID', { exact: true }).fill('qa_test')
+      await page.getByLabel('비밀번호').fill('fake-password')
+      await page.getByRole('button', { name: '테스트 로그인' }).click()
+      await expect(page).toHaveURL(destination)
+      expect(await page.evaluate(() => localStorage.getItem('closet-test-access-token'))).toMatch(/^web-session:/)
+    })
+  }
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    test(`${viewport.width}px: 로그인에서 새 비밀번호 안내와 시도 제한 오류를 표시한다`, async ({ page, mockApi }, testInfo) => {
+      void mockApi
+      await page.setViewportSize(viewport)
+      const message = '로그인 시도 횟수를 초과했어요. 잠시 후 다시 시도해주세요.'
+      await page.route('**/graphql', async route => {
+        if (!route.request().postDataJSON().query.includes('mutation TestLogin')) return route.fallback()
+        await route.fulfill({ json: { data: null, errors: [{ message, extensions: { code: 'LOGIN_RATE_LIMITED' } }] } })
+      })
+      await page.goto('/login')
+      await expect(page.getByText(/새 비밀번호는 12자 이상/)).toBeVisible()
+      await page.getByLabel('테스트 ID', { exact: true }).fill('qa_test')
+      await page.getByLabel('비밀번호', { exact: true }).fill('1234')
+      await page.getByRole('button', { name: '테스트 로그인' }).click()
+      await expect(page.getByRole('alert')).toHaveText(message)
+      await expect(page).toHaveURL('/login')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await page.screenshot({ path: testInfo.outputPath('login.png'), fullPage: true, animations: 'disabled' })
+    })
+  }
+
   test('로그인 ID는 영문·숫자·점·밑줄·하이픈만 허용하며 브라우저 오류를 내지 않는다', async ({ page, mockApi }) => {
     void mockApi
     await page.goto('/login')
@@ -126,7 +166,7 @@ test('프로필 저장 중 다른 계정으로 로그인해도 늦은 응답이 
     } else if (query.includes('mutation Logout')) data = { logout: true }
     else if (query.includes('mutation TestLogin')) {
       currentViewer = accountB
-      data = { testLogin: { accessToken: 'e2e-account-B-session', viewer: accountB } }
+      data = { testLogin: { viewer: accountB } }
     } else { await route.fallback(); return }
     await route.fulfill({ json: { data } })
   })

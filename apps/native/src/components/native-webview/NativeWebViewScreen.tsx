@@ -10,6 +10,7 @@
 import { wearroomColors } from '../../theme/wearroomTheme'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, SafeAreaView, StyleSheet } from 'react-native'
+import { randomUUID } from 'expo-crypto'
 import WebView from 'react-native-webview'
 import { resolveWebBundle, markResolvedWebBundleReady, rollbackResolvedWebBundle, type ResolvedWebBundle } from '../../webBundle/webBundleLoader'
 import { createWebViewReadyRecoveryController, type WebViewReadyRecoveryController } from '../../webBundle/webViewReadyRecovery'
@@ -19,10 +20,8 @@ import {
   createClosetWebViewBridgeScript,
   handleNativeBridgeMessage,
 } from '../../webview/bridge'
-import {
-  openExternalUrl,
-  shouldKeepUrlInWebView,
-} from '../../webview/bridge/externalLinkBridge'
+import { openExternalUrl } from '../../webview/bridge/externalLinkBridge'
+import { createWebViewSessionScript, isTrustedWebViewOrigin } from '../../webview/bridge/webViewPolicy'
 import { supportsPreviewSubmissionInBackground } from '../../webview/bridge/previewSubmissionBackgroundTask'
 import { supportsWardrobeCutout } from '../../webview/bridge/wardrobeCutoutBridge'
 import { supportsSharedWardrobePhotos, supportsSharedWardrobePhotoInbox } from '../../webview/bridge/sharedWardrobePhotoBridge'
@@ -34,8 +33,6 @@ import { NativeWebViewLoading } from './NativeWebViewLoading'
 
 const FIRST_FRAME_TIMEOUT_MS = 1500
 const FIRST_FRAME_MESSAGE = 'closet:web-first-frame'
-
-const WEB_ACCESS_TOKEN_KEY = 'closet-test-access-token'
 
 interface NativeWebViewScreenProps {
   isSplashHidden: boolean
@@ -74,21 +71,23 @@ export function NativeWebViewScreen({
   const [bundleProgress, setBundleProgress] = useState<WebBundleProgress>(INITIAL_WEB_BUNDLE_PROGRESS)
   const [loadError, setLoadError] = useState<string | null>(null)
   const bundleKey = bundle?.key ?? null
-  const loadKey = (bundleKey ?? 'preparing') + ':' + reloadKey
+  // 세션이 바뀌면 이전 문서와 준비 신호를 버린다. 같은 세션의 번들 재시도는 식별자를 유지한다.
+  const sessionId = useMemo(() => randomUUID(), [accessToken])
+  const loadKey = sessionId + ':' + (bundleKey ?? 'preparing') + ':' + reloadKey
   const currentLoadKey = useRef(loadKey)
   currentLoadKey.current = loadKey
+  // 세션 전환이나 번들 교체 전 시작한 요청은 새 문서에 응답하지 않는다.
+  const responseTarget = useMemo(() => ({
+    get current() {
+      return currentLoadKey.current === loadKey ? webViewRef.current : null
+    },
+  }), [loadKey])
   const injectedScript = useMemo(
-    () => `
-      window.__closetBundleLoadKey = ${JSON.stringify(loadKey)};
-      try {
-        window.localStorage.setItem(
-          ${JSON.stringify(WEB_ACCESS_TOKEN_KEY)},
-          ${JSON.stringify(accessToken)}
-        );
-      } catch (error) {}
-      ${createClosetWebViewBridgeScript(supportsPreviewSubmissionInBackground, supportsWardrobeCutout, supportsSharedWardrobePhotos, supportsSharedWardrobePhotoInbox)}
-    `,
-    [accessToken, loadKey],
+    () => createWebViewSessionScript(
+      loadKey, sessionId,
+      createClosetWebViewBridgeScript(supportsPreviewSubmissionInBackground, supportsWardrobeCutout, supportsSharedWardrobePhotos, supportsSharedWardrobePhotoInbox),
+    ),
+    [sessionId, loadKey],
   )
 
   const flushWebNavigation = useCallback((isActive = AppState.currentState === 'active') => {
@@ -253,7 +252,11 @@ export function NativeWebViewScreen({
           ref={webViewRef}
           source={bundle.source}
           style={styles.webView}
+          // 라이브러리가 미등록 스킴을 OS로 직접 보내지 않도록 모든 이동을 아래 콜백에서 판별한다.
           originWhitelist={['*']}
+          allowFileAccess={false}
+          allowFileAccessFromFileURLs={false}
+          allowUniversalAccessFromFileURLs={false}
           javaScriptEnabled
           domStorageEnabled
           sharedCookiesEnabled
@@ -287,7 +290,7 @@ export function NativeWebViewScreen({
           onContentProcessDidTerminate={() => { if (currentLoadKey.current === loadKey) recoveryRef.current?.handleProcessTerminated(bundle.key) }}
           onRenderProcessGone={() => recoveryRef.current?.handleProcessTerminated(bundle.key)}
           onMessage={(event) => {
-            if (currentLoadKey.current !== loadKey) return
+            if (currentLoadKey.current !== loadKey || !isTrustedWebViewOrigin(event.nativeEvent.url)) return
             try {
               const message = JSON.parse(event.nativeEvent.data)
               if (message.type === FIRST_FRAME_MESSAGE) {
@@ -300,16 +303,16 @@ export function NativeWebViewScreen({
               }
               if (message.type === 'closet:web-app-ready' && message.loadKey !== loadKey) return
             } catch { return }
-            void handleNativeBridgeMessage(event, webViewRef, {
+            void handleNativeBridgeMessage(event, responseTarget, {
               accessToken,
               onWebAppReady: flushPendingNavigation,
               onAuthSessionChange,
             })
           }}
           onShouldStartLoadWithRequest={(request) => {
-            if (shouldKeepUrlInWebView(request.url)) return true
-
-            void openExternalUrl(request.url)
+            if (currentLoadKey.current !== loadKey) return false
+            if (isTrustedWebViewOrigin(request.url)) return true
+            if (request.isTopFrame !== false) void openExternalUrl(request.url).catch(() => undefined)
             return false
           }}
         /> : null}

@@ -91,7 +91,7 @@ function RecommendationHistoryCard({
   )
 }
 
-/** 최근 추천 기록 수에 맞춰 시트 높이를 조정한다. 최대 높이를 넘긴 목록만 내부에서 스크롤하며 카드 선택은 부모의 추천 설명 열기에 맡긴다. */
+/** 기록이 하나 이하이면 내용에 맞추고 여러 개면 목록과 카드 보기의 높이를 유지한다. */
 export function RecommendationHistorySheet({
   entries,
   isLoading,
@@ -131,6 +131,7 @@ export function RecommendationHistorySheet({
     >
       <section
         className="ai-recommendation-sheet ai-recommendation-sheet--history flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-2xl"
+        data-compact={entries.length <= 1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="recommendation-history-title"

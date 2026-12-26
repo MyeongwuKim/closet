@@ -392,6 +392,7 @@ export function ClosetPage() {
           />
         </div>
         <ClosetPageHeader
+          rediscoveryControl={showRediscovery && <WardrobeRediscoveryButton />}
           addButtonRef={addButtonRef}
           analyzingCount={analyzingCount}
           isSearchOpen={isSearchOpen}
@@ -549,7 +550,6 @@ export function ClosetPage() {
         </CatalogScrollRegion>
       </div>
 
-      {showRediscovery && <WardrobeRediscoveryButton />}
 
       {isWardrobeList && focusedItem && filteredItems.some((item) => item.id === focusedItem.id) && <ClosetItemFocus
         items={filteredItems}

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { WardrobeItem } from '@closet/types'
-import { Check, Plus } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { formatSeasonLabels } from '../../../constants/seasons'
 import { closetCategoryLabels } from '../constants'
 import { ClosetItemVisual } from './ClosetItemVisual'
@@ -31,12 +31,12 @@ export function ClosetItemCard({
       <button
         type="button"
         onClick={onToggleSelection}
-        className="group/selection absolute top-1 right-1 z-10 flex size-11 items-center justify-center"
+        className="group/selection absolute top-[4px] right-[4px] z-10 flex size-[44px] items-center justify-center"
         aria-label={`${item.name} ${isSelected ? '선택 해제' : '코디로 선택'}`}
         aria-pressed={isSelected}
       >
-        <span className={`flex size-8 items-center justify-center rounded-full border transition-colors motion-safe:transition-transform motion-safe:group-active/selection:scale-90 ${isSelected ? 'border-accent bg-accent text-white' : 'border-line bg-surface text-muted group-hover/selection:border-accent group-hover/selection:text-accent'}`}>
-          {isSelected ? <Check size={14} /> : <Plus size={14} />}
+        <span className={`flex size-[32px] items-center justify-center rounded-full border transition-colors motion-safe:transition-transform motion-safe:group-active/selection:scale-90 ${isSelected ? 'border-accent bg-accent text-white' : 'border-muted/60 bg-surface group-hover/selection:border-accent'}`}>
+          {isSelected && <Check size={17} strokeWidth={3} aria-hidden="true" />}
         </span>
       </button>
 

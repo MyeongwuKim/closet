@@ -59,9 +59,9 @@ export function NativeLoginScreen({
   const [isLogoLoaded, setIsLogoLoaded] = useState(false)
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null)
   const [isLaunchPresented, setIsLaunchPresented] = useState(true)
-  const [loginId, setLoginId] = useState('native_test')
-  const [password, setPassword] = useState('1234')
-  const [displayName, setDisplayName] = useState('네이티브 테스트')
+  const [loginId, setLoginId] = useState('')
+  const [password, setPassword] = useState('')
+  const [displayName, setDisplayName] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -191,7 +191,7 @@ export function NativeLoginScreen({
                 <View style={styles.testPanel}>
                   <Text style={styles.testPanelTitle}>개발용 빠른 로그인</Text>
                   <Text style={styles.testPanelDescription}>
-                    처음 사용하는 ID는 테스트 계정으로 자동 생성돼요.
+                    신규 가입이 열려 있으면 처음 쓰는 ID로 계정이 만들어져요. 새 비밀번호는 12자 이상 입력해주세요.
                   </Text>
 
                   <TextInput

@@ -1,3 +1,4 @@
+import { trustedWebViewScript } from './webViewPolicy'
 import type {
   NativeBridgeResponse,
   WebViewRef,
@@ -8,11 +9,10 @@ export function postNativeBridgeResponse<T>(
   id: string,
   response: NativeBridgeResponse<T>,
 ) {
-  webViewRef.current?.injectJavaScript(`
+  webViewRef.current?.injectJavaScript(trustedWebViewScript(`
     window.__CLOSET_NATIVE_BRIDGE_RESPONSE__(
       ${JSON.stringify(id)},
       ${JSON.stringify(response)}
     );
-    true;
-  `)
+  `))
 }

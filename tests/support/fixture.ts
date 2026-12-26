@@ -551,12 +551,12 @@ async function installMockRoutes(page: Page, api: MockApi) {
     if (url === mockGraphqlUrl && request.method() === 'POST') {
       try {
         const data = handleGraphql(api, request.postDataJSON() as GraphqlRequest)
-        await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data }) })
+        await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': webOrigin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify({ data }) })
       } catch (error) {
         const graphQLError = error instanceof MockGraphqlError
           ? { message: error.message, extensions: { code: error.code } }
           : { message: String(error) }
-        await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ errors: [graphQLError] }) })
+        await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': webOrigin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify({ errors: [graphQLError] }) })
       }
       return
     }
@@ -583,7 +583,7 @@ export const test = base.extend<Fixtures>({
     page.on('pageerror', (error) => browserErrors.push(`Page error: ${error.message}`))
     if (seedMockSession) {
       await page.addInitScript(() => {
-        window.localStorage.setItem('closet-test-access-token', 'e2e-local-only')
+        window.localStorage.setItem('closet-test-access-token', 'web-session:325ed642-f629-4e55-b7d2-26509d09cdca')
       })
     }
     await installMockRoutes(page, api)

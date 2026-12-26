@@ -10,6 +10,7 @@
 
 import type { OutfitStyle, Season, WearFeeling } from '@prisma/client'
 import { ServiceError } from '../../graphql/errors.js'
+import { assertTextCharacters } from '../../lib/inputText.js'
 import { parseDateOnly, toDateOnly } from '../../lib/date.js'
 import { outfitRepository } from '../outfit/outfit.repository.js'
 import {
@@ -144,6 +145,16 @@ function moveArrayItem<T>(items: T[], fromIndex: number, toIndex: number) {
   if (movedItem === undefined) return items
   nextItems.splice(toIndex, 0, movedItem)
   return nextItems
+}
+
+/** 일정의 직접 입력만 검사한다. 기존 메모는 줄바꿈을 유지하고 빈 값은 삭제한다. */
+function normalizeEntryText(value: string | null | undefined, label: string, maxLength: number, multiline = false) {
+  assertTextCharacters(value, 'INVALID_PLANNER_TEXT', multiline)
+  const text = value?.trim() || null
+  if (text && text.length > maxLength) {
+    throw new ServiceError(`${label} 항목은 ${maxLength}자 이내로 입력해주세요.`, 'INVALID_PLANNER_TEXT')
+  }
+  return text
 }
 
 function parseWeekAndDate(weekStartsOnValue: string, dateValue: string) {
@@ -313,6 +324,9 @@ export const plannerService = {
       input.date,
     )
     const confirmWornAt = plannerWearConfirmation(input.confirmWorn, date)
+    const weatherSummary = normalizeEntryText(input.weatherSummary, '날씨 요약', 500, true)
+    const title = normalizeEntryText(input.title, '일정 제목', 100)
+    const occasion = normalizeEntryText(input.occasion, '일정 메모', 1000, true)
     const outfit = await outfitRepository.findById(userId, input.outfitId)
     if (!outfit) {
       throw new ServiceError('코디를 찾을 수 없어요.', 'OUTFIT_NOT_FOUND')
@@ -331,9 +345,9 @@ export const plannerService = {
       outfitId: outfit.id,
       activeItemsOnly: input.activeItemsOnly ?? false,
       confirmWornAt,
-      title: input.title?.trim() || outfit.name,
-      occasion: input.occasion?.trim() || null,
-      weatherSummary: input.weatherSummary?.trim() || null,
+      title: title || outfit.name,
+      occasion,
+      weatherSummary,
       temperatureC: input.temperatureC,
     })
     if (previousOutfit?.plannerOnly && previousOutfit.id !== updatedWeek?.entries.find((entry) => entry.date.getTime() === date.getTime())?.outfitId) {
@@ -350,6 +364,7 @@ export const plannerService = {
       input.date,
     )
     const confirmWornAt = plannerWearConfirmation(input.confirmWorn, date)
+    const weatherSummary = normalizeEntryText(input.weatherSummary, '날씨 요약', 500, true)
     const currentWeek = await plannerRepository.findWeek(userId, weekStartsOn)
     const previousOutfit = currentWeek?.entries.find(
       (entry) => entry.date.getTime() === date.getTime(),
@@ -374,7 +389,7 @@ export const plannerService = {
       outfitData: outfit,
       confirmWornAt,
       title: outfit.name,
-      weatherSummary: input.weatherSummary?.trim() || null,
+      weatherSummary,
       temperatureC: input.temperatureC,
     })
     if (previousOutfit?.plannerOnly && previousOutfit.id !== updatedWeek?.entries.find((entry) => entry.date.getTime() === date.getTime())?.outfitId) {

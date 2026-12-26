@@ -251,7 +251,6 @@ export function OutfitMatchPanel({ isWardrobeExpanded, onWardrobeExpandedChange 
   const startContent = (
       <section className="flex h-full min-h-0 w-full flex-col bg-canvas">
         <div className="shrink-0 px-5 pt-2">
-          <span className="text-[10px] font-black tracking-[0.12em] text-accent">MY CLOSET</span>
           <h2 className="mt-0.5 text-base font-semibold">첫 아이템을 골라주세요</h2>
           <p className="mt-0.5 text-[11px] text-muted">어떤 옷부터 시작해도 좋아요.</p>
         </div>
@@ -317,7 +316,6 @@ export function OutfitMatchPanel({ isWardrobeExpanded, onWardrobeExpandedChange 
             const category = getOutfitSelectionCategory(item)
             return !selectedIds.includes(item.id) && (step === 'start' || (category !== null && targetOptions.includes(category)))
           })}
-          selectedCount={selectedItems.length}
           onPick={toggleItem}
           onExpand={(category) => {
             if (category) selectCanvasSlot(category)

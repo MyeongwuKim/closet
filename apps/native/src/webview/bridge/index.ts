@@ -6,6 +6,7 @@ import { handleNativeAuthSessionRequest } from './authSessionBridge'
 import { handleNativeCaptureWardrobePhoto } from './cameraBridge'
 import { handleNativeSelectWardrobePhotos } from './wardrobeAlbumBridge'
 import { handleNativeGetSharedWardrobePhotos, handleNativeGetSharedWardrobePhotoInbox, handleNativeGetSharedWardrobePhotoThumbnails, handleNativeAcknowledgeSharedWardrobePhotos } from './sharedWardrobePhotoBridge'
+import { isTrustedWebViewOrigin } from './webViewPolicy'
 import { postNativeBridgeResponse } from './responses'
 import { handleNativeWardrobeCutout } from './wardrobeCutoutBridge'
 import { cancelNativeGraphqlRequest, handleNativeGraphqlRequest } from './graphqlBridge'
@@ -26,7 +27,6 @@ import {
   isNativeGetSharedWardrobePhotoInboxRequest,
   isNativeGetSharedWardrobePhotoThumbnailsRequest,
   isNativeAcknowledgeSharedWardrobePhotosRequest,
-  isTrustedSharedWardrobePhotoOrigin,
   isNativeCurrentLocationRequest,
   isNativeGraphqlRequest,
   isNativeOpenAppSettingsRequest,
@@ -54,6 +54,7 @@ export async function handleNativeBridgeMessage(
   webViewRef: WebViewRef,
   handlers: NativeBridgeHandlers = {},
 ) {
+  if (!isTrustedWebViewOrigin(event.nativeEvent.url)) return
   const request = parseNativeBridgeRequest(event.nativeEvent.data)
   if (!request) return
 
@@ -117,7 +118,6 @@ export async function handleNativeBridgeMessage(
   }
 
   if (isNativeGetSharedWardrobePhotosRequest(request) || isNativeGetSharedWardrobePhotoInboxRequest(request) || isNativeGetSharedWardrobePhotoThumbnailsRequest(request) || isNativeAcknowledgeSharedWardrobePhotosRequest(request)) {
-    if (!isTrustedSharedWardrobePhotoOrigin(event.nativeEvent.url)) return
     if (!handlers.accessToken) {
       postNativeBridgeResponse(webViewRef, request.id, { ok: false, error: '로그인 후 공유 사진을 확인해주세요.' })
       return

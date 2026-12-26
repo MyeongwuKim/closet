@@ -34,7 +34,7 @@ export function RecommendationResultStep({
   onApplied,
 }: RecommendationResultStepProps) {
   return (
-    <section className="flex h-full min-h-0 flex-col gap-2 py-1">
+    <section className="flex h-full min-h-0 flex-col gap-2 py-1 [@media(max-height:620px)]:h-auto">
       <div className="min-h-0 flex-1">
         <TodayOutfitRecommendationResult
           key={`${viewerId}:${date}:${season}:${baseItemId ?? 'all'}`}

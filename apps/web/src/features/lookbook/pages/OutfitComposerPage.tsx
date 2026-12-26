@@ -1,4 +1,5 @@
 import { PreviewCreditSummary } from '../components/PreviewCreditSummary'
+import { useOutfitComposerLeaveGuard } from '../hooks/useOutfitComposerLeaveGuard'
 import { useRestorePreviewJob } from '../hooks/useRestorePreviewJob'
 import {
   useCallback,
@@ -17,6 +18,7 @@ import { MAX_OUTFIT_ITEMS } from '@closet/types'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { outfitStyleOptions } from '../../../constants/styleOptions'
 import { allSeasons } from '../../../constants/seasons'
+import { trapDialogFocus } from '../../../lib/dialogFocus'
 import { useUiStore } from '../../../stores/useUiStore'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { useClosetStore } from '../../closet/stores/useClosetStore'
@@ -72,6 +74,10 @@ import {
 } from '../utils/outfitSelection'
 import type { OutfitWardrobeItem } from '../types'
 import './OutfitComposerPage.css'
+
+function focusLeaveDialog(dialog: HTMLDivElement | null) {
+  dialog?.querySelector('button')?.focus({ preventScroll: true })
+}
 
 function getDefaultOutfitName(
   selectedItems: WardrobeItem[],
@@ -130,7 +136,8 @@ export function OutfitComposerPage() {
   )
   const planDate = readWearHistoryDate(searchParams.get('planDate'), '') || null
   const backPath = getOutfitComposerBackPath(searchParams.get('from') ?? (planDate ? `/plan?view=today&date=${planDate}` : null))
-  const finishPlannerSave = useCallback(() => navigate(backPath, { replace: true }), [backPath, navigate])
+  // 저장된 조합은 편집 화면에 남아 있어도 폐기 확인 없이 복귀한다.
+  const finishPlannerSave = useCallback(() => navigate(backPath, { replace: true, state: { composerSaved: true } }), [backPath, navigate])
   const plannerSave = usePlannerComposerSave(planDate, finishPlannerSave)
   const initializedFromQueryRef = useRef(
     initialItemIds.length === 0 || initialItems.length > 0,
@@ -157,7 +164,6 @@ export function OutfitComposerPage() {
     getDefaultOutfitName(initialItems, outfits.length),
   )
   const [isSavedLookbookOpen, setIsSavedLookbookOpen] = useState(false)
-  const [isExitConfirmOpen, setIsExitConfirmOpen] = useState(false)
   /** 모바일 옷장 시트가 열리면 하단 진행 버튼을 가리고, 보드가 시트 높이만큼 줄어든다. */
   const [isWardrobeExpanded, setIsWardrobeExpanded] = useState(false)
   /** 채운 Look 칸을 다시 열었을 때 새 후보와 맞바꿀 현재 아이템 ID. */
@@ -180,6 +186,10 @@ export function OutfitComposerPage() {
     return [...outfitStyleOptions, ...customStyles]
   }, [outfits])
   const selectedIds = layers.map((layer) => layer.wardrobeItemId)
+  const duplicateOutfit = findDuplicateOutfit(outfits, selectedIds)
+  const existingOutfitPath = !planDate && duplicateOutfit ? createLookbookOutfitPath(duplicateOutfit.id) : undefined
+  const hasDraft = layers.length > 0 && !plannerSave.showCopyPrompt && !plannerSave.isSaving && !createOutfit.isPending
+  const blocker = useOutfitComposerLeaveGuard(hasDraft, existingOutfitPath)
   const selectedItems: OutfitWardrobeItem[] = layers.flatMap(({ wardrobeItemId, slot, isBaseLayer }) => {
     const item = items.find((candidate) => candidate.id === wardrobeItemId)
     if (!item) return []
@@ -239,14 +249,9 @@ export function OutfitComposerPage() {
     dispatch({ type: 'GO_BACK' })
   }, [backPath, changeWardrobeExpanded, isSavedLookbookOpen, isWardrobeExpanded, navigate, shouldReturnToOrigin])
 
-  /** 선택한 옷이 남아 있으면 종료 확인을 띄우고, 빈 Look이면 진입 화면으로 돌아간다. */
   const requestClose = useCallback(() => {
-    if (composerState.layers.length > 0) {
-      setIsExitConfirmOpen(true)
-      return
-    }
     navigate(backPath, { replace: true })
-  }, [backPath, composerState.layers.length, navigate])
+  }, [backPath, navigate])
 
   useEffect(() => {
     if (initializedFromQueryRef.current || items.length === 0) return
@@ -378,8 +383,8 @@ export function OutfitComposerPage() {
           return
         }
         if (plannerSave.isSaving) return
-        if (isExitConfirmOpen) {
-          setIsExitConfirmOpen(false)
+        if (blocker.state === 'blocked') {
+          blocker.reset()
           return
         }
         goBackStep()
@@ -392,9 +397,8 @@ export function OutfitComposerPage() {
       document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [goBackStep, isExitConfirmOpen, plannerSave.showCopyPrompt, plannerSave.isCopying, plannerSave.isSaving, finishPlannerSave])
+  }, [goBackStep, blocker, plannerSave.showCopyPrompt, plannerSave.isCopying, plannerSave.isSaving, finishPlannerSave])
 
-  const duplicateOutfit = findDuplicateOutfit(outfits, selectedIds)
   const duplicateMessage = duplicateOutfit
     ? `같은 옷 조합이 이미 '${duplicateOutfit.name}' 코디로 저장되어 있어요.`
     : null
@@ -693,7 +697,7 @@ export function OutfitComposerPage() {
       return
     }
     pushToast('코디북에 새 코디를 저장했어요.', 'success')
-    navigate('/lookbook', { replace: true })
+    navigate('/lookbook', { replace: true, state: { composerSaved: true } })
   }
 
   const generatePreview = (forceNew = false) => {
@@ -919,7 +923,7 @@ export function OutfitComposerPage() {
 
   return createPortal(
     <OutfitComposerContext.Provider value={composerSession}>
-      <section ref={composerRootRef} className="classification-page-enter fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas" role="dialog" aria-modal="true" aria-label="코디 맞춰보기">
+      <section ref={composerRootRef} inert={blocker.state === 'blocked'} className="classification-page-enter fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas" role="dialog" aria-modal="true" aria-label="코디 맞춰보기">
         <div inert={plannerSave.isSaving || plannerSave.showCopyPrompt}>
           <OutfitComposerHeader onOpenInfo={planDate && !outfitCompletionMessage ? openSaveStep : undefined}
             isInfoDisabled={isWardrobeExpanded || plannerSave.isSaving || plannerSave.showCopyPrompt} />
@@ -945,7 +949,7 @@ export function OutfitComposerPage() {
                 duplicateMessage={planDate ? null : duplicateMessage}
                 completeLabel={planDate ? (plannerSave.isSaving ? '저장 중…' : plannerAddLabel) : undefined}
                 isCompleting={plannerSave.isSaving || plannerSave.showCopyPrompt}
-                existingOutfitPath={!planDate && duplicateOutfit ? createLookbookOutfitPath(duplicateOutfit.id) : undefined}
+                existingOutfitPath={existingOutfitPath}
                 hasAvailableLookbook={Boolean(
                   canUseSavedLookbookPreview ||
                     previewMutation.hasCompletedPreview ||
@@ -993,16 +997,18 @@ export function OutfitComposerPage() {
             onConfirm={() => void plannerSave.saveCopy()}
           />
         )}
-        {isExitConfirmOpen && (
+      </section>
+      {blocker.state === 'blocked' && (
+        <div ref={focusLeaveDialog} onKeyDown={event => trapDialogFocus(event, event.currentTarget)}>
           <ConfirmDialog
             title="코디 만들기를 닫을까요?"
             description="저장하지 않은 아이템 조합은 사라져요."
             confirmLabel="닫기"
-            onCancel={() => setIsExitConfirmOpen(false)}
-            onConfirm={() => navigate(backPath, { replace: true })}
+            onCancel={blocker.reset}
+            onConfirm={blocker.proceed}
           />
-        )}
-      </section>
+        </div>
+      )}
     </OutfitComposerContext.Provider>,
     document.body,
   )

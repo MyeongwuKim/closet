@@ -1,16 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { setTimeout as delay } from 'node:timers/promises'
 import { prisma } from '../prisma.js'
-
-/** db push가 먼저 일반 인덱스를 만들었어도 AI 전용 만료 필드의 TTL로 갱신한다. */
-async function ensureTtlIndex(collection: string, field: string, name: string) {
-  try {
-    await prisma.$runCommandRaw({ createIndexes: collection, indexes: [{ key: { [field]: 1 }, name, expireAfterSeconds: 0 }] })
-  } catch (error) {
-    if (!/IndexOptionsConflict|already exists with different|equivalent index already exists/i.test(String(error))) throw error
-    await prisma.$runCommandRaw({ collMod: collection, index: { keyPattern: { [field]: 1 }, expireAfterSeconds: 0 } })
-  }
-}
+import { ensureTtlIndex } from '../ttlIndex.js'
 
 /** Prisma가 같은 인덱스를 다른 이름으로 생성했으면 재사용한다. 호환되지 않는 설정은 시작 오류로 남긴다. */
 async function ensureQueryIndex(collection: string, key: Record<string, 1 | -1>, name: string) {
