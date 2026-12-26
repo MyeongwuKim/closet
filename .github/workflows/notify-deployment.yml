@@ -35,16 +35,29 @@ jobs:
           fi
 
           case "$RESULT" in
-            success)   label='성공'; icon='🟢'; status='완료'; color=3066993 ;;
-            cancelled) label='취소'; icon='⚪'; status='취소'; color=9807270 ;;
-            failure)   label='실패'; icon='🔴'; status='실패'; color=15158332 ;;
-            *)         label="실패 ($RESULT)"; icon='🔴'; status='실패'; color=15158332 ;;
+            success)   label='성공'; color=3066993 ;;
+            cancelled) label='취소'; color=9807270 ;;
+            failure)   label='실패'; color=15158332 ;;
+            *)         label="실패 ($RESULT)"; color=15158332 ;;
           esac
 
-          # 자동·수동 배포 모두 원본 실행의 커밋을 이벤트 JSON에서 직접 읽는다.
-          payload=$(jq -c --arg title "$icon [$PROJECT] $BRANCH 배포 $status" \
-            --arg label "$label" --argjson color "$color" '
-            (.workflow_run.head_commit.message // ""
+          case "$WORKFLOW" in
+            'Publish web bundle to R2') target='웹 번들' ;;
+            'Publish native update policy to R2') target='네이티브 업데이트 정책' ;;
+            *) target="$WORKFLOW" ;;
+          esac
+
+          # push는 dev 고정이다. 수동 실행은 원본 run-name을 확인하고, 이전 실행의 채널을 브랜치로 추측하지 않는다.
+          payload=$(jq -c --arg target "$target" --arg label "$label" --argjson color "$color" '
+            .workflow_run as $run |
+            (if $run.event == "push" or $run.display_title == ("[dev] " + env.WORKFLOW) then
+               {channel: "dev", title: "[DEV] 개발 환경"}
+             elif $run.display_title == ("[prod] " + env.WORKFLOW) then
+               {channel: "prod", title: "[PROD] 운영 환경"}
+             else
+               {channel: "미확인", title: "[수동]"}
+             end) as $deploy |
+            ($run.head_commit.message // ""
               | (split("\n")[0] // "") | (split("\r")[0] // "")
               | if test("^\\s*$") then "제목 없음"
                 elif length > 1024 then .[:1023] + "…"
@@ -53,15 +66,16 @@ jobs:
             {
               allowed_mentions: {parse: []},
               embeds: [{
-                title: $title,
+                title: "\($deploy.title) \($target) 배포 \($label)",
                 url: env.RUN_URL,
                 color: $color,
                 fields: [
                   {name: "커밋 메시지", value: $subject},
-                  {name: "프로젝트", value: env.PROJECT},
-                  {name: "워크플로", value: env.WORKFLOW},
-                  {name: "브랜치", value: env.BRANCH},
-                  {name: "실행 결과", value: $label}
+                  {name: "프로젝트", value: env.PROJECT, inline: true},
+                  {name: "배포 채널", value: $deploy.channel, inline: true},
+                  {name: "브랜치", value: env.BRANCH, inline: true},
+                  {name: "실행 결과", value: $label},
+                  {name: "실행 상세", value: "[GitHub Actions에서 보기](\(env.RUN_URL))"}
                 ]
               }]
             }' "$GITHUB_EVENT_PATH")

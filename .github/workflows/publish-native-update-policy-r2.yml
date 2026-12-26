@@ -1,4 +1,6 @@
 name: Publish native update policy to R2
+# 수동 실행의 채널을 완료 알림에 전달하고, push 실행은 기본 커밋 제목을 유지한다.
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('[{0}] {1}', inputs.channel, github.workflow) || '' }}
 
 on:
   push:
