@@ -15,8 +15,8 @@ concurrency:
 
 jobs:
   # Production web publication reuses this workflow's success for the exact commit.
-  regression:
-    name: TypeScript, build, and Playwright gate
+  build:
+    name: TypeScript, unit tests, and build
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -58,19 +58,54 @@ jobs:
       - name: Build
         run: pnpm build
 
+  browser:
+    name: Playwright ${{ matrix.shard }}/4
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.20.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Run E2E regression tests
-        run: pnpm test:e2e
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/4
 
       - name: Upload failure report and traces
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-failure-${{ github.run_id }}
+          name: playwright-failure-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           if-no-files-found: warn
           retention-days: 14
+
+  # 기존 검사 이름은 빌드와 모든 브라우저 검사가 끝난 뒤에만 성공한다.
+  regression:
+    name: TypeScript, build, and Playwright gate
+    needs: [build, browser]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require all regression checks
+        run: |
+          test "${{ needs.build.result }}" = success
+          test "${{ needs.browser.result }}" = success

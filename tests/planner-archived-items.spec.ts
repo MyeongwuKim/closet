@@ -7,6 +7,8 @@ const savedImage = cutout('navy')
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`${viewport.width}px: 옷장 삭제 후에도 날짜의 옷·사진·착용 기록을 유지한다`, async ({ page, mockApi }, testInfo) => {
+    // 한 시나리오에서 여러 화면을 새로 열어 저장 전후의 기록을 비교한다.
+    test.setTimeout(60_000)
     await page.setViewportSize(viewport)
     await page.clock.setFixedTime(new Date('2026-11-05T03:00:00Z'))
     mockApi.wardrobeItems = [

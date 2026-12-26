@@ -57,6 +57,9 @@ test('스와이프와 현재 기간 버튼으로 일간·주간·월간을 이�
   await expect(title).toHaveText('08.02')
   await right()
   await expect(title).toHaveText('08.01')
+  // CDP가 연속으로 보내는 스와이프와 새 버튼 탭을 별개의 제스처로 구분한다.
+  await expect(body.locator('[data-position="center"]')).toHaveAttribute('data-date', '2026-08-01')
+  await page.waitForTimeout(350)
   await header.getByRole('button', { name: '오늘' }).tap()
   await expect(title).toHaveText('오늘')
   await expect(header.getByRole('button', { name: '오늘' })).toHaveCount(0)

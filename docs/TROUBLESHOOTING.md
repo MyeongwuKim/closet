@@ -22,6 +22,7 @@
 | iOS 빌드 | [공유 확장 복사 시 빌드 순환 오류](#share-extension-build) | Xcode 시뮬레이터 빌드 |
 | iOS 빌드 | [다른 워크스페이스를 선택해 빌드 실패](#ios-workspace) | 시뮬레이터 설치·Metro |
 | 웹 배포 | [단위 테스트가 실행 전에 종료됨](#unit-test-loader) | 로컬 Node·오프라인 번들 |
+| CI | [웹 회귀 검사가 끝나기 전에 작업이 시간 초과됨](#regression-timeout) | GitHub Actions 실행 기록·Playwright 목록 비교 |
 
 <a name="cloud-run-memory"></a>
 
@@ -597,3 +598,33 @@ MongoDB에서 집계 종류와 식별자의 해시를 문서 키로 사용한다
 - [공유 한도 저장소](../apps/api/src/lib/requestLimits.ts)
 - [두 클라이언트 통합 검사](../apps/api/src/lib/requestLimits.integration.test.ts)
 - [요청 정책 검사](../apps/api/src/graphql/requestPolicy.test.ts)
+
+<a name="regression-timeout"></a>
+
+## 2026-12-26 — 빌드와 웹 회귀 검사가 한 작업의 30분 제한을 공유해 실행이 중단됨
+
+### 문제
+
+GitHub Actions에서 전체 웹 회귀 검사 398건 중 364건의 결과만 기록된 채 작업이 취소됐다. 같은 커밋의 첫 실행에서는 브라우저 검사에만 약 23분이 걸렸다.
+
+### 원인
+
+의존성 설치, 타입 검사, 단위 테스트, 빌드와 브라우저 검사가 같은 작업의 30분 제한을 공유했다. CI에서는 Playwright 워커 한 개가 모든 시나리오를 순서대로 실행했다. 별도로, 여러 페이지를 다시 불러오는 착용 기록 검사는 한 건에 30.7초가 걸려 테스트별 기본 제한도 초과했다.
+
+### 해결
+
+타입 검사와 단위 테스트, 빌드는 한 번만 실행한다. 이 작업이 성공하면 Playwright가 전체 목록을 네 묶음으로 나눠 서로 다른 러너에서 실행한다. 한 묶음에서 실패해도 나머지 검사는 계속하며, 실패 보고서 이름에는 실행 회차와 묶음 번호를 넣는다. 여러 화면의 저장 전후 기록을 비교하는 세 시나리오에만 60초를 허용했다.
+
+### 개선 결과
+
+각 러너는 약 100건을 담당한다. 운영 웹 발행 조건은 그대로 유지해 같은 커밋의 네 묶음이 모두 성공해야 전체 회귀 검사를 통과한다.
+
+### 검증
+
+로컬에서 CI 조건으로 Playwright 목록을 추출했다. 100건, 100건, 99건, 99건을 합친 결과가 전체 398건과 중복·누락 없이 일치했다. 워크플로 YAML과 기존 빌드 단계를 대조했고, 최종 검사는 빌드와 브라우저의 성공·실패·건너뜀 조합 9가지 중 둘 다 성공한 경우에만 통과했다. 시간 초과가 발생한 착용 기록 검사는 로컬 단일 워커에서 390px와 1440px 모두 통과했다. 이 비교로 원격 실행 시간이 얼마나 줄었는지는 알 수 없다.
+
+### 관련 코드
+
+- [변경 전 GitHub Actions 실행](https://github.com/MyeongwuKim/closet/actions/runs/51877404790) · [회귀 검사 워크플로](../.github/workflows/regression.yml)
+- [실행 조건과 워커 수](../playwright.config.ts) · [발행 조건 검사](../scripts/check-regression-status.test.mjs)
+- [착용 기록](../tests/planner-archived-items.spec.ts) · [코디북의 삭제된 옷](../tests/lookbook-archived-items.spec.ts) · [날짜별 코디 보존](../tests/planner-snapshots.spec.ts)

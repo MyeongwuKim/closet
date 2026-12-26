@@ -7,6 +7,8 @@ const savedImage = cutout('navy')
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`${viewport.width}px: 삭제한 옷을 코디북에 남기고 교체해도 과거 플래너는 보존한다`, async ({ page, mockApi }, testInfo) => {
+    // 한 시나리오에서 여러 화면을 새로 열어 저장 전후의 기록을 비교한다.
+    test.setTimeout(60_000)
     await page.setViewportSize(viewport)
     await page.clock.setFixedTime(new Date('2026-11-05T03:00:00Z'))
     mockApi.wardrobeItems = [
