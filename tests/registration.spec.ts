@@ -140,6 +140,100 @@ test('앱의 앨범 버튼은 네이티브 사진 선택기를 열고 고른 사
 test.describe('옷 사진 자르기', () => {
   test.use({ hasTouch: true })
 
+  test('사진이 중앙에 맞춰진 뒤에도 손잡이로 연속해서 자르고 원본 영역을 다시 넓힌다', async ({ page, mockApi }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/closet')
+    const photo = readFileSync('tests/support/mock-shirt.png')
+    await selectWardrobePhoto(page, 1, photo, false)
+    const editor = page.getByRole('dialog', { name: '사진 자르기' })
+    const canvas = editor.locator('[data-crop-canvas]')
+    const handles = editor.getByRole('button', { name: /자르기 손잡이/ })
+    const corner = editor.getByRole('button', { name: '왼쪽 위 자르기 손잡이' })
+    const frame = canvas.locator('[data-crop-frame]')
+    const tab = await page.context().newCDPSession(page)
+    const width = photo.readUInt32BE(16)
+    const height = photo.readUInt32BE(20)
+    let expectedWidth = width
+    let expectedHeight = height
+    const resize = async (dx: number, dy: number) => {
+      const bounds = await corner.boundingBox()
+      if (!bounds) throw new Error('왼쪽 위 손잡이를 찾지 못했어요.')
+      const x = bounds.x + bounds.width / 2
+      const y = bounds.y + bounds.height / 2
+      const before = await frame.boundingBox()
+      const image = await canvas.getByRole('img').boundingBox()
+      if (!before || !image) throw new Error('사진 경계를 찾지 못했어요.')
+      // 매번 달라지는 표시 배율로 드래그한 거리를 원본 픽셀로 환산한다.
+      expectedWidth -= dx * width / image.width
+      expectedHeight -= dy * height / image.height
+      await tab.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      await tab.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y: y + dy }] })
+      if (dx > 0) {
+        await expect.poll(async () => (await frame.boundingBox())?.width).toBeCloseTo(before.width - dx, 0)
+      }
+      await expect(frame).toBeInViewport({ ratio: 0.99 })
+      await tab.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await expect(canvas).toHaveAttribute('data-preview', 'true')
+      await canvas.evaluate(async (element) => {
+        await Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished))
+      })
+      expect(await handles.count()).toBe(8)
+    }
+
+    await resize(62, 70)
+    await resize(42, 48)
+    await page.screenshot({ path: testInfo.outputPath('crop-again.png') })
+    await resize(-12, -36)
+    expect(mockApi.operations).not.toContain('ClassifyWardrobeImage')
+    const request = page.waitForRequest((req) => req.postData()?.includes('mutation ClassifyWardrobeImage') ?? false)
+    await confirmWardrobeCrop(page)
+    const { imageBase64 } = (await request).postDataJSON().variables.input
+    const result = Buffer.from(imageBase64.split(',')[1], 'base64')
+    expect(result.readUInt32BE(16)).toBe(Math.round(expectedWidth))
+    expect(result.readUInt32BE(20)).toBe(Math.round(expectedHeight))
+  })
+
+  test('사진이 중앙으로 이동하는 도중 옆 손잡이를 다시 잡아도 위치가 튀지 않는다', async ({ page, mockApi }) => {
+    mockApi.wardrobeItems = []
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/closet')
+    await selectWardrobePhoto(page, 1, readFileSync('tests/support/mock-shirt.png'), false)
+    const canvas = page.locator('[data-crop-canvas]')
+    const handle = canvas.getByRole('button', { name: '오른쪽 자르기 손잡이', exact: true })
+    const origin = await handle.boundingBox()
+    if (!origin) throw new Error('오른쪽 손잡이를 찾지 못했어요.')
+    const x = origin.x + origin.width / 2
+    const y = origin.y + origin.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - 120, y, { steps: 4 })
+    // 화면 전환의 같은 지점에서 다시 잡도록 브라우저의 실제 전환을 잠시 멈춘다.
+    await canvas.evaluate((element) => {
+      element.addEventListener('transitionrun', () => {
+        for (const effect of element.getAnimations({ subtree: true })) {
+          effect.pause()
+          effect.currentTime = 90
+        }
+      }, { once: true })
+    })
+    await page.mouse.up()
+    await expect(canvas).toHaveAttribute('data-preview', 'true')
+    await expect.poll(() => canvas.evaluate((element) =>
+      element.getAnimations({ subtree: true }).some((effect) => effect.playState === 'paused'),
+    )).toBe(true)
+    const moving = await handle.boundingBox()
+    if (!moving) throw new Error('이동 중인 손잡이를 찾지 못했어요.')
+    await page.mouse.move(moving.x + moving.width / 2, y)
+    await page.mouse.down()
+    await expect(canvas).toHaveAttribute('data-preview', 'false')
+    expect((await handle.boundingBox())?.x).toBeCloseTo(moving.x, 0)
+    await page.mouse.move(moving.x + moving.width / 2 + 30, y, { steps: 3 })
+    expect((await handle.boundingBox())?.x).toBeCloseTo(moving.x + 30, 0)
+    await page.mouse.up()
+  })
+
   test('잘린 사진을 미리본 뒤 초기화하면 사진과 자르기 박스가 함께 원래 크기로 돌아온다', async ({ page, mockApi }) => {
     mockApi.wardrobeItems = []
     await page.setViewportSize({ width: 390, height: 844 })

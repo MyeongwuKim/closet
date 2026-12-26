@@ -6,7 +6,7 @@
 
 옷장 항목은 원본 이미지와 표시용 이미지를 구분한다. 분석 결과 확인 단계의 브라우저 object URL과 서버의 영속 이미지 자산은 별개다. 임시 URL 정리는 Store와 AppLayout 종료 경로에 있다.
 
-[WardrobePhotoCropDialog.tsx](../../apps/web/src/features/closet/components/WardrobePhotoCropDialog.tsx)는 웹과 앱에서 선택한 사진을 전체 화면으로 보여준다. 사진별 자르기 범위를 드래그·핀치로 조정하며, 손잡이를 놓으면 약 0.9초 뒤 선택 영역을 중앙에 맞춘다. ‘이대로 분석’을 누르면 자른 영역만 브라우저에서 변환한다. 범위를 바꾸지 않은 파일은 그대로 사용한다.
+[WardrobePhotoCropDialog.tsx](../../apps/web/src/features/closet/components/WardrobePhotoCropDialog.tsx)는 웹과 앱에서 선택한 사진을 전체 화면으로 보여준다. 사진별 자르기 범위를 드래그·핀치로 조정하며, 손잡이를 놓으면 약 0.9초 뒤 선택 영역을 중앙에 맞춘다. [WardrobeCropCanvas.tsx](../../apps/web/src/features/closet/components/WardrobeCropCanvas.tsx)는 중앙에 맞추는 동안과 그 이후에도 손잡이를 유지한다. 원본 안에서 범위를 바로 줄이거나 넓힐 수 있고 ‘범위 다시 조정’으로 원본 전체를 볼 수 있다. ‘이대로 분석’을 누르면 마지막 선택 영역만 브라우저에서 변환한다. 범위를 바꾸지 않은 파일은 그대로 사용한다.
 
 [useWardrobeImageAnalysis.ts](../../apps/web/src/features/closet/hooks/useWardrobeImageAnalysis.ts)는 확인한 사진을 같은 세션에서 한 장씩 분류해 편집 전 원본과 함께 확인 대기열에 넣는다. 지원되는 iOS에서는 등록 확인 화면에서 선택 영역의 배경을 제거할 수 있다. 자르기 또는 배경 제거를 적용했으면 표시 사진과 원본을 별도 자산으로 저장하고, 편집하지 않았으면 하나의 자산을 두 필드에서 사용한다. 룩북 생성은 원본 URL을 우선 사용하고 이전 등록에 원본이 없으면 표시 사진을 사용한다. 일시 분류 실패는 옷장 팝업에서 다시 시도하거나 제외할 수 있다. 로그아웃·계정 변경 시 요청을 중단하고 임시 사진을 정리한다.
 

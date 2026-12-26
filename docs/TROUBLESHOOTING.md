@@ -11,6 +11,7 @@
 | 플래너 | [새로고침하면 보고 있던 주가 바뀜](#planner-week) | Playwright·모의 API |
 | 플래너 | [일부 실패 시 이미 저장한 날짜를 다시 전송할 위험](#weekly-partial-save) | Playwright·모의 API |
 | 옷 등록 | [사진 분석 도중 서버가 종료됨](#cloud-run-memory) | Cloud Run 메모리 기록·로컬 측정 |
+| 옷 등록 | [사진을 한 번 자르면 손잡이가 사라짐](#crop-handles) | Playwright 터치·마우스, 좌표 단위 검사 |
 | 옷장·코디북 | [목록의 첫 사진이 늦게 표시됨](#catalog-images) | 로컬 HTTPS 재생·Chromium |
 | AI 추천 | [체감 8°C에 중간 옷을 과하게 추천함](#outfit-warmth) | 개발 계정·당시 실제 AI 호출 |
 | AI 추천 | [정상 응답을 모델 전환 검사에서 실패로 판정](#model-contract) | 모의 검사·당시 실제 AI 호출 |
@@ -23,6 +24,34 @@
 | iOS 빌드 | [다른 워크스페이스를 선택해 빌드 실패](#ios-workspace) | 시뮬레이터 설치·Metro |
 | 웹 배포 | [단위 테스트가 실행 전에 종료됨](#unit-test-loader) | 로컬 Node·오프라인 번들 |
 | CI | [웹 회귀 검사가 끝나기 전에 작업이 시간 초과됨](#regression-timeout) | GitHub Actions 실행 기록·Playwright 목록 비교 |
+
+<a name="crop-handles"></a>
+
+## 2026-12-26 — 옷 사진이 중앙에 맞춰진 뒤 자르기 손잡이가 사라짐
+
+### 문제
+
+옷 사진의 모서리를 당기고 잠시 기다리면 손잡이가 사라졌다. 다시 자르려면 ‘범위 다시 조정’을 눌러 원본 전체로 돌아가야 했다.
+
+### 원인
+
+손을 놓고 0.9초 뒤 미리보기로 바뀌면 편집 화면에서 손잡이 8개를 모두 제거했다. 손잡이만 계속 표시해도 문제가 남았다. 미리보기에서는 사진을 미는 방향과 반대로 원본의 선택 좌표를 옮겼고, 움직일 때마다 선택 영역을 화면에 맞췄다. 이 계산을 손잡이에도 적용하면 안으로 42px을 당겨도 화면의 선택 폭이 318px로 고정됐다.
+
+### 해결
+
+사진을 미는 동작과 경계를 조정하는 동작을 분리했다. 손잡이를 잡으면 그 순간 화면에 표시된 사진의 크기와 위치로 드래그 거리를 원본 좌표로 변환한다. 영역을 넓혀 손잡이가 화면 밖으로 나갈 때만 표시 배율과 위치를 보정한다.
+
+### 개선 결과
+
+사진이 중앙으로 이동하는 도중에도 같은 손잡이를 다시 잡을 수 있다. 여러 번 조정해도 원본을 유지하고 분석을 요청한 시점에만 마지막 범위를 이미지로 변환한다.
+
+### 검증
+
+수정 전 모바일 터치 테스트에서 첫 자르기 뒤 손잡이가 0개로 줄어드는 현상을 두 번 재현했다. 수정 후 Playwright Chromium에서 두 번 줄였다가 넓힌 영역과 모의 분석 요청의 PNG 크기가 일치했다. 데스크톱에서 이동 중인 옆 손잡이를 다시 잡을 때의 위치와 네 모서리 확장 시 화면 경계 계산도 확인했다. 실제 iPhone에서는 확인하지 않았다.
+
+### 관련 코드
+
+[편집 화면](../apps/web/src/features/closet/components/WardrobeCropCanvas.tsx) · [제스처 처리](../apps/web/src/features/closet/hooks/useWardrobeCropGesture.ts) · [좌표 계산](../apps/web/src/features/closet/utils/wardrobePhotoCrop.ts) · [좌표 테스트](../apps/web/tests/wardrobePhotoCrop.test.ts) · [등록 화면 테스트](../tests/registration.spec.ts)
 
 <a name="cloud-run-memory"></a>
 

@@ -59,6 +59,20 @@ export function fitPhoto(viewport: PhotoSize, source: PhotoSize, crop: PhotoCrop
   return { width, height, x: (viewport.width - width * crop.width) / 2 - width * crop.x, y: (viewport.height - height * crop.height) / 2 - height * crop.y }
 }
 
+/** 안으로 자를 때는 사진을 고정하고, 원본 쪽으로 넓힐 때는 경계가 화면을 넘어가는 만큼만 축소·이동한다. */
+export function keepCropInView(viewport: PhotoSize, photo: PhotoCrop, crop: PhotoCrop): PhotoCrop {
+  const scale = Math.min(1, viewport.width / (photo.width * crop.width), viewport.height / (photo.height * crop.height))
+  const width = photo.width * scale
+  const height = photo.height * scale
+  const x = (photo.x - viewport.width / 2) * scale + viewport.width / 2
+  const y = (photo.y - viewport.height / 2) * scale + viewport.height / 2
+  return {
+    width, height,
+    x: clamp(x, -crop.x * width, viewport.width - (crop.x + crop.width) * width),
+    y: clamp(y, -crop.y * height, viewport.height - (crop.y + crop.height) * height),
+  }
+}
+
 /** 자르지 않은 파일은 재인코딩하지 않는다. 편집된 파일은 분석과 표시용으로 만들고 원본은 별도로 넘긴다. */
 export async function prepareWardrobePhoto(file: File, crop: PhotoCrop, signal: AbortSignal): Promise<PreparedWardrobePhoto> {
   signal.throwIfAborted()
