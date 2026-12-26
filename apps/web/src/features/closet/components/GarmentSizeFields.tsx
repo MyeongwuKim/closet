@@ -27,10 +27,6 @@ export function GarmentSizeFields({
 
   if (!supportsGarmentSizing(category)) return null
 
-  const fields = getGarmentMeasurementFields(category)
-  const updateField = (key: keyof GarmentSizeFormValue, nextValue: string) =>
-    onChange({ ...value, [key]: nextValue })
-
   return (
     <fieldset
       aria-labelledby={titleId}
@@ -101,50 +97,12 @@ export function GarmentSizeFields({
               isManualInputOpen ? 'translate-y-0' : '-translate-y-2'
             }`}
           >
-            <label className="block text-xs font-bold text-muted">
-              표기 사이즈
-              <input
-                type="text"
-                value={value.sizeLabel}
-                disabled={!isManualInputOpen}
-                onChange={(event) =>
-                  updateField('sizeLabel', event.target.value)
-                }
-                placeholder="예: M, 95, 28"
-                maxLength={20}
-                className="mt-2 h-11 w-full rounded-xl border border-line bg-white px-3 text-sm font-bold text-ink outline-none focus:border-accent"
-              />
-            </label>
-
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              {fields.map((field) => (
-                <label
-                  className="block text-xs font-bold text-muted"
-                  key={field.key}
-                >
-                  {field.label}
-                  <span className="relative mt-2 block">
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min="0.1"
-                      max="300"
-                      step="any"
-                      value={value[field.key]}
-                      disabled={!isManualInputOpen}
-                      onChange={(event) =>
-                        updateField(field.key, event.target.value)
-                      }
-                      placeholder="선택"
-                      className="h-11 w-full rounded-xl border border-line bg-white px-3 pr-9 text-sm font-bold text-ink outline-none focus:border-accent"
-                    />
-                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[11px] font-normal text-muted">
-                      cm
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
+            <GarmentSizeInputs
+              category={category}
+              value={value}
+              onChange={onChange}
+              disabled={!isManualInputOpen}
+            />
 
             <p className="mt-3 text-[11px] leading-5 text-muted">
               AI 분석값은 저장하기 전에 한 번 확인해주세요.
@@ -153,5 +111,68 @@ export function GarmentSizeFields({
         </div>
       </div>
     </fieldset>
+  )
+}
+
+/** 옷 등록과 수정에서 표기 사이즈는 그대로 받고, 현재 옷 종류에 해당하는 실측만 cm 단위로 입력받는다. */
+export function GarmentSizeInputs({
+  category,
+  value,
+  onChange,
+  disabled = false,
+}: GarmentSizeFieldsProps & { disabled?: boolean }) {
+  if (!supportsGarmentSizing(category)) return null
+
+  const fields = getGarmentMeasurementFields(category)
+  const updateField = (key: keyof GarmentSizeFormValue, nextValue: string) =>
+    onChange({ ...value, [key]: nextValue })
+
+  return (
+    <>
+      <label className="block text-xs font-bold text-muted">
+        표기 사이즈
+        <input
+          type="text"
+          value={value.sizeLabel}
+          disabled={disabled}
+          onChange={(event) =>
+            updateField('sizeLabel', event.target.value)
+          }
+          placeholder="예: 0, EU 48, FREE"
+          maxLength={20}
+          className="mt-2 h-11 w-full rounded-xl border border-line bg-white px-3 text-sm font-bold text-ink outline-none focus:border-accent"
+        />
+      </label>
+
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {fields.map((field) => (
+          <label
+            className="block text-xs font-bold text-muted"
+            key={field.key}
+          >
+            {field.label}
+            <span className="relative mt-2 block">
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0.1"
+                max="300"
+                step="any"
+                value={value[field.key]}
+                disabled={disabled}
+                onChange={(event) =>
+                  updateField(field.key, event.target.value)
+                }
+                placeholder="선택"
+                className="h-11 w-full rounded-xl border border-line bg-white px-3 pr-9 text-sm font-bold text-ink outline-none focus:border-accent"
+              />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[11px] font-normal text-muted">
+                cm
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </>
   )
 }

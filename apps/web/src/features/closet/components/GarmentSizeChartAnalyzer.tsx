@@ -29,6 +29,8 @@ interface GarmentSizeChartAnalyzerProps {
   category: ClothingCategory
   value: GarmentSizeFormValue
   onChange: (value: GarmentSizeFormValue) => void
+  /** 등록 시트에서는 별도 팝업을 띄우지 않고, 찾은 표기와 실측을 시트에 전달한다. */
+  onRows?: (rows: AnalyzedGarmentSizeRow[]) => void
 }
 
 function normalizeSizeLabel(value: string) {
@@ -57,6 +59,7 @@ export function GarmentSizeChartAnalyzer({
   category,
   value,
   onChange,
+  onRows,
 }: GarmentSizeChartAnalyzerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const dragDepthRef = useRef(0)
@@ -113,15 +116,17 @@ export function GarmentSizeChartAnalyzer({
         file,
         category,
       })
-      setAnalysis(nextAnalysis)
-      setSelectedRowIndex(
-        findInitialRowIndex(nextAnalysis.rows, value.sizeLabel),
-      )
       if (nextAnalysis.rows.length === 0) {
         setErrorMessage(
           '사이즈 행을 찾지 못했어요. 표가 선명하게 보이는 이미지를 다시 올려주세요.',
         )
+      } else if (onRows) {
+        onRows(nextAnalysis.rows)
       } else {
+        setAnalysis(nextAnalysis)
+        setSelectedRowIndex(
+          findInitialRowIndex(nextAnalysis.rows, value.sizeLabel),
+        )
         setIsResultOpen(true)
       }
     } catch (error) {
@@ -201,7 +206,7 @@ export function GarmentSizeChartAnalyzer({
   }
 
   return (
-    <div className="mt-4">
+    <div className={onRows ? undefined : 'mt-4'}>
       <input
         ref={fileInputRef}
         type="file"
@@ -267,7 +272,7 @@ export function GarmentSizeChartAnalyzer({
                 ? '사이즈표 분석 중…'
                 : '사이즈표 사진 올리기'}
             </span>
-            <span className="mt-1 block whitespace-nowrap text-xs leading-5 text-muted">
+            <span className="mt-1 block text-xs leading-5 text-muted">
               {analysisMutation.isPending
                 ? '사이즈와 치수를 찾고 있어요.'
                 : isDragging

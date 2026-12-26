@@ -20,7 +20,7 @@ ZIP → 버전별 manifest → latest manifest 순서로 업로드한다. 이후
 
 main에 push하면 [발행 검사](../../.github/workflows/check-release.yml)가 웹 번들 게시·버전 결정과 네이티브 정책 테스트를 실행하고 dev/prod 정책 JSON을 검증한다. 이 검사에서는 R2에 게시하지 않는다.
 
-[Discord 알림](../../.github/workflows/notify-deployment.yml)은 기본 브랜치에서 develop·main의 웹 번들 및 네이티브 정책 발행 완료 이벤트를 받는다. 각 발행 워크플로의 최종 결과를 실행당 한 번 전송한다. 발행 워크플로의 이름을 변경할 때는 알림의 `workflow_run.workflows`도 함께 수정한다. 저장소 Actions Secret `DISCORD_WEBHOOK_URL`이 없으면 알림을 건너뛴다. 알림 실패는 배포 결과에 영향을 주지 않는다.
+[Discord 알림](../../.github/workflows/notify-deployment.yml)은 기본 브랜치에서 develop·main의 웹 번들 및 네이티브 정책 발행 완료 이벤트를 받는다. 각 발행 워크플로의 최종 결과를 실행당 한 번 전송한다. 자동·수동 배포 모두 원본 `workflow_run`의 `head_branch`와 `head_commit.message` 첫 줄을 사용한다. 발행 워크플로의 이름을 변경할 때는 알림의 `workflow_run.workflows`도 함께 수정한다. 저장소 Actions Secret `DISCORD_WEBHOOK_URL`이 없으면 알림을 건너뛴다. 알림 실패는 배포 결과에 영향을 주지 않는다.
 
 [웹 발행 workflow](../../.github/workflows/publish-web-bundle-r2.yml)는 develop의 웹·공용 타입·생성기·버전·발행 설정 변경 시 dev를 발행한다. prod는 자동 발행하지 않는다. GitHub Actions의 **Publish web bundle to R2 → Run workflow**에서 채널·선택적 웹 버전을 지정한다. 수동 실행 workflow는 GitHub 기본 브랜치에도 파일이 있어야 목록에 표시된다. dev는 공용 타입·웹 단위·발행 스크립트·번들 로더 검사 후 웹 번들 빌드·네이티브 타입·번들 핵심 E2E를 거쳐 배포한다. API 전체 검사와 250개 전체 화면 E2E를 선행하지 않는다.
 

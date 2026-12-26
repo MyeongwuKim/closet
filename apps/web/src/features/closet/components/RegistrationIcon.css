@@ -1,0 +1,90 @@
+.registration-seasons {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-inline: -4px;
+}
+
+.registration-seasons button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding-block: 2px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+
+.registration-season-mark,
+.registration-season-check {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.registration-season-mark {
+  position: relative;
+  width: 44px;
+  height: 44px;
+}
+
+.registration-seasons button[aria-pressed="true"] {
+  color: var(--color-brand-secondary-ink);
+  font-weight: 700;
+}
+
+.registration-seasons button[aria-pressed="true"] .registration-season-mark {
+  background: #f7e5d7;
+  box-shadow: inset 0 0 0 1.5px #ac5e48;
+}
+
+.registration-season-check {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 17px;
+  height: 17px;
+  background: var(--color-brand-secondary-ink);
+  color: var(--color-surface);
+}
+
+@media (hover: hover) {
+  .registration-seasons button:hover .registration-season-mark {
+    background: var(--color-sage);
+  }
+}
+
+@media (max-height: 742px) {
+  .registration-seasons button { gap: 3px; }
+  .registration-season-mark { width: 38px; height: 38px; }
+}
+
+.registration-icon {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  pointer-events: none;
+}
+
+.registration-icon-effects {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  overflow: visible;
+}
+
+.registration-icon-effects > * {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .registration-icon-effects { display: none; }
+}

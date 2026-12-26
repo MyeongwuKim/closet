@@ -179,9 +179,18 @@ export function SimilarWardrobeItems({
   const hasMatches = matches.length > 0
   const statusCopy = catalog.status === 'ready' ? null : comparisonStatusCopy[catalog.status]
 
+  if (catalog.status === 'ready' && !hasMatches) {
+    return (
+      <p role="status" className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted">
+        <CircleCheck size={15} className="text-success" aria-hidden="true" />
+        겹치는 옷은 없어요
+      </p>
+    )
+  }
+
   return (
     <section
-      className="min-w-0 rounded-2xl border border-line bg-surface p-4"
+      className="mt-4 min-w-0 rounded-2xl border border-line bg-surface p-4"
       aria-labelledby="similar-wardrobe-title"
     >
       <div className="flex items-start gap-3">
@@ -190,12 +199,10 @@ export function SimilarWardrobeItems({
         </span>
         <div className="min-w-0" role={catalog.status === 'error' ? 'alert' : 'status'}>
           <h4 id="similar-wardrobe-title" className="text-sm font-black">
-            {statusCopy?.title ?? (hasMatches ? '잠깐만요!' : '겹치는 옷은 없어요')}
+            {statusCopy?.title ?? '잠깐만요!'}
           </h4>
           <p className="mt-1 text-xs leading-5 text-muted">
-            {statusCopy?.description ?? (hasMatches
-              ? '옷장의 대표색과 형태를 비교했어요.'
-              : `색상이나 형태가 겹치는 ${subcategory}는 찾지 못했어요.`)}
+            {statusCopy?.description ?? '옷장의 대표색과 형태를 비교했어요.'}
           </p>
         </div>
       </div>
@@ -230,13 +237,6 @@ export function SimilarWardrobeItems({
             ))}
           </div>
         </>
-      )}
-
-      {catalog.status === 'ready' && !hasMatches && (
-        <p className="mt-4 flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-xs font-bold text-muted">
-          <CircleCheck size={16} className="text-success" aria-hidden="true" />
-          안심하고 옷장에 담아도 좋아요.
-        </p>
       )}
 
       {detailItem && (

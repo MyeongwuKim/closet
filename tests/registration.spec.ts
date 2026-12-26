@@ -260,6 +260,123 @@ test.describe('옷 사진 자르기', () => {
   })
 })
 
+test('사이즈표에 있는 표기만 고르고 시트의 수정과 취소를 구분한다', async ({ page, mockApi }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockRegistrationAnalysis(page, {})
+  const rows = [
+    { sizeLabel: '0', shoulderWidthCm: 42 },
+    { sizeLabel: '00', shoulderWidthCm: 40 },
+    { sizeLabel: 'EU 48', chestWidthCm: 55 },
+    { sizeLabel: '32/34', totalLengthCm: 73 },
+    { sizeLabel: '00', shoulderWidthCm: 41 },
+  ]
+  await page.route('**/graphql', async (route) => {
+    if (!route.request().postDataJSON().query.includes('mutation AnalyzeGarmentSizeChart')) return route.fallback()
+    await route.fulfill({ json: { data: { analyzeGarmentSizeChart: { rows, notes: [], model: 'mock' } } } })
+  })
+  await page.goto('/closet')
+  await selectWardrobePhoto(page)
+  const result = page.getByRole('dialog', { name: 'AI 분석 결과' })
+  const trigger = result.getByRole('button', { name: /사이즈 정보/ })
+  await trigger.click()
+  const sheet = page.getByRole('dialog', { name: '사이즈 정보' })
+  await expect(sheet.getByRole('radio')).toHaveCount(0)
+  await sheet.getByLabel('사이즈표 이미지 선택').setInputFiles({ name: 'chart.png', mimeType: 'image/png', buffer: onePixelPng })
+  await expect(sheet.getByRole('radio')).toHaveText(rows.map((row) => row.sizeLabel))
+  await sheet.getByRole('radio', { name: '0', exact: true }).click()
+  await sheet.getByRole('button', { name: '0 적용' }).click()
+  await expect(trigger).toContainText('어깨너비 42')
+  await trigger.click()
+  await sheet.getByRole('radio', { name: 'EU 48' }).click()
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await expect(trigger).toContainText('어깨너비 42')
+  await trigger.click()
+  await sheet.getByRole('radio', { name: '00', exact: true }).last().click()
+  await sheet.getByRole('button', { name: '00 적용' }).click()
+  await expect(trigger).toContainText('어깨너비 41')
+  await trigger.click()
+  await expect(sheet.getByRole('radio', { name: '00', exact: true }).last()).toBeChecked()
+  await sheet.getByLabel('표기 사이즈').fill('EU 48')
+  await sheet.getByRole('button', { name: '사이즈 적용' }).click()
+  await trigger.click()
+  await expect(sheet.getByRole('radio', { checked: true })).toHaveCount(0)
+  await sheet.getByRole('radio', { name: 'EU 48' }).click()
+  await sheet.getByRole('button', { name: 'EU 48 적용' }).click()
+  await result.getByRole('button', { name: '겨울', exact: true }).click()
+  await result.getByRole('button', { name: '옷장에 추가' }).click()
+  await expect(result).toHaveCount(0)
+  expect(mockApi.wardrobeItems[0]).toMatchObject({ sizeLabel: 'EU 48', shoulderWidthCm: null, chestWidthCm: 55 })
+})
+
+test('계절 선택 시에만 효과를 시작하고 상세 정보 시트의 입력을 등록에 반영한다', async ({ page, mockApi }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await mockRegistrationAnalysis(page, {})
+  await page.goto('/closet')
+  await selectWardrobePhoto(page)
+  const result = page.getByRole('dialog', { name: 'AI 분석 결과' })
+  for (const season of ['여름', '겨울']) {
+    const button = result.getByRole('button', { name: season, exact: true })
+    // 같은 프레임 안에서 눌러 짧은 효과가 끝날 때까지의 시간에 의존하지 않는다.
+    const counts = await button.evaluate((element: HTMLButtonElement) => {
+      const count = () => element.getAnimations({ subtree: true }).length
+      const before = count()
+      element.click()
+      return [before, count()]
+    })
+    expect(counts[0]).toBe(0)
+    expect(counts[1]).toBeGreaterThan(1)
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+  }
+  for (const [key, value] of [['브랜드', 'Studio'], ['보관 위치', '첫 번째 서랍'], ['태그', '출근']]) {
+    await result.getByRole('button', { name: key + ' 추가' }).click()
+    const sheet = page.getByRole('dialog', { name: key, exact: true })
+    await sheet.getByRole('textbox').fill(value)
+    await sheet.getByRole('button', { name: '적용하기' }).click()
+    await expect(result.getByRole('button', { name: key + ' ' + value })).toBeVisible()
+  }
+  await result.getByRole('button', { name: '옷장에 추가' }).click()
+  await expect(result).toHaveCount(0)
+  expect(mockApi.wardrobeItems[0]).toMatchObject({
+    brandName: 'Studio', storageLocation: '첫 번째 서랍', tags: ['출근'], seasons: ['summer', 'winter'],
+  })
+})
+
+test('등록 아이콘에서 소재와 계절을 바꾸고 사이즈를 직접 입력한다', async ({ page, mockApi }) => {
+  await page.setViewportSize({ width: 320, height: 660 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockRegistrationAnalysis(page, {})
+  await page.goto('/closet')
+  await selectWardrobePhoto(page)
+  const result = page.getByRole('dialog', { name: 'AI 분석 결과' })
+  const material = result.getByRole('button', { name: '소재 면' })
+  await expect(material).toBeInViewport()
+  await material.click()
+  await page.getByRole('dialog', { name: '소재 선택' }).getByRole('button', { name: '리넨' }).click()
+  await expect(result.getByRole('button', { name: '소재 리넨' })).toBeVisible()
+  await result.getByRole('button', { name: /사이즈 정보/ }).click()
+  const sheet = page.getByRole('dialog', { name: '사이즈 정보' })
+  await sheet.getByRole('button', { name: '직접 입력하기' }).click()
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(result).toBeVisible()
+  await result.getByRole('button', { name: /사이즈 정보/ }).click()
+  await sheet.getByRole('button', { name: '직접 입력하기' }).click()
+  await sheet.getByLabel('표기 사이즈').fill('FREE')
+  await sheet.getByRole('button', { name: '사이즈 적용' }).click()
+  await result.getByRole('button', { name: '사계절' }).click()
+  await result.getByRole('button', { name: '겨울', exact: true }).click()
+  await expect(result.locator('.registration-seasons').evaluate((element) => element.getAnimations({ subtree: true }).length)).resolves.toBe(0)
+  await result.getByRole('button', { name: '옷장에 추가' }).click()
+  await expect(result).toHaveCount(0)
+  expect(mockApi.wardrobeItems[0]).toMatchObject({
+    sizeLabel: 'FREE', seasons: ['spring', 'summer', 'autumn'],
+    fashionAttributes: { material: 'linen', warmth: 'medium' },
+  })
+})
+
 test('사진 분석 결과를 확인해 옷을 등록하고 새로고침 후에도 조회한다', async ({ page, mockApi }) => {
   mockApi.wardrobeItems = []
   await page.route('**/graphql', async (route) => {

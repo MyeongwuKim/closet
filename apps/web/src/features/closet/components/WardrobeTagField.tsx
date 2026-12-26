@@ -15,6 +15,8 @@ interface WardrobeTagFieldProps {
   suggestions?: string[]
   onChange: (tags: string[]) => void
   defaultOpen?: boolean
+  /** 등록 시트에서는 접기 버튼 없이 열고, 아직 추가하지 않은 입력값도 검증 후 함께 적용한다. */
+  onApply?: (tags: string[]) => void
 }
 
 export function WardrobeTagField({
@@ -22,6 +24,7 @@ export function WardrobeTagField({
   suggestions = [],
   onChange,
   defaultOpen = false,
+  onApply,
 }: WardrobeTagFieldProps) {
   const inputId = useId()
   const [isOpen, setIsOpen] = useState(defaultOpen)
@@ -44,7 +47,7 @@ export function WardrobeTagField({
       .slice(0, 8)
   }, [suggestions, value])
 
-  const addTag = (rawValue: string) => {
+  const addTag = (rawValue: string, accept = onChange) => {
     const nextTag = normalizeWardrobeTag(rawValue)
     if (!nextTag) return
     if (nextTag.length > MAX_TAG_LENGTH) {
@@ -66,7 +69,7 @@ export function WardrobeTagField({
       return
     }
 
-    onChange([...value, nextTag])
+    accept([...value, nextTag])
     setInputValue('')
     setErrorMessage('')
   }
@@ -78,9 +81,10 @@ export function WardrobeTagField({
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+    <section className={onApply ? undefined : 'overflow-hidden rounded-2xl border border-line bg-surface'}>
       <button
         type="button"
+        hidden={Boolean(onApply)}
         className="flex w-full items-center gap-3 px-4 py-4 text-left"
         aria-expanded={isOpen}
         aria-controls={`${inputId}-content`}
@@ -108,10 +112,10 @@ export function WardrobeTagField({
         />
       </button>
 
-      {isOpen && (
+      {(onApply || isOpen) && (
         <div
           id={`${inputId}-content`}
-          className="border-t border-line px-4 pt-4 pb-5"
+          className={onApply ? undefined : 'border-t border-line px-4 pt-4 pb-5'}
         >
           {value.length > 0 && (
             <div className="mb-3 flex flex-wrap gap-2" aria-label="추가한 태그">
@@ -191,6 +195,15 @@ export function WardrobeTagField({
           <p className="mt-3 text-[11px] leading-5 text-muted">
             Enter 또는 쉼표로 추가 · 최대 {MAX_TAG_COUNT}개
           </p>
+          {onApply && (
+            <button
+              type="button"
+              className="mt-5 min-h-12 w-full rounded-xl bg-ink text-sm font-bold text-white"
+              onClick={() => normalizeWardrobeTag(inputValue) ? addTag(inputValue, onApply) : onApply(value)}
+            >
+              적용하기
+            </button>
+          )}
         </div>
       )}
     </section>

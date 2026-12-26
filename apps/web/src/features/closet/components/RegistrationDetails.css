@@ -1,0 +1,45 @@
+.registration-details {
+  container-type: inline-size;
+  border-top: 1px solid var(--color-line);
+  padding-top: clamp(10px, 2dvh, 17px);
+}
+
+.registration-detail-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(38px, 5.5dvh, 46px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.registration-detail-icon[data-field='material'] { color: #56633e; background: #eaecdb; }
+.registration-detail-icon[data-field='warmth'] { color: #914d38; background: #f5e3d9; }
+.registration-detail-icon[data-field='brand'] { color: #7f593a; background: #eee2d1; }
+.registration-detail-icon[data-field='storage'] { color: #446562; background: #e4ecea; }
+.registration-detail-icon[data-field='tags'] { color: #645672; background: #e9e4ea; }
+
+.registration-detail-badge {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  pointer-events: none;
+}
+
+.registration-detail-badge.is-edited {
+  background: var(--color-success);
+  border-color: var(--color-success);
+  color: var(--color-surface);
+}
+
+@container (max-width: 310px) {
+  .registration-details button > span:last-child { font-size: 12px; }
+}
