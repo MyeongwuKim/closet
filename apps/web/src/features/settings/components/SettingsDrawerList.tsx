@@ -35,19 +35,13 @@ const menuGroups: Array<{ kind: 'wardrobe' | 'environment' | 'account'; title: s
   },
 ]
 
-/** AI 룩북 프로필을 첫 카드로 표시하고 나머지 설정은 옷장 관리·알림 및 환경·계정 및 앱으로 묶는다. 각 항목의 이동은 기존 메뉴 전환 훅에 맡긴다. */
+/** AI 룩북 프로필을 첫 카드로 표시하고 나머지 설정은 옷장 관리·알림 및 환경·계정 및 앱으로 묶는다. 프로필은 바로 열고 나머지 메뉴만 서랍 효과를 적용한다. */
 export function SettingsDrawerList() {
   const { openingPath, openDrawer } = useSettingsDrawerNavigation()
-  const profilePath = '/settings/style-profile'
 
   return (
     <nav className="settings-menu" aria-label="설정 메뉴">
-      <Link
-        to={profilePath}
-        className="settings-profile-card"
-        data-opening={openingPath === profilePath ? 'true' : undefined}
-        onClick={(event) => openDrawer(event, profilePath)}
-      >
+      <Link to="/settings/style-profile" className="settings-profile-card">
         <span className="settings-profile-icon"><Shirt size={24} strokeWidth={1.55} aria-hidden="true" /></span>
         <span className="settings-profile-copy">
           <strong>AI 룩북 프로필</strong>

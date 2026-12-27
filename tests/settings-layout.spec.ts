@@ -48,3 +48,27 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     expect(mockApi.unexpectedRequests).toEqual([])
   })
 }
+
+test('AI 룩북 프로필은 메뉴 애니메이션 타이머를 기다리지 않고 열린다', async ({ page, mockApi }) => {
+  void mockApi
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.clock.install({ time: new Date('2026-12-02T03:00:00Z') })
+  await page.goto('/settings')
+  const profile = page.getByRole('link', { name: /AI 룩북 프로필/ })
+  await expect(profile).toBeVisible()
+  await page.clock.pauseAt(new Date('2026-12-02T03:01:00Z'))
+  // 화면이 DOM에 추가된 순간을 확인한다. toBeVisible만으로는 투명한 첫 프레임도 통과한다.
+  const firstOpacity = page.evaluate(() => new Promise<string>(resolve => {
+    const observer = new MutationObserver(() => {
+      const dialog = document.querySelector('[role="dialog"][aria-label="AI 룩북 프로필"]')
+      if (!dialog) return
+      observer.disconnect()
+      resolve(getComputedStyle(dialog).opacity)
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+  }))
+  await profile.click()
+  await expect(page).toHaveURL(/\/settings\/style-profile$/, { timeout: 1000 })
+  await expect(page.getByRole('dialog', { name: 'AI 룩북 프로필' })).toBeVisible()
+  expect(await firstOpacity).toBe('1')
+})

@@ -44,7 +44,7 @@ export function StyleProfilePage() {
 
   return (
     <section
-      className="classification-page-enter fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas"
+      className="fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas"
       role="dialog"
       aria-modal="true"
       aria-label="AI 룩북 프로필"
