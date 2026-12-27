@@ -86,7 +86,7 @@ Cloud Build 인라인 구성은 `docker build ... . -f Dockerfile` → Artifact 
 
 `typecheck:e2e`는 실제 AI 검사 코드도 타입만 확인한다. 유료 AI 호출, 운영 API·DB, 발행, 실기기 권한·카메라·푸시와 네이티브 설치는 자동 회귀 검사에서 제외한다. 웹 컴포넌트의 정적 렌더링은 웹 단위 검사에 포함하고 화면 동작은 Playwright에서 확인한다.
 
-[회귀 검사](../../.github/workflows/regression.yml)는 develop·main 대상 PR의 생성·추가 커밋·재오픈, main push, 수동 실행에서 동작한다. Node 22에서 `node scripts/qa.mjs checks --docker`와 Chromium 4개 묶음(각 워커 2개)을 병렬 실행하고 결과를 14일간 보관한다. 두 브랜치 보호 규칙에 GitHub Actions의 **TypeScript, build, and Playwright gate**를 필수 검사로 지정한다. 네 묶음 중 하나라도 실패하거나 완료되지 않으면 통과할 수 없다. [PR 알림](../../.github/workflows/notify-pr-opened.yml)은 동일 저장소의 `pull_request` 생성 이벤트(`opened`) 첫 실행만 처리하며 필수 검사에 포함하지 않는다. Discord가 메시지 ID를 반환하면 전송 확인을 기록하고, 응답 본문과 웹훅 주소는 출력하지 않는다.
+[회귀 검사](../../.github/workflows/regression.yml)는 develop·main 대상 PR의 생성·추가 커밋·재오픈, main push, 수동 실행에서 동작한다. Node 22에서 `node scripts/qa.mjs checks --docker`와 Chromium 4개 묶음(각 워커 4개)을 병렬 실행하고 결과를 14일간 보관한다. 두 브랜치 보호 규칙에 GitHub Actions의 **TypeScript, build, and Playwright gate**를 필수 검사로 지정한다. 네 묶음 중 하나라도 실패하거나 완료되지 않으면 통과할 수 없다. [PR 알림](../../.github/workflows/notify-pr-opened.yml)은 동일 저장소의 `pull_request` 생성 이벤트(`opened`) 첫 실행만 처리하며 필수 검사에 포함하지 않는다. Discord가 메시지 ID를 반환하면 전송 확인을 기록하고, 응답 본문과 웹훅 주소는 출력하지 않는다.
 
 동일 저장소 PR의 최종 판정 뒤에 별도 작업이 Discord로 결과를 알린다. 취소된 이전 실행은 알리지 않는다. 브라우저 건수는 네 묶음의 Playwright JSON 보고서에서 집계하고 누락 시 수신한 보고서 개수만 표시한다. 실패한 테스트가 있으면 첫 실패 이름과 실행 링크를 제공한다. 소요 시간은 GitHub 실행 시작부터 알림 작성 시점까지이며 시간 조회 실패 시 생략한다. 알림 실패는 필수 검사 결과에 영향을 주지 않는다. PR을 올린 뒤에는 링크와 CI 시작 상태를 먼저 공유한다.
 

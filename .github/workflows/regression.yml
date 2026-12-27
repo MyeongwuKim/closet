@@ -98,7 +98,7 @@ jobs:
         env:
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json
-        run: pnpm test:e2e --shard=${{ matrix.shard }}/4 --workers=2 --reporter=list,html,json
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/4 --workers=4 --reporter=list,html,json
 
       # Only send counts and the first failing title to the notification job.
       - name: Summarize browser results
