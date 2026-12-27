@@ -1,10 +1,10 @@
 name: Notify Discord of opened pull request
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened]
 
-# The base branch owns this workflow. Never check out or execute PR code here.
+# Only use event metadata. Never check out or execute PR code here.
 permissions: {}
 
 jobs:
@@ -43,8 +43,11 @@ jobs:
               )
             }')
 
-          if ! curl --disable --proto '=https' --silent --fail --output /dev/null --max-time 15 \
+          if curl --disable --proto '=https' --silent --fail --url-query wait=true --max-time 15 \
             --header 'Content-Type: application/json' --data-binary "$payload" \
-            --config - <<< "url = \"$DISCORD_WEBHOOK_URL\""; then
-            echo "::warning::Discord notification failed."
+            --config - <<< "url = \"$DISCORD_WEBHOOK_URL\"" |
+            jq -e '.id | strings | length > 0' > /dev/null; then
+            echo "Discord confirmed PR notification."
+          else
+            echo "::warning::Discord notification was not confirmed."
           fi
