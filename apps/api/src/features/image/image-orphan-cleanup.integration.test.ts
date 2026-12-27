@@ -95,11 +95,11 @@ test('별도 MongoDB에서 이미지 참조 보호와 코디북·플래너 기�
     })))
     const abc = garments.slice(0, 3).map((item) => item.id)
     const abd = [garments[0]!.id, garments[1]!.id, garments[3]!.id]
-    const imageFor = (itemIds: string[]) => client.imageAsset.create({
+    const imageFor = (itemIds: string[], createdAt = old) => client.imageAsset.create({
       data: {
         userId: owner.id, cloudflareImageId: `planner-snapshot-${randomUUID()}`, kind: 'outfitGenerated',
         uploadStatus: 'ready', retention: 'permanent', expiresAt: null, mimeType: 'image/png',
-        deliveryUrl: 'https://integration.invalid/planner-snapshot', createdAt: old,
+        deliveryUrl: 'https://integration.invalid/planner-snapshot', createdAt,
         metadata: { purpose: 'outfitPreview', model: 'integration-fixture', selectedItemIds: [...itemIds].sort(), style: 'casual' },
       },
     })
@@ -201,18 +201,19 @@ test('별도 MongoDB에서 이미지 참조 보호와 코디북·플래너 기�
   })
 
   await t.test('이미지 교체 커밋 뒤에는 새 연결만 남고 CF 실패 기록은 다음 배치까지 유지한다', async () => {
-    const previous = await createImage()
-    const replacement = await createImage({ createdAt: now })
-    const outfit = await createOutfit(previous.id)
+    // 앞선 공유 이미지 사례의 동일한 조합이 중복 저장으로 판정되지 않도록 별도 계정에서 사진만 교체한다.
+    const { owner, saved: outfit, originalImage: previous, imageFor, abc } = await createPlannerScenario('이미지 교체')
+    const replacement = await imageFor(abc, now)
     const saved = await outfitRepository.update(outfit.id, {
-      name: '이미지 교체', style: 'casual', seasons: ['autumn'], items: outfitItems, resetGenerations: false,
-      generation: { userId: user.id, imageAssetId: replacement.id, model: 'integration-replacement' },
+      name: '이미지 교체', style: 'casual', seasons: ['autumn'], resetGenerations: false,
+      items: outfit.items.map(({ wardrobeItemId, slot, layerOrder }) => ({ wardrobeItemId, slot, layerOrder })),
+      generation: { userId: owner.id, imageAssetId: replacement.id, model: 'integration-replacement' },
     })
     assert.equal(await client.outfitGeneration.count({ where: { outfitId: outfit.id, imageAssetId: previous.id } }), 0)
     assert.equal(await client.outfitGeneration.count({ where: { outfitId: outfit.id, imageAssetId: replacement.id } }), 1)
     assert.deepEqual(saved.detachedAssets.map((image) => image.id), [previous.id])
     failCloudflare = true
-    try { await imageService.removeGeneratedImage(user.id, previous) }
+    try { await imageService.removeGeneratedImage(owner.id, previous) }
     finally { failCloudflare = false }
     const failed = await client.imageAsset.findUniqueOrThrow({ where: { id: previous.id } })
     assert.equal(failed.retention, 'deleting')

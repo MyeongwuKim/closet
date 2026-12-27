@@ -15,6 +15,8 @@ async function swipe(
       touchPoints: [{ x: start.x + delta.x * progress, y: start.y + delta.y * progress }],
     })
   }
+  // 가로 이동 끝에서 손가락을 멈춘 뒤 떼어 다음 탭이 관성 스크롤을 중단하는 입력이 되지 않게 한다.
+  if (Math.abs(delta.x) > Math.abs(delta.y)) await new Promise(resolve => setTimeout(resolve, 150))
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
@@ -37,29 +39,39 @@ test('스와이프와 현재 기간 버튼으로 일간·주간·월간을 이�
   const header = page.locator('.plan-period-header')
   const title = header.getByRole('heading', { level: 2 })
   const body = page.locator('[data-plan-period-body]')
-  const swipePositionY = async () => {
+  const swipeStart = async (x: number) => {
+    // 일간은 날짜 헤더와 오늘 버튼을 피해 선택된 카드 본문에서 스와이프한다.
+    const card = body.locator('[data-position="center"] .plan-gallery-card-body')
+    if (await page.getByRole('radio', { name: '일간' }).getAttribute('aria-checked') === 'true') {
+      await expect(card).toBeVisible()
+      const y = await card.evaluate((element, startX) => {
+        const { top, height } = element.getBoundingClientRect()
+        const y = top + height / 2
+        if (!element.contains(document.elementFromPoint(startX, y))) throw new Error('일간 스와이프 위치가 카드 본문을 벗어났어요.')
+        return y
+      }, x)
+      return { x, y }
+    }
     // 주간 편집은 본문 상단에 있으므로 기간 제스처는 실제 날짜 목록에서 시작한다.
     const isWeek = await page.getByRole('radio', { name: '주간' }).getAttribute('aria-checked') === 'true'
     const region = isWeek ? body.locator('[data-plan-date]').first() : body
     await expect(region).toBeVisible()
     const bounds = await region.boundingBox()
     if (!bounds) throw new Error('플래너 본문을 찾지 못했어요.')
-    return bounds.y + (isWeek ? 20 : 44)
+    return { x, y: bounds.y + (isWeek ? 20 : 44) }
   }
   const left = async () => {
-    await swipe(session, { x: 245, y: await swipePositionY() }, { x: -145, y: 3 })
+    await swipe(session, await swipeStart(245), { x: -145, y: 3 })
   }
   const right = async () => {
-    await swipe(session, { x: 75, y: await swipePositionY() }, { x: 145, y: 3 })
+    await swipe(session, await swipeStart(75), { x: 145, y: 3 })
   }
 
   await left()
   await expect(title).toHaveText('08.02')
   await right()
   await expect(title).toHaveText('08.01')
-  // CDP가 연속으로 보내는 스와이프와 새 버튼 탭을 별개의 제스처로 구분한다.
   await expect(body.locator('[data-position="center"]')).toHaveAttribute('data-date', '2026-08-01')
-  await page.waitForTimeout(350)
   await header.getByRole('button', { name: '오늘' }).tap()
   await expect(title).toHaveText('오늘')
   await expect(header.getByRole('button', { name: '오늘' })).toHaveCount(0)

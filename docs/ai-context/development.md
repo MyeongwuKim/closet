@@ -67,7 +67,28 @@ Cloud Build 인라인 구성은 `docker build ... . -f Dockerfile` → Artifact 
 
 웹에는 전용 `typecheck` 스크립트가 없다. 루트 `pnpm typecheck`는 네이티브 검사에 포함된 웹 빌드를 통해 웹 타입을 간접 검사하며 네이티브 환경 설정과 번들 생성이 필요하다. 루트 `pnpm lint`는 스크립트가 정의된 웹 패키지만 검사한다.
 
-`typecheck:e2e`는 브라우저 E2E와 AI 테스트용 tsconfig를 모두 검사하지만 브라우저·DB·AI 호출은 실행하지 않는다. [CI 검사](../../.github/workflows/regression.yml)는 main push에서 Node 22로 타입, API·웹 단위 테스트, 빌드, 모의 E2E 순으로 실행한다. 빌드가 끝나면 네 개의 독립된 작업에서 Playwright의 `--shard=1/4`부터 `--shard=4/4`까지 나눠 실행한다. 각 작업은 워커 하나를 쓰고 실패 보고서는 실행 회차와 묶음 번호로 구분한다. 전체 검사는 수동 실행도 지원하며 prod 웹 발행은 같은 커밋에서 네 묶음이 모두 통과한 워크플로 결과를 재사용한다. develop 웹 발행은 관련 단위·타입·빌드·번들 핵심 E2E만 수행하고, 정책 JSON 발행은 정책 검사만 수행한다. 실제 DB 통합 테스트는 별도 실행이 필요하다.
+## 로컬 QA와 CI
+
+루트에서 Node 22 최신 패치 또는 24, pnpm 10.20.0으로 실행한다. 처음에는 `pnpm install --frozen-lockfile`과 `pnpm exec playwright install chromium`이 필요하다. 브라우저 검사는 127.0.0.1의 4173 포트를 단독 사용한다.
+
+| 명령 | 범위 |
+| --- | --- |
+| `pnpm qa:quick` | HEAD와 다른 추적 파일과 Git이 무시하지 않는 새 파일을 기준으로 선택한다. 커밋한 변경까지 보려면 `QA_BASE=origin/develop pnpm qa:quick`처럼 비교 기준을 지정한다. |
+| `pnpm qa:quick plan` | 웹 단위·컴포넌트와 플래너 관련 브라우저 검사. 다른 범위는 `auth`, `closet`, `lookbook`, `profile`, `recommend`, `settings`, `wear-history`, `weather`, `web`(단위), `api`(단위), `native`, `scripts`, `bundle`이다. |
+| `pnpm qa:quick tests/plan-swipe.spec.ts` | 지정한 브라우저 파일만 실행한다. 파일 여러 개와 줄 번호도 지정할 수 있다. |
+| `pnpm qa:all` | 타입, 웹 lint, 릴리스 도구와 정책 검증, API·웹·네이티브 단위 검사, 격리 MongoDB 통합 검사, 빌드, 오프라인 번들과 전체 모의 브라우저 검사를 실행한다. |
+| `pnpm qa:ui tests/plan-swipe.spec.ts` | Playwright UI에서 단계별 동작과 화면을 확인한다. 파일명을 생략하면 기본 브라우저 검사 전체를 탐색한다. |
+| `pnpm qa:report` | 최근 QA 요약 또는 Playwright HTML 보고서를 로컬에서 연다. 서버 종료는 Ctrl+C로 한다. |
+
+빠른 검사는 경로와 파일명을 기준으로 고른다. 공통 변경에는 단위 검사와 주요 화면을 포함한다. 검사 대상이 없으면 성공 처리하지 않는다. 기능별 이름과 기대값·실제값은 상세 로그 또는 브라우저 보고서에서 확인한다. 각 QA 실행의 `qa-results/<실행 시각>-<종류>/`에 `index.html`, 단계별 로그와 자동화용 `results.json`을 둔다. 브라우저 실패 시 스크린샷과 Trace를 보관한다. 내려받은 CI 산출물은 압축을 풀고 `pnpm exec playwright show-report <index.html이 있는 폴더>`로 연다. 보고서·Trace는 테스트 데이터와 요청 내용을 포함할 수 있어 공개하지 않는다.
+
+`pnpm test:integration:api`는 로컬 `mongod`와 `mongosh`로 임시 단일 노드 복제 세트를 구성한다. 파일마다 별도 DB와 필요한 실행 플래그를 지정하고 종료 시 임시 데이터를 정리한다. Linux에서 Docker를 사용하면 `pnpm qa:all --docker`로 실행한다. CI는 Docker의 호스트 네트워크에서 루프백에만 바인딩한다. 기존 운영 DB 주소를 지정하지 않는다. 통합 파일을 추가하면 [격리 실행기](../../scripts/qa-mongo.mjs)의 DB 이름과 플래그도 등록해야 한다.
+
+`typecheck:e2e`는 실제 AI 검사 코드도 타입만 확인한다. 유료 AI 호출, 운영 API·DB, 발행, 실기기 권한·카메라·푸시와 네이티브 설치는 자동 회귀 검사에서 제외한다. 웹 컴포넌트의 정적 렌더링은 웹 단위 검사에 포함하고 화면 동작은 Playwright에서 확인한다.
+
+[회귀 검사](../../.github/workflows/regression.yml)는 develop·main 대상 PR의 생성·추가 커밋·재오픈, main push, 수동 실행에서 동작한다. Node 22에서 `node scripts/qa.mjs checks --docker`와 Chromium 4개 묶음(각 워커 1개)을 병렬 실행하고 결과를 14일간 보관한다. 두 브랜치 보호 규칙에 GitHub Actions의 **TypeScript, build, and Playwright gate**를 필수 검사로 지정한다. 네 묶음 중 하나라도 실패하거나 완료되지 않으면 통과할 수 없다. [PR 알림](../../.github/workflows/notify-pr-opened.yml)은 동일 저장소의 PR 생성 첫 실행만 처리하며 필수 검사에 포함하지 않는다.
+
+운영 웹 발행은 같은 SHA의 main push 또는 수동 회귀 검사 성공만 인정한다. PR 성공은 운영 발행에 사용하지 않는다. develop에 regression.yml 또는 package.json을 푸시하면 개발 웹 번들 발행이 실행될 수 있다. 개발 API 빌드 트리거도 별도로 확인한다. 두 브랜치에 반영할 때는 각 브랜치의 최신 상태에서 QA 파일만 적용하고 앱 변경은 섞지 않는다.
 
 ## 단위 테스트와 통합 테스트
 

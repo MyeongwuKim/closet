@@ -1,6 +1,9 @@
 name: E2E regression
 
 on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
   push:
     branches:
@@ -16,13 +19,15 @@ concurrency:
 jobs:
   # Production web publication reuses this workflow's success for the exact commit.
   build:
-    name: TypeScript, unit tests, and build
+    name: Types, lint, unit, integration and build
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -38,37 +43,39 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Check TypeScript
-        run: |
-          pnpm --filter @closet/api db:generate
-          pnpm --filter @closet/types typecheck
-          pnpm --filter @closet/api typecheck
-          pnpm --filter @closet/web exec tsc -b --noEmit
-          pnpm typecheck:e2e
+      - name: Install Chromium for offline web bundle
+        run: pnpm exec playwright install --with-deps chromium
 
-      - name: Check production gate logic
-        run: node --test scripts/check-regression-status.test.mjs
+      - name: Run checks with an isolated MongoDB replica set
+        run: node scripts/qa.mjs checks --docker
 
-      - name: Run API unit tests
-        run: pnpm test:unit:api
-
-      - name: Run web unit tests
-        run: pnpm test:unit:web
-
-      - name: Build
-        run: pnpm build
+      - name: Upload QA summary, logs and offline report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-checks-${{ github.run_id }}-${{ github.run_attempt }}
+          path: qa-results/
+          if-no-files-found: warn
+          retention-days: 14
 
   browser:
     name: Playwright ${{ matrix.shard }}/4
-    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # 각 묶음이 마지막 단계까지 도달했는지 별도로 확인한다.
+    outputs:
+      shard1: ${{ steps.finished.outputs.shard1 }}
+      shard2: ${{ steps.finished.outputs.shard2 }}
+      shard3: ${{ steps.finished.outputs.shard3 }}
+      shard4: ${{ steps.finished.outputs.shard4 }}
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 10.20.0
@@ -86,22 +93,26 @@ jobs:
       - name: Run E2E regression tests
         run: pnpm test:e2e --shard=${{ matrix.shard }}/4
 
-      - name: Upload failure report and traces
-        if: failure()
+      - name: Upload browser report and traces
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-failure-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Mark successful shard
+        id: finished
+        run: echo "shard${{ matrix.shard }}=passed" >> "$GITHUB_OUTPUT"
+
   # 기존 검사 이름은 빌드와 모든 브라우저 검사가 끝난 뒤에만 성공한다.
   regression:
     name: TypeScript, build, and Playwright gate
     needs: [build, browser]
-    if: ${{ !cancelled() }}
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -109,3 +120,7 @@ jobs:
         run: |
           test "${{ needs.build.result }}" = success
           test "${{ needs.browser.result }}" = success
+          test "${{ needs.browser.outputs.shard1 }}" = passed
+          test "${{ needs.browser.outputs.shard2 }}" = passed
+          test "${{ needs.browser.outputs.shard3 }}" = passed
+          test "${{ needs.browser.outputs.shard4 }}" = passed
