@@ -164,6 +164,7 @@ export function ClosetPage() {
   const availableTags = filterOptions.data?.tags ?? []
   const availableSubcategories = categoryOptions.data?.subcategories ?? []
 
+  // 연속 입력이 같은 이전 URL을 기준으로 앞선 선택을 덮지 않게 사용자 조작은 즉시 반영한다.
   const updateFilterParam = (key: string, value: string | null) => {
     setSearchParams(
       (currentParams) => {
@@ -172,7 +173,7 @@ export function ClosetPage() {
         else nextParams.delete(key)
         return nextParams
       },
-      { replace: true },
+      { replace: true, flushSync: true },
     )
   }
 
@@ -183,7 +184,7 @@ export function ClosetPage() {
 
   /** 세부 조건 하나를 토글한다. 새 선택은 URL과 칩 목록의 오른쪽 끝에 추가한다. */
   const toggleDetailFilter = (item: WardrobeFilterSelection) => {
-    setSearchParams((params) => toggleWardrobeFilterSelection(params, item), { replace: true })
+    setSearchParams((params) => toggleWardrobeFilterSelection(params, item), { replace: true, flushSync: true })
   }
 
   /** 삭제한 브랜드만 선택에서 뺀다. 함께 고른 다른 브랜드·색상·태그는 유지한다. */
@@ -191,7 +192,7 @@ export function ClosetPage() {
     setSearchParams((params) => {
       const selection = readWardrobeFilterSelection(params).filter((item) => item.kind !== 'brand' || getWardrobeBrandKey(item.value) !== getWardrobeBrandKey(brand))
       return writeWardrobeFilterSelection(params, selection)
-    }, { replace: true })
+    }, { replace: true, flushSync: true })
   }
 
   /** 상단의 계절·카테고리와 검색어는 유지하고 서랍에서 고르는 세부 조건만 지운다. */
@@ -200,7 +201,7 @@ export function ClosetPage() {
       const nextParams = new URLSearchParams(currentParams)
       for (const key of ['color', 'brand', 'unbranded', 'tag', 'sort']) nextParams.delete(key)
       return nextParams
-    }, { replace: true })
+    }, { replace: true, flushSync: true })
   }
 
   // 현재 카테고리의 응답을 받은 뒤 색상을 검증한다. 조회 중 유지한 이전 옵션으로 선택 색상을 지우지 않는다.
@@ -233,7 +234,7 @@ export function ClosetPage() {
         }
         return nextParams
       },
-      { replace: true },
+      { replace: true, flushSync: true },
     )
   }
 

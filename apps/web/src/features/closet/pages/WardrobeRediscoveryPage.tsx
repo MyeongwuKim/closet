@@ -40,17 +40,15 @@ export function WardrobeRediscoveryPage() {
   }, [])
 
   // 설정을 닫은 직후에는 목록이 아직 없을 수 있다. 복귀한 항목의 링크가 준비되면 한 번만 초점을 옮긴다.
-  const restoredKey = useRef<string | null>(null)
   useLayoutEffect(() => {
     const entry = location.state?.focusEntry
-    if (isPending || !entry || restoredKey.current === location.key) return
+    if (isPending || !entry) return
     const link = dialog.current?.querySelector<HTMLAnchorElement>('.rediscovery-notification-link')
     if (!link || ![entry, '#' + entry].includes(link.getAttribute('href'))) return
-    restoredKey.current = location.key
     if (document.activeElement === dialog.current?.querySelector('button') || document.activeElement === document.body) {
       link.focus({ preventScroll: true })
     }
-  }, [isPending, location.key, location.state, query.data])
+  }, [isPending, location.key, location.state])
 
   // 추천 시트가 열리면 그 안으로 초점을 옮기고, 닫으면 방금 선택한 옷의 추천 버튼으로 돌려준다.
   useEffect(() => {

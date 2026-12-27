@@ -658,6 +658,32 @@ GitHub Actions에서 전체 웹 회귀 검사 398건 중 364건의 결과만 기
 - [실행 조건과 워커 수](../playwright.config.ts) · [발행 조건 검사](../scripts/check-regression-status.test.mjs)
 - [착용 기록](../tests/planner-archived-items.spec.ts) · [코디북의 삭제된 옷](../tests/lookbook-archived-items.spec.ts) · [날짜별 코디 보존](../tests/planner-snapshots.spec.ts)
 
+## 옷장에서 계절과 카테고리를 연속으로 누르면 계절이 풀리는 문제
+
+### 문제
+
+봄과 상의를 연달아 누르면 주소에 상의만 남았다.
+
+### 원인
+
+첫 번째 주소 변경이 렌더에 반영되기 전에 두 번째 입력이 이전 주소를 기준으로 필터를 작성했다.
+
+### 해결
+
+사용자가 필터를 바꿀 때 라우터의 flushSync 옵션으로 주소 변경을 즉시 반영한다.
+
+### 개선 결과
+
+연속 입력 후에도 두 조건을 함께 유지한다.
+
+### 검증
+
+Playwright에서 같은 작업 안에 두 번 클릭해 수정 전 계절 누락을 재현했다. 수정 후 주소의 두 조건과 봄 선택 상태를 확인했다.
+
+### 관련 코드
+
+- [옷장](../apps/web/src/features/closet/pages/ClosetPage.tsx) · [연속 입력 검사](../tests/closet-filters.spec.ts)
+
 ## 푸시 알림 설정에서 돌아올 때 옷 목록 조회가 늦으면 초점이 사라지는 문제
 
 ### 문제
