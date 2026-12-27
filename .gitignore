@@ -24,3 +24,6 @@ test-results/
 
 # Versioned web bundle publication staging
 .web-bundle/
+
+# Local QA evidence
+/qa-results/

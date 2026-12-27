@@ -1,0 +1,50 @@
+name: Notify Discord of opened pull request
+
+on:
+  pull_request_target:
+    types: [opened]
+
+# The base branch owns this workflow. Never check out or execute PR code here.
+permissions: {}
+
+jobs:
+  notify:
+    if: github.run_attempt == '1' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    continue-on-error: true
+    steps:
+      - name: Send PR opened notification
+        shell: bash
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PROJECT: ${{ github.event.repository.name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if [[ -z "$DISCORD_WEBHOOK_URL" ]]; then
+            echo "::warning::DISCORD_WEBHOOK_URL is not configured."
+            exit 0
+          fi
+
+          # Treat PR content as data: no shell interpolation of event expressions.
+          payload=$(jq -cn '
+            {
+              flags: 4,
+              allowed_mentions: {parse: []},
+              content: (
+                "🟣 [\(env.PROJECT)] PR 생성 #\(env.PR_NUMBER)\n" +
+                "작업: \(env.PR_TITLE | gsub("[\r\n]+"; " ") | .[:500])\n" +
+                "브랜치: \(env.HEAD_BRANCH[:160]) → \(env.BASE_BRANCH[:160])\n" +
+                "PR 바로가기 <\(env.PR_URL)>"
+              )
+            }')
+
+          if ! curl --disable --proto '=https' --silent --fail --output /dev/null --max-time 15 \
+            --header 'Content-Type: application/json' --data-binary "$payload" \
+            --config - <<< "url = \"$DISCORD_WEBHOOK_URL\""; then
+            echo "::warning::Discord notification failed."
+          fi

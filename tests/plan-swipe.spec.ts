@@ -53,6 +53,16 @@ test('스와이프와 현재 기간 버튼으로 일간·주간·월간을 이�
     await swipe(session, { x: 75, y: await swipePositionY() }, { x: 145, y: 3 })
   }
 
+  // 실패 Trace에서 브라우저가 클릭을 만들지 않은 경우와 앱이 전달을 막은 경우를 구별한다.
+  await page.evaluate(() => {
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click']) {
+      window.addEventListener(type, event => {
+        const target = event.target
+        const today = target instanceof Element && Boolean(target.closest('.plan-gallery-today-button'))
+        setTimeout(() => console.debug('[plan-swipe]', type, { today, prevented: event.defaultPrevented, url: location.href }), 0)
+      }, { capture: true, passive: true })
+    }
+  })
   await left()
   await expect(title).toHaveText('08.02')
   await right()
