@@ -1,5 +1,5 @@
 import type { WardrobeItem } from '@closet/types'
-import { Check, ChevronRight, GripVertical, Lock } from 'lucide-react'
+import { Check, ChevronRight, GripVertical, Lock, Plus } from 'lucide-react'
 import { useCallback, useRef } from 'react'
 import { useDrag, useDrop } from 'react-dnd'
 import { Link, useLocation } from 'react-router-dom'
@@ -9,7 +9,7 @@ import {
   type PlanEntry,
 } from '../data/weeklyPlan'
 import { PlanOutfitThumbnails } from './PlanOutfitThumbnails'
-import { getPlanEntryItems } from '../utils/plannerItems'
+import { getPlanEntryItems, hasPlanEntryOutfit } from '../utils/plannerItems'
 
 const WEEKLY_PLAN_OUTFIT = 'weekly-plan-outfit'
 
@@ -39,6 +39,7 @@ interface PlanDayRowProps {
   items: WardrobeItem[]
   isToday: boolean
   disabled?: boolean
+  onChooseOutfit: () => void
   canMoveTo: (sourceIndex: number, targetIndex: number) => boolean
   onDragStart: () => void
   onMovePreview: (fromIndex: number, toIndex: number) => void
@@ -61,6 +62,7 @@ export function PlanDayRowContent({
   items,
   isToday,
 }: PlanDayRowContentProps) {
+  const hasOutfit = hasPlanEntryOutfit(entry)
   return (
     <>
       <span className="plan-week-date" data-current={isToday || undefined}>
@@ -70,21 +72,25 @@ export function PlanDayRowContent({
         </strong>
       </span>
 
-      <span className="plan-week-entry-caption min-w-0">
-        <strong className="block truncate text-sm">
-          {entry.title || '코디 미정'}
-        </strong>
-        <span className="plan-week-caption-status">
-          {entry.wornAt && <Check className="shrink-0 text-success" size={12} aria-hidden="true" />}
-          <span className="truncate">{entry.wornAt ? '착용 완료' : entry.outfitId ? '착용 확인 전' : '저장된 코디 없음'}</span>
-          {entry.outfitId && (entry.occasion || entry.weather) && (
-            <span className="plan-week-caption-context truncate"> · {[entry.occasion, entry.weather].filter(Boolean).join(' · ')}</span>
-          )}
+      {!hasOutfit && !entry.wornAt ? (
+        <span className="col-[2/-1] max-sm:[@media(min-height:780px)]:row-[1/3] text-sm font-medium text-muted">{entry.title || '코디 미정'}</span>
+      ) : <>
+        <span className="plan-week-entry-caption min-w-0">
+          <strong className="block truncate text-sm">
+            {entry.title || '코디 미정'}
+          </strong>
+          <span className="plan-week-caption-status">
+            {entry.wornAt && <Check className="shrink-0 text-success" size={12} aria-hidden="true" />}
+            <span className="truncate">{entry.wornAt ? '착용 완료' : '착용 확인 전'}</span>
+            {entry.outfitId && (entry.occasion || entry.weather) && (
+              <span className="plan-week-caption-context truncate"> · {[entry.occasion, entry.weather].filter(Boolean).join(' · ')}</span>
+            )}
+          </span>
         </span>
-      </span>
-      <PlanOutfitThumbnails items={getPlanEntryItems(entry, items)} />
+        <PlanOutfitThumbnails items={getPlanEntryItems(entry, items)} />
 
-      <ChevronRight className="plan-week-row-chevron size-4 text-muted sm:size-[18px]" aria-hidden="true" />
+        <ChevronRight className="plan-week-row-chevron size-4 text-muted sm:size-[18px]" aria-hidden="true" />
+      </>}
     </>
   )
 }
@@ -96,6 +102,7 @@ export function PlanDayRow({
   items,
   isToday,
   disabled = false,
+  onChooseOutfit,
   canMoveTo,
   onDragStart,
   onMovePreview,
@@ -213,7 +220,7 @@ export function PlanDayRow({
       }`}
       data-plan-date={entry.date}
       data-today={isToday || undefined}
-      data-has-outfit={entry.outfitId ? '' : undefined}
+      data-has-outfit={hasPlanEntryOutfit(entry) ? '' : undefined}
       data-drop-target={isOver && !isDragging || undefined}
     >
       <Link
@@ -224,7 +231,15 @@ export function PlanDayRow({
         <PlanDayRowContent entry={entry} items={items} isToday={isToday} />
       </Link>
 
-      <button
+      {!hasPlanEntryOutfit(entry) && !entry.wornAt ? (
+        <button type="button" disabled={disabled} onClick={onChooseOutfit}
+          aria-label={`${entry.date} 코디북에서 고르기`} aria-haspopup="dialog"
+          className="plan-week-row-handle place-items-center rounded-lg text-accent transition-colors hover:bg-sage disabled:opacity-40">
+          <span className="grid size-7 place-items-center rounded-full border border-line bg-surface">
+            <Plus size={16} aria-hidden="true" />
+          </span>
+        </button>
+      ) : <button
         ref={connectDragHandle}
         type="button"
         disabled={!canDrag}
@@ -234,13 +249,11 @@ export function PlanDayRow({
         aria-label={
           entry.wornAt
             ? `${entry.dayLabel}요일은 착용 완료하여 옮길 수 없어요`
-            : entry.outfitId
-              ? `${entry.dayLabel}요일 코디 위치 옮기기`
-              : `${entry.dayLabel}요일에는 옮길 코디가 없어요`
+            : `${entry.dayLabel}요일 코디 위치 옮기기`
         }
       >
         {entry.wornAt ? <Lock className="size-3.5" aria-hidden="true" /> : <GripVertical className="size-4" aria-hidden="true" />}
-      </button>
+      </button>}
     </div>
   )
 }

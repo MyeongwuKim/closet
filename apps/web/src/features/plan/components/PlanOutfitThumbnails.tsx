@@ -1,5 +1,5 @@
 import type { WardrobeItem } from '@closet/types'
-import { Plus } from 'lucide-react'
+import { Shirt } from 'lucide-react'
 import { ClosetItemVisual } from '../../closet/components/ClosetItemVisual'
 import { ArchivedWardrobeItemBadge } from '../../closet/components/ArchivedWardrobeItemBadge'
 
@@ -15,7 +15,7 @@ export function PlanOutfitThumbnails({ items }: PlanOutfitThumbnailsProps) {
       className="plan-week-thumbnails"
       data-empty={!items.length || undefined}
       data-count={slots.length}
-      aria-label={items.length ? items.map(({ name }) => name).join(', ') : '코디 미정'}
+      aria-label={items.length ? items.map(({ name }) => name).join(', ') : '옷 사진 없음'}
     >
       {slots.map((item, index) => (
         <span
@@ -27,7 +27,7 @@ export function PlanOutfitThumbnails({ items }: PlanOutfitThumbnailsProps) {
           key={item?.id ?? `empty-${index}`}
           title={item ? `${item.name}${item.archivedAt ? ' · 삭제된 옷' : ''}` : undefined}
         >
-          {item ? <ClosetItemVisual item={item} compact /> : <Plus size={15} />}
+          {item ? <ClosetItemVisual item={item} compact /> : <Shirt size={15} aria-hidden="true" />}
           {item?.archivedAt && <ArchivedWardrobeItemBadge compact className="absolute inset-x-0 bottom-0 rounded-t-none" />}
         </span>
       ))}

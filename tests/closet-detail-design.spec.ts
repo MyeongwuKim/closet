@@ -48,13 +48,26 @@ for (const width of [390, 1440]) {
 
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    if (width === 390) expect((await outfitRegion.boundingBox())!.y).toBeGreaterThan(initialOutfitY)
+    if (width === 390) await expect.poll(async () => (await outfitRegion.boundingBox())!.y).toBeGreaterThan(initialOutfitY)
     await expect(detail.getByText('안방 옷장')).toBeVisible()
     await expect(detail.getByText('56 cm')).toBeVisible()
     await expect(detail.getByText('#24364A')).toBeVisible()
     await expect(detail.getByRole('button', { name: '#출근', exact: true })).toBeVisible()
     await detail.getByText('안방 옷장').scrollIntoViewIfNeeded()
     await page.screenshot({ path: testInfo.outputPath(`detail-expanded-${width}.png`), animations: 'disabled' })
+    const rgb = detail.getByRole('button', { name: 'RGB 값' })
+    await expect(rgb).toHaveAttribute('aria-expanded', 'false')
+    await rgb.click()
+    await expect(detail.getByText('36, 54, 74')).toBeVisible()
+    await rgb.click()
+    await expect(rgb).toHaveAttribute('aria-expanded', 'false')
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: {
+        writeText: async (text: string) => { document.body.dataset.copied = text },
+      } })
+    })
+    await detail.getByRole('button', { name: '#24364A 복사' }).click()
+    await expect(page.locator('body')).toHaveAttribute('data-copied', '#24364A')
     await detail.getByRole('button', { name: '#출근', exact: true }).scrollIntoViewIfNeeded()
     await expect(detail.getByRole('button', { name: '직접 코디 맞추기' })).toBeInViewport()
     await page.screenshot({ path: testInfo.outputPath(`detail-expanded-bottom-${width}.png`), animations: 'disabled' })
@@ -92,9 +105,10 @@ for (const width of [390, 1440]) {
     }
     await page.screenshot({ path: testInfo.outputPath(`closet-composer-${width}.png`), animations: 'disabled' })
     await composer.getByRole('button', { name: '하의 아이템 고르기' }).click()
-    await expect(composer.getByRole('button', { name: '테스트 바지 코디에 추가' })).toBeVisible()
+    await page.getByRole('button', { name: '옷장 펼치기', exact: true }).click()
+    await expect(page.getByRole('button', { name: '테스트 바지 코디에 추가' })).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath(`closet-composer-expanded-${width}.png`), animations: 'disabled' })
-    await composer.getByRole('button', { name: '테스트 바지 코디에 추가' }).click()
+    await page.getByRole('button', { name: '테스트 바지 코디에 추가' }).click()
     await composer.getByRole('button', { name: '코디 저장하기' }).click()
     const save = page.getByRole('dialog', { name: '이 코디를 저장할까요?' })
     await save.getByRole('textbox', { name: '코디 이름' }).fill('옷장에서 시작한 코디')
@@ -140,3 +154,77 @@ for (const width of [375, 390, 1440]) {
     expect(mockApi.operations).not.toContain('CreateOutfit')
   })
 }
+
+test('긴 옷 이름만 두 줄로 펼치고 상세 정보는 아래로 열고 닫는다', async ({ page, mockApi }, testInfo) => {
+  const name = '오버사이즈 코튼 스트라이프 옥스퍼드 버튼다운 셔츠'
+  mockApi.wardrobeItems = [createWardrobeItem({ name, storageLocation: '안방 옷장' })]
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/closet/item-1')
+  const title = page.getByRole('heading', { name }).getByRole('button')
+  await expect(title).toHaveAttribute('aria-expanded', 'false')
+  const row = (await title.boundingBox())!.height
+  const toggle = page.getByRole('button', { name: '상세 정보', exact: true })
+  const top = (await toggle.boundingBox())!.y
+  await page.screenshot({ path: testInfo.outputPath('folded.png'), animations: 'disabled' })
+  await title.click()
+  await expect.poll(async () => (await title.boundingBox())!.height).toBeCloseTo(row * 2)
+  expect((await toggle.boundingBox())!.y).toBeCloseTo(top + row)
+  await toggle.click()
+  const panel = page.locator('[id="' + await toggle.getAttribute('aria-controls') + '"]')
+  await expect(panel).toHaveCSS('opacity', '1')
+  await page.screenshot({ path: testInfo.outputPath('opened.png'), animations: 'disabled' })
+  await toggle.click()
+  await expect(panel).toHaveCSS('height', '0px')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await title.click()
+  await expect(title).toHaveCSS('height', row + 'px')
+  await expect(panel).toHaveCSS('transition-property', 'none')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.getByRole('heading', { name })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('wide.png'), animations: 'disabled' })
+})
+
+test('옷 수정에서 저장된 소재와 사이즈를 확인하고 계절과 함께 변경한다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  mockApi.wardrobeItems = [createWardrobeItem({
+    sizeLabel: 'EU 48', chestWidthCm: 54, fashionAttributes: { material: 'cotton', warmth: 'light' },
+    displayImageAsset: { deliveryUrl: 'https://closet-test.invalid/edit.png' },
+  })]
+  await page.route('https://closet-test.invalid/edit.png', (route) => route.fulfill({
+    contentType: 'image/png', body: readFileSync('tests/support/mock-shirt.png'),
+  }))
+  await page.goto('/closet/item-1')
+  const summary = page.getByRole('button', { name: '상세 정보', exact: true })
+  await expect(summary).toContainText('EU 48 · 면')
+  await page.getByRole('button', { name: '옷 정보 수정' }).click()
+  const edit = page.getByRole('dialog', { name: '옷 정보 수정' })
+  await expect(edit.getByRole('button', { name: '소재 면' })).toBeInViewport()
+  await edit.evaluate(async el => { await Promise.all(el.getAnimations().map(animation => animation.finished)) })
+  await page.keyboard.press('Shift+Tab')
+  await expect(edit.getByRole('button', { name: '변경사항 저장' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(edit.getByRole('button', { name: '정보 수정 닫기' })).toBeFocused()
+  await page.screenshot({ path: testInfo.outputPath('edit.png'), animations: 'disabled' })
+  await edit.getByRole('button', { name: '소재 면' }).click()
+  const material = page.getByRole('dialog', { name: '소재 선택' })
+  await expect(material.getByText(/저장된 값/)).toBeVisible()
+  await material.getByRole('button', { name: '리넨' }).click()
+  const size = edit.getByRole('button', { name: /사이즈 정보/ })
+  await size.click()
+  const sheet = page.getByRole('dialog', { name: '사이즈 정보' })
+  await sheet.getByLabel('표기 사이즈').fill('00')
+  await page.keyboard.press('Escape')
+  await expect(size).toContainText('EU 48')
+  await size.click()
+  await sheet.getByLabel('표기 사이즈').fill('0')
+  await sheet.getByRole('button', { name: '사이즈 적용' }).click()
+  await edit.getByRole('button', { name: '여름', exact: true }).click()
+  expect(mockApi.operations).not.toContain('UpdateWardrobeItem')
+  await edit.getByRole('button', { name: '변경사항 저장' }).click()
+  await expect(edit).toHaveCount(0)
+  await expect(summary).toContainText('0 · 리넨')
+  expect(mockApi.wardrobeItems[0]).toMatchObject({
+    seasons: ['spring', 'summer'], sizeLabel: '0', chestWidthCm: 54, fashionAttributes: { material: 'linen', warmth: 'light' },
+  })
+})

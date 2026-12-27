@@ -105,6 +105,7 @@ test('한국 기준 내일의 예보로 다음 주 일정에 코디를 담고 �
   await tomorrowForecast.getByRole('button', { name: '착용 코디 목록 닫기' }).click()
   await expect(page.getByRole('button', { name: /오늘 24도, 맑음/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /내일 예보 13도, 비/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: '내일 코디 추천', exact: true })).toContainText('9°–17°')
   expect(requests.weatherDates).toEqual([today, tomorrow])
   expect(requests.recommendationInputs).toEqual([])
   await page.screenshot({ path: testInfo.outputPath('tomorrow-forecast-mobile.png'), animations: 'disabled' })

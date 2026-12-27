@@ -16,9 +16,7 @@
 .lookbook-archive-view-switch > button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .lookbook-archive-view-switch > button { transition: none; } }
 .lookbook-archive-count { min-width: 0; color: var(--color-ink); font-size: 12px; font-weight: 650; }
-.lookbook-archive-actions { display: flex; flex: none; align-items: center; gap: 5px; }
 @media (max-width: 355px) {
-  .lookbook-archive-actions { gap: 2px; }
   .lookbook-archive-view-switch > button { padding-inline: 7px; min-width: 58px; }
 }
 

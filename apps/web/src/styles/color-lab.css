@@ -91,15 +91,42 @@
 @media (min-width: 768px) {
   .closet-page, .lookbook-page { --catalog-facet-height: 64px; }
 }
-.closet-page .closet-filter-row, .lookbook-page .lookbook-archive-facets { min-height: var(--catalog-facet-height); }
-.closet-page .closet-results-toolbar, .lookbook-page .lookbook-archive-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin-block: 7px 5px; }
+.closet-page .closet-filter-row, .lookbook-page .lookbook-archive-facets { min-height: var(--catalog-facet-height); margin-top: 3px; }
+.closet-page .closet-results-toolbar, .lookbook-page .lookbook-archive-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin-block: 4px 3px; }
 .closet-results-context { display: flex; align-items: center; min-width: 0; gap: 7px; flex: 1; }
 .closet-results-count { white-space: nowrap; font-size: 12px; font-weight: 650; }
-.closet-results-actions { display: flex; align-items: center; gap: 5px; flex: none; }
+/* 검색과 필터는 같은 캡슐 안에서 각각 44px의 터치 영역을 유지한다. */
+.closet-results-actions, .lookbook-archive-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+.catalog-search-tools {
+  display: flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+.catalog-search-tools .collection-action {
+  border-color: transparent;
+  background: transparent;
+  border-radius: 50%;
+}
+.catalog-search-tools .collection-action[aria-expanded='true'] { background: var(--color-sage); }
+.catalog-search-tools > button:first-child:not(:last-child) { position: relative; }
+.catalog-search-tools > button:first-child:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  height: 16px;
+  width: 1px;
+  background: var(--color-line);
+}
+:is(.closet-results-actions, .lookbook-archive-actions) .collection-action[data-primary] { border-radius: 50%; }
+@media (hover: hover) {
+  .catalog-search-tools .collection-action:hover { background: var(--color-sage); }
+}
 .closet-page .wardrobe-cabinet, .lookbook-page .wardrobe-cabinet { margin-top: 0; }
 @media (min-width: 640px) { .wardrobe-item-grid.closet-masonry-grid { --closet-masonry-columns: 3; } }
 @media (min-width: 1024px) { .wardrobe-item-grid.closet-masonry-grid { --closet-masonry-columns: 4; } }
-@media (max-width: 355px) { .closet-results-actions { gap: 2px; } .closet-results-context { gap: 4px; } .closet-page .closet-results-toolbar, .lookbook-page .lookbook-archive-toolbar { gap: 4px; } }
+@media (max-width: 355px) { .closet-results-actions, .lookbook-archive-actions { gap: 5px; } .closet-results-context { gap: 4px; } .closet-page .closet-results-toolbar, .lookbook-page .lookbook-archive-toolbar { gap: 4px; } }
 @media (hover: hover) { .closet-gallery-card > button:not([aria-pressed]):hover img { transform: scale(1.045); } }
 .closet-gallery-card > button:not([aria-pressed]):active img { transform: scale(.97); }
 @media (prefers-reduced-motion: reduce) {
@@ -545,7 +572,6 @@
 .plan-gallery-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-gallery-card:not([data-position='center']) .plan-gallery-card-caption { font-size: 12px; text-align: center; }
 .plan-circular-gallery:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 16px; }
-.plan-gallery-detail-hint { font-size: 11px; font-weight: 500; color: var(--color-muted); }
 .plan-gallery-loading-visual { width: 100%; height: 100%; border-radius: 12px; background: var(--color-line); opacity: .45; }
 .plan-gallery-placeholder-line { display: block; width: 65%; height: 12px; border-radius: 5px; background: var(--color-line); }
 /* 옆 날짜의 사진 영역 자체가 방향 버튼이다. 반투명 원만 카드 가장자리에 표시한다. */
@@ -559,35 +585,44 @@
 .plan-gallery-card-actions { flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; }
 .plan-gallery-card-actions:empty { display: none; }
 .plan-gallery-card-actions .decision-workspace { flex: none; padding: 0; overflow: visible; }
-.plan-gallery-card-actions .decision-options { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; border: 0; }
-.plan-gallery-card-actions .decision-option { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface); font-size: 13px; font-weight: 600; text-align: center; }
+.plan-gallery-card-actions .decision-options { display: flex; gap: 6px; margin: 0; padding: 0; border: 0; }
+.plan-gallery-card-actions .decision-option { flex: 1; min-width: 0; word-break: keep-all; }
+.plan-gallery-card-actions .decision-option:not(:only-child) { flex-direction: column; gap: 4px; padding-inline: 3px; }
+.plan-gallery-view, .plan-gallery-card-actions .decision-option { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface); font-size: 13px; font-weight: 600; text-align: center; }
 .plan-gallery-card-actions .decision-option > svg { flex-shrink: 0; color: var(--color-accent); }
 .plan-decision-status { padding: 10px; font-size: 12px; color: var(--color-muted); text-align: center; }
+/* 추천이 가능한 저장 코디만 상세 링크와 추천을 나란히 두고 착용 확인은 다음 줄에 둔다. */
+.plan-gallery-card-actions:has(> .plan-gallery-view) { margin-top: 8px; }
+.plan-gallery-card-actions:has(> .plan-gallery-view + .today-decision-action) {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.plan-gallery-card-actions > :not(.plan-gallery-view, .today-decision-action) { grid-column: 1 / -1; }
 .plan-gallery-card-actions .today-decision-action { margin: 0; }
 .plan-gallery-card-actions .today-decision-button {
-  min-height: 44px; gap: 8px; padding: 9px 12px; border-radius: 10px; font-size: 13px;
+  min-height: 44px; height: 100%; gap: 4px; padding: 6px 3px; border-radius: 10px; font-size: 13px;
+  flex-wrap: wrap; word-break: keep-all;
+}
+.plan-gallery-view + .today-decision-action .today-decision-button span + span {
+  flex-basis: 100%; padding: 0; border: 0;
 }
 /* 착장과 구분되는 선택일의 보조 탐색 영역. 기존 카드의 초점을 유지한다. */
 .plan-gallery-toolbar .plan-date-history-action { width: 100%; min-width: 0; }
 .plan-date-history-entry {
-  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 60px;
-  padding: 7px 8px 7px 12px; border: 1px solid var(--color-line); border-radius: 14px;
-  background: var(--color-surface); color: var(--color-ink); text-align: left;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px;
+  padding: 6px 4px; color: var(--color-ink); text-align: left;
 }
-.plan-date-history-icon { flex: none; color: var(--color-brand-secondary-ink); }
-.plan-date-history-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
-.plan-date-history-copy strong { font-size: 14px; line-height: 1.25; font-weight: 650; }
+.plan-date-history-icon { flex: none; color: #96492f; }
+.plan-date-history-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 5px; }
+.plan-date-history-copy strong { font-size: 15px; line-height: 1.25; font-weight: 650; letter-spacing: -.025em; }
 .plan-date-history-copy small { font-size: 12px; line-height: 1.35; color: var(--color-muted); overflow-wrap: anywhere; }
 .plan-date-history-cta {
-  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 3px;
-  min-height: 44px; padding: 6px 10px; border-radius: 10px;
-  background: var(--color-brand-secondary); color: var(--color-ink); font-size: 12px; font-weight: 650; white-space: nowrap;
+  display: grid; flex: none; place-items: center; width: 36px; height: 36px;
+  border: 1px solid #c9aa97; border-radius: 50%; color: #90432f;
   transition: background-color var(--studio-motion) var(--studio-ease);
 }
 .plan-date-history-entry:active .plan-date-history-cta { background: var(--color-brand-secondary-soft); }
 .plan-date-history-entry:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 @media (hover: hover) {
-  .plan-date-history-entry:hover { border-color: var(--color-accent); }
   .plan-date-history-entry:hover .plan-date-history-cta { background: var(--color-brand-secondary-soft); }
 }
 @media (prefers-reduced-motion: reduce) { .plan-date-history-cta { transition: none; } }

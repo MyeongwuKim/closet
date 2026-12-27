@@ -1,4 +1,5 @@
 import type { WardrobeItem } from '@closet/types'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { seasonLabels } from '../../../constants/seasons'
 import { formatRecentWearLabel } from '../../../utils/wearDate'
@@ -9,6 +10,37 @@ import { WardrobeWearPreferenceControl } from './WardrobeWearPreferenceSheet'
 interface ClosetDetailSummaryProps {
   item: WardrobeItem
   onRecommend: () => void
+}
+
+/** 실제 한 줄 너비를 넘는 이름만 펼칠 수 있게 한다. */
+function ItemName({ name }: { name: string }) {
+  const labelRef = useRef<HTMLSpanElement>(null)
+  const [long, setLong] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+
+  useLayoutEffect(() => {
+    const text = labelRef.current
+    if (!text) return
+    const observer = new ResizeObserver(() => {
+      const overflows = text.scrollWidth > text.clientWidth || text.scrollHeight > Math.ceil(parseFloat(getComputedStyle(text).lineHeight))
+      setLong(overflows)
+      if (!overflows) setExpanded(false)
+    })
+    observer.observe(text)
+    return () => observer.disconnect()
+  }, [long])
+
+  const label = <span ref={labelRef} className={expanded ? 'w-full line-clamp-2 break-keep wrap-anywhere' : 'block w-full truncate'}>{name}</span>
+  return (
+    <h1 className="text-[24px] font-bold leading-tight tracking-[-0.04em] lg:text-3xl">
+      {long ? (
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
+          className={`flex w-full items-start overflow-hidden text-left transition-[height] duration-300 ease-out motion-reduce:transition-none ${expanded ? 'h-[2lh]' : 'h-[1lh]'}`}>
+          {label}
+        </button>
+      ) : label}
+    </h1>
+  )
 }
 
 /** 옷의 이름, 탐색 가능한 기본 분류와 착용 기록을 사진 바로 다음에 보여준다. */
@@ -26,7 +58,7 @@ export function ClosetDetailSummary({ item, onRecommend }: ClosetDetailSummaryPr
 
   return (
     <section className="min-w-0 text-ink lg:col-start-2 lg:row-start-1 lg:pt-2" aria-label="옷 기본 정보">
-      <h1 className="break-words text-[24px] font-bold leading-tight tracking-[-0.04em] lg:text-3xl">{item.name}</h1>
+      <ItemName key={item.name} name={item.name} />
       <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
         <span className="break-words">{item.brandName || '브랜드 없음'}</span>
         {categories.length === 0 && <span>· 미분류</span>}

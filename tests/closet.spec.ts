@@ -67,6 +67,7 @@ test.describe('옷장', () => {
     await expect(page.getByText('미등록', { exact: true })).toHaveCount(2)
     const openEditor = page.getByRole('button', { name: '옷 정보 수정' })
     await openEditor.click()
+    await page.getByRole('button', { name: '분류와 색상 수정' }).click()
     const editor = page.getByRole('dialog', { name: '옷 정보 수정' })
     const hex = editor.getByRole('textbox', { name: '대표 색상값 (HEX)' })
     const save = editor.getByRole('button', { name: '변경사항 저장' })
@@ -76,6 +77,7 @@ test.describe('옷장', () => {
     expect(mockApi.wardrobeItems[0].colorHex).toBeNull()
 
     await openEditor.click()
+    await page.getByRole('button', { name: '분류와 색상 수정' }).click()
     await hex.fill('#123')
     await expect(save).toBeDisabled()
     await hex.fill('#555845')
@@ -89,6 +91,7 @@ test.describe('옷장', () => {
     await expect(page.getByText('#555845', { exact: true })).toBeVisible()
 
     await openEditor.click()
+    await page.getByRole('button', { name: '분류와 색상 수정' }).click()
     await expect(hex).toHaveValue('#555845')
     await hex.fill('')
     await save.click()
@@ -191,6 +194,7 @@ test.describe('옷장', () => {
     await page.goto('/closet/item-1')
     await page.getByRole('button', { name: '옷 정보 수정' }).click()
     const editor = page.getByRole('dialog', { name: '옷 정보 수정' })
+    await editor.getByRole('button', { name: '분류와 색상 수정' }).click()
     const analyze = editor.getByRole('button', { name: '기존 사진으로 색상 분석' })
     await expect(analyze).toBeVisible({ timeout: 4000 })
     await analyze.click()

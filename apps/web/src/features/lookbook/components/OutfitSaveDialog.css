@@ -1,0 +1,32 @@
+.outfit-save-sheet .outfit-picker-mini-look {
+  min-height: 64px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-canvas);
+}
+
+.outfit-save-sheet .outfit-picker-mini-look__heading span {
+  display: none;
+}
+
+.outfit-save-sheet .outfit-picker-mini-look__rail > div {
+  flex-basis: 42px;
+  height: 48px;
+}
+
+.outfit-save-sheet fieldset button[aria-pressed] {
+  overflow-wrap: anywhere;
+}
+
+.outfit-save-sheet .outfit-style-add {
+  min-height: 44px;
+  flex-direction: row;
+  font-size: 12px;
+}
+
+.outfit-save-sheet .outfit-style-add span {
+  width: auto;
+  height: auto;
+  background: transparent;
+}

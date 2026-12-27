@@ -120,9 +120,10 @@ for (const edit of [false, true]) {
     if (edit) {
       await detail.getByRole('button', { name: '옷 바꿔서 담기', exact: true }).click()
       await detail.getByRole('button', { name: /상의 아이템 바꾸기/ }).click()
+      await page.getByRole('button', { name: '옷장 펼치기', exact: true }).click()
       const picker = page.getByRole('dialog', { name: '상의 옷 선택', exact: true })
       await picker.getByRole('button', { name: /오늘 입은 새 셔츠/ }).click()
-      await picker.getByRole('button', { name: '1개 선택 완료', exact: true }).click()
+      await expect(picker).toHaveCount(0)
     }
     await detail.getByRole('radio', { name: '입은 코디 기록', exact: true }).click()
     await detail.screenshot({ path: testInfo.outputPath(`history-register-worn-${edit ? 'edited' : 'original'}.png`), animations: 'disabled' })
@@ -240,9 +241,10 @@ for (const width of [390, 1440]) {
     await expect(detail.getByRole('button', { name: '이 날짜에 담기' })).toBeDisabled()
     await detail.getByRole('button', { name: '옷 바꿔서 담기', exact: true }).click()
     await detail.getByRole('button', { name: /상의 아이템 바꾸기/ }).click()
+    await page.getByRole('button', { name: '옷장 펼치기', exact: true }).click()
     const picker = page.getByRole('dialog', { name: '상의 옷 선택', exact: true })
     await picker.getByRole('button', { name: /새 셔츠/ }).click()
-    await picker.getByRole('button', { name: '1개 선택 완료', exact: true }).click()
+    await expect(picker).toHaveCount(0)
     await expect(detail.getByRole('button', { name: '이 날짜에 담기' })).toBeEnabled()
     await detail.getByRole('button', { name: '이 날짜에 담기' }).click()
     await expect(page).toHaveURL(/\/plan\?view=today&date=2026-11-14$/)

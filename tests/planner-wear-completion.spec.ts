@@ -90,9 +90,10 @@ for (const [action, operation] of [
     if (operation === 'SetDirectPlannerEntry') {
       await page.getByRole('button', { name: '코디 수정', exact: true }).click()
       await page.getByRole('button', { name: /상의 아이템 바꾸기/ }).click()
+      await page.getByRole('button', { name: '옷장 펼치기', exact: true }).click()
       const picker = page.getByRole('dialog', { name: '상의 옷 선택' })
       await picker.getByRole('button', { name: /교체용 상의/ }).click()
-      await picker.getByRole('button', { name: '1개 선택 완료' }).click()
+      await expect(picker).toHaveCount(0)
       submit = page.getByRole('button', { name: '변경사항 저장', exact: true })
     } else if (operation === 'SetPlannerEntry') {
       await page.getByRole('button', { name: '코디북에서 고르기' }).click()

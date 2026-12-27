@@ -48,6 +48,11 @@ test('옷 이름과 세부 종류, 색상, 태그를 검색한다', () => {
   }
 })
 
+test('브랜드·옷 이름·태그를 순서에 관계없이 함께 검색한다', () => {
+  const shirt = createItem('셔츠', { brandName: 'COS', tags: ['여행'] })
+  assert.deepEqual(filterOutfitItems([shirt, ...items], { query: '여행 cos 셔츠', season: null, color: null }), [shirt])
+})
+
 test('수동 코디에서 보관 위치로 옷을 찾을 수 있다', () => {
   const stored = createItem('본가 셔츠', { storageLocation: '침대 아래 겨울옷 박스' })
   assert.deepEqual(filterOutfitItems([stored, ...items], { query: '겨울옷 박스', season: null, color: null }).map((item) => item.id), ['본가 셔츠'])

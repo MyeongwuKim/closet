@@ -87,6 +87,21 @@ textarea:focus-visible {
   outline-offset: 4px;
 }
 
+/* 클릭·터치와 자동 포커스에서는 선택 상태나 기존 테두리를 유지하고 포커스 링만 숨긴다. */
+html:not([data-keyboard-focus]) :focus:not([data-selected="true"], [data-drop-target]),
+html:not([data-keyboard-focus]) label:focus-within,
+html:not([data-keyboard-focus]) .plan-gallery-edge:focus-visible .plan-gallery-glass-arrow {
+  outline: none !important;
+}
+
+html:not([data-keyboard-focus]) :is([class*="focus:ring-"], [class*="focus-visible:ring-"]):focus {
+  --tw-ring-shadow: 0 0 #0000;
+}
+
+html:not([data-keyboard-focus]) :is(.catalog-search-field, .brand-filter-search):focus-within {
+  box-shadow: none;
+}
+
 .collection-heading {
   display: flex;
   justify-content: space-between;
@@ -332,16 +347,6 @@ textarea:focus-visible {
   }
 }
 
-@keyframes ai-recommendation-sheet-enter {
-  from {
-    transform: translateY(100%);
-  }
-
-  to {
-    transform: none;
-  }
-}
-
 @keyframes ai-recommendation-chat-enter {
   from {
     opacity: 0;
@@ -547,12 +552,12 @@ textarea:focus-visible {
 @keyframes option-picker-enter {
   from {
     opacity: 0;
-    transform: translateY(0.75rem) scale(0.96);
+    transform: translateY(0.75rem);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -709,7 +714,7 @@ textarea:focus-visible {
   height: min(calc(25rem + env(safe-area-inset-bottom)), 74dvh);
   max-height: calc(100dvh - 1.5rem);
   padding-bottom: env(safe-area-inset-bottom);
-  animation: ai-recommendation-sheet-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: room-drawer-sheet-enter 300ms cubic-bezier(.22,.75,.3,1) both;
 }
 
 .ai-recommendation-chat-enter {
@@ -830,8 +835,39 @@ textarea:focus-visible {
   animation-delay: 280ms;
 }
 
-.option-picker-enter {
+.option-picker-enter,
+.option-sheet-enter {
   animation: option-picker-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 작은 화면에서는 아래에서 올라오고, 중앙 팝업은 제자리에서 나타난다. */
+@media (max-width: 639px) {
+  .option-sheet-enter {
+    animation: room-drawer-sheet-enter 300ms cubic-bezier(.22,.75,.3,1) both;
+  }
+}
+
+@keyframes toast-remaining {
+  to { transform: scaleX(0); }
+}
+
+@keyframes catalog-pulse {
+  50% { opacity: .58; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast-remaining { animation: toast-remaining linear forwards; }
+  .catalog-skeleton { animation: catalog-pulse 1.6s ease-in-out infinite; }
+  :where(.option-picker-enter, .option-sheet-enter, .room-drawer-sheet, .ai-recommendation-sheet, .toast-enter, .toast-leave) button {
+    transition: scale 140ms ease-out, background-color 140ms ease-out;
+  }
+  :where(.option-picker-enter, .option-sheet-enter, .room-drawer-sheet, .ai-recommendation-sheet, .toast-enter) button:enabled:active {
+    scale: .97;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-remaining { display: none; }
 }
 
 .option-picker-backdrop {
@@ -935,6 +971,7 @@ textarea:focus-visible {
   }
 
   .option-picker-enter,
+  .option-sheet-enter,
   .option-picker-backdrop {
     animation: none;
   }

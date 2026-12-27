@@ -31,10 +31,10 @@ export function PlanTodayEmptyState({ isToday, editPath, onChooseOutfit }: PlanT
               <ImagePlus size={18} aria-hidden="true" /><span>첫 옷 사진 추가</span>
             </Link>}
             {hasSavedOutfits && <button type="button" onClick={onChooseOutfit} className="decision-option" aria-label="코디북에서 고르기">
-              <Images size={18} aria-hidden="true" /><span>코디북에서 고르기</span>
+              <Images size={18} aria-hidden="true" /><span>코디북</span>
             </button>}
             {hasClothes && <Link to={editPath} className="decision-option" aria-label={hasSavedOutfits ? '옷 직접 고르기' : '내 옷으로 코디 만들기'}>
-              <Shirt size={18} aria-hidden="true" /><span>{hasSavedOutfits ? '옷 직접 고르기' : '내 옷으로 코디 만들기'}</span>
+              <Shirt size={18} aria-hidden="true" /><span>{hasSavedOutfits ? '직접 고르기' : '내 옷으로 코디 만들기'}</span>
             </Link>}
           </div>}
     </div>

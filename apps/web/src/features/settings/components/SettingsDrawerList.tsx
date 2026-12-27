@@ -1,5 +1,7 @@
-import { BarChart3, Bell, ChevronRight, CloudSun, Info, Shirt, UserRound, type LucideIcon } from 'lucide-react'
+import { BarChart3, Bell, ChevronRight, CloudSun, Info, Shirt, Sparkles, UserRound, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { usePreviewCreditDialogStore } from '../../lookbook/stores/usePreviewCreditDialogStore'
+import { useMeQuery } from '../api/profileQueries'
 import { useSettingsDrawerNavigation } from '../hooks/useSettingsDrawerNavigation'
 import './SettingsDrawerList.css'
 
@@ -11,7 +13,7 @@ interface SettingsMenuItem {
 
 const menuGroups: Array<{ kind: 'wardrobe' | 'environment' | 'account'; title: string; items: SettingsMenuItem[] }> = [
   {
-    title: '옷장 관리',
+    title: '옷장 및 AI',
     kind: 'wardrobe',
     items: [
       { path: '/settings/statistics', title: '옷장 통계', icon: BarChart3 },
@@ -35,7 +37,22 @@ const menuGroups: Array<{ kind: 'wardrobe' | 'environment' | 'account'; title: s
   },
 ]
 
-/** AI 룩북 프로필을 첫 카드로 표시하고 나머지 설정은 옷장 관리·알림 및 환경·계정 및 앱으로 묶는다. 프로필은 바로 열고 나머지 메뉴만 서랍 효과를 적용한다. */
+/** 사용권 안내는 선택할 때만 조회하고 설정 화면을 벗어나지 않는다. */
+function CreditMenuRow() {
+  const me = useMeQuery()
+  const ask = usePreviewCreditDialogStore(state => state.ask)
+  return (
+    <button type="button" className="settings-menu-row w-full text-left" disabled={!me.data}
+      onClick={() => { if (me.data) void ask(me.data.id, 'info') }}>
+      <Sparkles className="settings-menu-icon" size={20} strokeWidth={1.6} aria-hidden="true" />
+      <span>AI 사용권</span>
+      <span className="ml-auto text-xs font-normal text-muted">잔액·충전</span>
+      <ChevronRight className="text-muted" size={17} strokeWidth={1.6} aria-hidden="true" />
+    </button>
+  )
+}
+
+/** 개인화 카드 아래에 옷장 및 AI, 알림 및 환경, 계정 및 앱을 각각 묶는다. */
 export function SettingsDrawerList() {
   const { openingPath, openDrawer } = useSettingsDrawerNavigation()
 
@@ -67,6 +84,7 @@ export function SettingsDrawerList() {
                 <ChevronRight className="settings-menu-arrow" size={17} strokeWidth={1.6} aria-hidden="true" />
               </Link>
             ))}
+            {group.kind === 'wardrobe' && <CreditMenuRow />}
           </div>
         </section>
       ))}

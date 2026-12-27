@@ -15,3 +15,13 @@
     transition: none;
   }
 }
+
+/* 추천 결과가 저장 영역까지 차지하는 동안 뒤의 일정·저장 동작도 포커스에서 제외한다. */
+.outfit-composer__editor:has(.studio-recommendation) + .outfit-composer__footer {
+  display: none;
+}
+
+.outfit-composer__editor .studio-recommendation {
+  height: min(40dvh, 390px);
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}

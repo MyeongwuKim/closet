@@ -20,6 +20,9 @@
 
 .style-profile-basics, .style-profile-fit { min-width: 0; border: 0; }
 .style-profile-basics > legend, .style-profile-fit > legend { font-size: 15px; font-weight: 750; line-height: 1.4; }
+.style-profile-basics > legend small { margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--color-muted); }
+.style-profile-basics > .style-profile-field { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 6px; align-items: center; }
+.style-profile-basics > .style-profile-field > p { margin: 0; }
 .style-profile-field { display: block; min-width: 0; margin-top: 8px; }
 .style-profile-field-label { display: flex; min-width: 0; align-items: center; gap: 6px; justify-content: space-between; margin-bottom: 6px; color: var(--color-ink); font-size: 12px; font-weight: 650; }
 .style-profile-field-label small, .style-profile-fit > legend small { flex: none; color: var(--color-muted); font-size: 11px; font-weight: 500; }

@@ -330,6 +330,7 @@ function handleGraphql(api: MockApi, { query, variables = {} }: GraphqlRequest):
         ? [{ outfitId: id, date: entry.date, wornAt: entry.wornAt ?? null, temperatureC: entry.wornAt ? entry.wearTemperatureC ?? null : null }] : [])
     }) }
     case 'SyncWearWeatherLocation': return { syncWearWeatherLocation: true }
+    case 'TemperatureWearHistoryStudio':
     case 'TemperatureWearHistory': return { temperatureWearHistory: { items: [], totalCount: 0, hasNextPage: false, nextCursor: null } }
     case 'PlannerWeek': return { plannerWeek: plannerWeekPayload(api, variables.weekStartsOn) }
     case 'PlannerEntries': return { plannerEntries: api.plannerEntries.filter((entry) => entry.date >= variables.from && entry.date <= variables.to).map((entry) => withPlannerWardrobeItems(api, entry)) }

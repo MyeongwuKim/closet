@@ -15,11 +15,13 @@ interface OutfitRecommendationActionsProps {
   /** 이미 배정된 오늘 코디는 선택 유도 배너 없이 변경 행동만 표시한다. */
   isChange?: boolean
   tomorrowDate?: string
+  /** 일간 버튼 옆에 표시하는 선택일 예보. 추천 요청의 입력과 분리한다. */
+  decisionForecast?: WeatherSnapshot | null
   initialWeather?: WeatherSnapshot
 }
 
 /** 추천과 기록 팝업은 기존 경로로 열고, 오늘 화면에서는 추천을 주요 행동으로 표시한다. */
-export function OutfitRecommendationActions({ placement = 'floating', showHistory = true, showRecommendation = true, isChange = false, tomorrowDate, initialWeather }: OutfitRecommendationActionsProps) {
+export function OutfitRecommendationActions({ placement = 'floating', showHistory = true, showRecommendation = true, isChange = false, tomorrowDate, initialWeather, decisionForecast }: OutfitRecommendationActionsProps) {
   const [isRecommendationOpen, setIsRecommendationOpen] = useState(false)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const historyIconRef = useRef<IconHandle>(null)
@@ -57,7 +59,14 @@ export function OutfitRecommendationActions({ placement = 'floating', showHistor
         >
           <Sparkles size={inHeader ? 17 : 18} aria-hidden="true" />
           {isDecision ? (
-            <span>{isChange ? 'AI로 변경' : tomorrowDate ? '내일 코디 추천' : 'AI 코디 추천'}</span>
+            <>
+              <span>{isChange ? 'AI로 변경' : tomorrowDate ? '내일 코디 추천' : 'AI 코디 추천'}</span>
+              {decisionForecast?.date === date && (
+                <span className="shrink-0 border-l border-white/40 pl-2 text-xs tabular-nums">
+                  {decisionForecast.minTemperatureC}°–{decisionForecast.maxTemperatureC}°
+                </span>
+              )}
+            </>
           ) : (
             <span className={inHeader ? 'text-xs' : 'hidden text-xs md:inline'}>
               {inHeader ? 'AI 추천' : 'AI 코디'}

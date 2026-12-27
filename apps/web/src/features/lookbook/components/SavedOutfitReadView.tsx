@@ -17,7 +17,7 @@ interface Props {
   onOpenItem: (item: OutfitWardrobeItem, trigger: HTMLButtonElement) => void
 }
 
-/** 보기 모드에서는 실제 저장된 옷 사진을 한 장의 착장으로 펼치고, 아래에 착용 요약과 개별 옷 상세 진입점을 표시한다. */
+/** 옷 상세와 같은 순서로 착용 횟수와 날짜를 보여주고, 기록을 구성 목록 앞에 모은다. */
 export function SavedOutfitReadView({ name, description, items, wearSummary, history, onOpenItem }: Props) {
   const displayItems = sortReadItems(items)
   return (
@@ -26,25 +26,27 @@ export function SavedOutfitReadView({ name, description, items, wearSummary, his
         <OutfitItemsBox outfitName={name} items={displayItems} className="saved-outfit-detail-flatlay aspect-[8/5] w-full !p-4 md:aspect-[4/5] md:!p-5" />
       </div>
       <div className="min-w-0">
-        <h1 className="break-words text-2xl font-semibold leading-tight tracking-tight">{name}</h1>
-        <p className="mt-1.5 text-sm leading-5 text-muted">{description}</p>
-        <dl className="mt-3 grid grid-cols-2 divide-x divide-line rounded-xl border border-line bg-surface py-3">
-          <div className="min-w-0 px-3">
-            <dt className="flex items-center gap-1.5 text-xs text-muted"><CalendarDays size={14} aria-hidden="true" /> 마지막 착용</dt>
-            <dd className="mt-1.5 break-words text-sm font-semibold">{wearSummary?.latestWornDate ? formatWearDate(wearSummary.latestWornDate) : wearSummary?.wornCount === 0 ? '기록 없음' : '—'}</dd>
-          </div>
-          <div className="min-w-0 px-3">
-            <dt className="flex items-center gap-1.5 text-xs text-muted"><Shirt size={14} aria-hidden="true" /> 착용 횟수</dt>
-            <dd className="mt-1.5 text-sm font-semibold tabular-nums">{wearSummary?.wornCount === undefined ? '—' : `${wearSummary.wornCount}회`}</dd>
-          </div>
-        </dl>
-        {wearSummary?.temperatureLabel && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted" title={wearSummary.temperatureTitle}><Thermometer size={13} aria-hidden="true" />{wearSummary.temperatureLabel}</p>}
-        {wearSummary?.wornCount === 0 && wearSummary.label.startsWith('착용 예정') && <p className="mt-2 text-xs text-muted">{wearSummary.label}</p>}
+        <h1 className="break-keep wrap-anywhere text-2xl font-bold leading-tight tracking-[-0.04em]">{name}</h1>
+        <p className="mt-1 text-sm leading-5 text-muted">{description}</p>
+        <section aria-label="착용 정보" className="mt-3 border-t border-line [&>details]:mt-0">
+          <dl className="grid grid-cols-2 divide-x divide-line py-3">
+            <div className="min-w-0 pl-3 pr-2">
+              <dt className="flex items-center gap-1.5 text-xs text-muted"><Shirt size={14} aria-hidden="true" /> 착용 횟수</dt>
+              <dd className="mt-1 text-base font-bold tabular-nums">{wearSummary?.wornCount === undefined ? '—' : `${wearSummary.wornCount}회`}</dd>
+            </div>
+            <div className="min-w-0 pl-4 pr-2">
+              <dt className="flex items-center gap-1.5 text-xs text-muted"><CalendarDays size={14} aria-hidden="true" /> 최근 착용</dt>
+              <dd className="mt-1 break-words text-base font-bold">{wearSummary?.latestWornDate ? formatWearDate(wearSummary.latestWornDate) : wearSummary?.wornCount === 0 ? '기록 없음' : '—'}</dd>
+            </div>
+          </dl>
+          {wearSummary?.temperatureLabel && <p className="flex items-center gap-1.5 pb-3 pl-3 text-xs text-muted" title={wearSummary.temperatureTitle}><Thermometer size={14} aria-hidden="true" />{wearSummary.temperatureLabel}</p>}
+          {wearSummary?.wornCount === 0 && wearSummary.label.startsWith('착용 예정') && <p className="pb-3 pl-3 text-xs text-muted">{wearSummary.label}</p>}
+          {history}
+        </section>
         <section className="mt-4" aria-label="코디 구성">
-          <h2 className="flex items-baseline gap-2 text-base font-semibold">코디 구성 <span className="text-xs font-normal text-muted">{items.length}벌</span></h2>
+          <h2 className="text-base font-semibold">코디 구성</h2>
           <OutfitCompositionItems items={items} onOpenItem={onOpenItem} />
         </section>
-        {history}
       </div>
     </div>
   )

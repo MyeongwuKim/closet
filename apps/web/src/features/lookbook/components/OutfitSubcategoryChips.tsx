@@ -15,7 +15,7 @@ export function OutfitSubcategoryChips({ label, options, value, onChange, classN
         {['all', ...options].map((option) => (
           <button
             type="button"
-            onClick={() => onChange(option)}
+            onClick={() => onChange(value === option ? 'all' : option)}
             className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-bold transition ${
               value === option
                 ? 'bg-ink text-white'

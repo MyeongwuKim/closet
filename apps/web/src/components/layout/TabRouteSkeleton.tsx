@@ -95,8 +95,11 @@ function CatalogRouteSkeleton({ variant }: { variant: 'wardrobe' | 'outfit' }) {
             </div>
             <header className="closet-results-toolbar">
               <h1 className="sr-only">내 옷장</h1>
-              <div className="closet-results-context"><span className="closet-results-count">불러오는 중</span>{searchParams.has('category') && <span className="h-11 w-24 rounded-lg bg-line/40" aria-hidden="true" />}</div>
-              <div className="closet-results-actions" aria-hidden="true">{Array.from({ length: 3 }, (_, index) => <span key={index} className="block size-11 rounded-xl bg-line/45" />)}</div>
+              <div className="closet-results-context"><span className="closet-results-count">불러오는 중</span></div>
+              <div className="closet-results-actions" aria-hidden="true">
+                <span className="block h-11 w-[88px] rounded-full bg-line/45" />
+                <span className="block size-11 rounded-full bg-line/45" />
+              </div>
             </header>
             <div className="contents" inert><CatalogSearchField isOpen={Boolean(searchQuery.trim())} value={searchQuery} onChange={ignoreChange} label="옷장 검색 준비 중" placeholder="이름, 브랜드, 종류, 색상 검색" /></div>
             <div className="contents" inert><ClosetFilterSelection selection={filterSelection} colors={[]} onToggle={ignoreChange} label="적용한 옷장 필터 준비 중" /></div>
@@ -110,7 +113,7 @@ function CatalogRouteSkeleton({ variant }: { variant: 'wardrobe' | 'outfit' }) {
               styleOptions={outfitStyleOptions} onSeasonChange={ignoreChange} onStyleChange={ignoreChange}
               onSearchChange={ignoreChange} gallerySelected={false} onGalleryChange={ignoreChange} galleryDisabled />
             <LookbookPageHeader countLabel="불러오는 중" isSearchOpen={false} onToggleSearch={ignoreChange} onCreate={ignoreChange}
-              filterControl={<span className="block size-11 rounded-xl bg-line/45" aria-hidden="true" />} />
+              filterControl={<span className="block size-11 rounded-full bg-line/45" aria-hidden="true" />} />
           </div>
           {searchParams.get('items') && (
             <div className="mt-4 flex items-center gap-3 rounded-2xl border border-accent/30 bg-accent/5 px-4 py-3" aria-hidden="true">
@@ -146,11 +149,11 @@ export function SettingsRouteSkeleton() {
           <span className="flex-1"><span className={`block h-5 w-28 ${block}`} /><span className={`mt-2 block h-3 w-40 max-w-full ${block}`} /></span>
           <span className="size-5 rounded-full bg-line/40" />
         </div>
-        {[{ label: '옷장 관리', kind: 'wardrobe' }, { label: '알림 및 환경', kind: 'environment' }, { label: '계정 및 앱', kind: 'account' }].map(({ label, kind }) => (
+        {[{ label: '옷장 및 AI', kind: 'wardrobe' }, { label: '알림 및 환경', kind: 'environment' }, { label: '계정 및 앱', kind: 'account' }].map(({ label, kind }) => (
           <div className="settings-menu-group" data-group={kind} key={label}>
             <span className="settings-menu-heading block" aria-hidden="true">{label}</span>
             <div className="settings-menu-card" aria-hidden="true">
-              {Array.from({ length: kind === 'wardrobe' ? 1 : 2 }, (_, index) => (
+              {Array.from({ length: 2 }, (_, index) => (
                 <div className="settings-menu-row" key={index}>
                   <span className="settings-menu-icon size-6 shrink-0 rounded-lg bg-line/40" />
                   <span className={`block h-4 w-36 max-w-full flex-1 ${block}`} />

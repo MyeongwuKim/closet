@@ -5,7 +5,7 @@ import type {
   FashionItemAttributes,
   WardrobeItem,
 } from '@closet/types'
-import { CircleCheck, CopyCheck } from 'lucide-react'
+import { ChevronRight, CircleCheck, CopyCheck } from 'lucide-react'
 import {
   findSimilarWardrobeItems,
   type SimilarWardrobeItemMatch,
@@ -21,6 +21,7 @@ export type WardrobeComparisonCatalog =
 
 interface SimilarWardrobeItemsProps {
   itemName: string
+  imageUrl: string
   category: ClothingCategory
   subcategory: string
   colorName: string
@@ -73,10 +74,12 @@ function getShapeComparisonLabel(score: number | null) {
 
 function SimilarWardrobeItemCard({
   match,
+  imageUrl,
   colorHex,
   onSelect,
 }: {
   match: SimilarWardrobeItemMatch
+  imageUrl: string
   colorHex: string
   onSelect: (item: WardrobeItem) => void
 }) {
@@ -86,50 +89,49 @@ function SimilarWardrobeItemCard({
     ? '비슷한 대표색'
     : kindLabels[kind]
 
+  const score = getMatchBadge(match, colorLabel)
+  const color = getColorComparisonLabel(match.colorSimilarityPercent, colorLabel)
+  const shape = getShapeComparisonLabel(match.designSimilarityPercent)
+  const details = kind === 'near-duplicate' ? [color, shape] : [kind === 'similar-color' ? shape : color]
+
   return (
     <button
       type="button"
       onClick={() => onSelect(item)}
-      className="w-44 shrink-0 snap-start overflow-hidden rounded-xl border border-line bg-white p-2.5 text-left transition hover:border-ink focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+      className="flex w-full items-center gap-2 py-3 text-left hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent min-[370px]:gap-3"
       aria-label={`${item.name} 상세정보 보기`}
+      aria-description={[kindLabel, score, ...details, ...reasons].join(' · ')}
     >
-      <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-canvas">
-        <ClosetItemVisual item={item} />
-        <span className="absolute top-2 right-2 rounded-full bg-ink px-2 py-1 text-[11px] font-black text-white shadow-sm">
-          {getMatchBadge(match, colorLabel)}
+      <span className="flex shrink-0 gap-1 text-xs text-muted">
+        <span className="grid justify-items-center gap-1">
+          <img src={imageUrl} alt="추가할 옷" className="size-14 rounded-lg bg-[#edeae3] object-contain p-1 min-[370px]:size-16 sm:size-20" />
+          <span className="flex items-center gap-1">
+            <span className="size-3 rounded-full border border-black/10" style={{ backgroundColor: colorHex }} aria-label="추가할 옷의 대표 색상" />
+            새 옷
+          </span>
         </span>
-      </div>
-      <p className="mt-2.5 truncate text-sm font-black">{item.name}</p>
-      <p className="mt-1 truncate text-xs text-muted">
-        {item.subcategory} · {item.colorDetailName ?? item.colorName}
-      </p>
-      <p className="mt-2 text-[11px] font-black text-accent">{kindLabel}</p>
-      <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10px] font-bold">
-        <span className="rounded-lg bg-canvas px-2 py-1.5 text-center">
-          {getColorComparisonLabel(match.colorSimilarityPercent, colorLabel)}
+        <span className="grid justify-items-center gap-1">
+          <span className="grid size-14 place-items-center overflow-hidden rounded-lg bg-[#edeae3] min-[370px]:size-16 sm:size-20 [&>svg]:drop-shadow-sm">
+            <ClosetItemVisual item={item} compact />
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="size-3 rounded-full border border-black/10" style={{ backgroundColor: item.colorHex }} aria-label={`${item.name}의 대표 색상`} />
+            보유
+          </span>
         </span>
-        <span className="rounded-lg bg-canvas px-2 py-1.5 text-center">
-          {getShapeComparisonLabel(match.designSimilarityPercent)}
+      </span>
+      <span className="grid min-w-0 flex-1 gap-1">
+        <span className="flex items-center justify-between gap-1">
+          <span className="truncate text-sm font-bold">{item.name}</span>
+          <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden="true" />
         </span>
-      </div>
-      <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-muted">
-        {reasons.join(' · ')}
-      </p>
-      <div className="mt-2 flex items-center gap-1.5">
-        <span
-          className="size-4 rounded-full border border-black/10"
-          style={{ backgroundColor: colorHex }}
-          aria-label="추가할 옷의 대표 색상"
-        />
-        <span
-          className="size-4 rounded-full border border-black/10"
-          style={{ backgroundColor: item.colorHex }}
-          aria-label={`${item.name}의 대표 색상`}
-        />
-        <span className="ml-1 truncate text-[11px] font-bold text-accent">
-          대표색 비교
+        <span className="truncate text-xs text-muted">{item.subcategory} · {item.colorDetailName ?? item.colorName}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+          <strong className="rounded-md bg-brand-secondary-soft px-1.5 py-1 font-semibold text-brand-secondary-ink">{score}</strong>
+          {details.map((label) => <span key={label}>{label}</span>)}
         </span>
-      </div>
+        <span className="text-xs leading-4 break-words text-muted">{reasons.join(' · ') || kindLabel}</span>
+      </span>
     </button>
   )
 }
@@ -137,6 +139,7 @@ function SimilarWardrobeItemCard({
 /** 옷 추가 확인 화면에서 전체 옷장 비교 상태와 유사 후보의 상세 보기를 표시한다. */
 export function SimilarWardrobeItems({
   itemName,
+  imageUrl,
   category,
   subcategory,
   colorName,
@@ -190,19 +193,21 @@ export function SimilarWardrobeItems({
 
   return (
     <section
-      className="mt-4 min-w-0 rounded-2xl border border-line bg-surface p-4"
+      className="mt-4 min-w-0 border-t border-line pt-4"
       aria-labelledby="similar-wardrobe-title"
     >
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sage">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sage">
           <CopyCheck size={19} aria-hidden="true" />
         </span>
         <div className="min-w-0" role={catalog.status === 'error' ? 'alert' : 'status'}>
-          <h4 id="similar-wardrobe-title" className="text-sm font-black">
-            {statusCopy?.title ?? '잠깐만요!'}
-          </h4>
+          <h3 id="similar-wardrobe-title" className="font-bold">
+            {statusCopy?.title ?? `비슷한 옷 ${matches.length}벌`}
+          </h3>
           <p className="mt-1 text-xs leading-5 text-muted">
-            {statusCopy?.description ?? '옷장의 대표색과 형태를 비교했어요.'}
+            {statusCopy?.description ?? (matches.length > visibleMatchLimit
+              ? `유사도가 높은 ${visibleMatchLimit}개를 보여드려요.`
+              : '보유한 옷을 눌러 상세 정보를 확인하세요.')}
           </p>
         </div>
       </div>
@@ -210,7 +215,7 @@ export function SimilarWardrobeItems({
       {catalog.status === 'error' && (
         <button
           type="button"
-          className="mt-3 min-h-9 rounded-lg border border-line bg-white px-3 text-xs font-bold hover:border-ink"
+          className="mt-3 min-h-11 rounded-lg border border-line bg-white px-3 text-xs font-bold hover:border-ink"
           onClick={catalog.retry}
         >
           다시 확인
@@ -218,25 +223,17 @@ export function SimilarWardrobeItems({
       )}
 
       {hasMatches && (
-        <>
-          <p className="mt-4 text-xs font-bold leading-5 text-danger">
-            옷장에 색상이나 형태가 겹치는 아이템이 {matches.length}개 있어요.
-            {' '}
-            {matches.length > visibleMatchLimit
-              ? `유사도가 높은 ${visibleMatchLimit}개를 보여드려요.`
-              : '좌우로 확인해보세요.'}
-          </p>
-          <div className="scrollbar-hidden mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1">
-            {visibleMatches.map((match) => (
-              <SimilarWardrobeItemCard
-                key={match.item.id}
-                match={match}
-                colorHex={colorHex}
-                onSelect={setDetailItem}
-              />
-            ))}
-          </div>
-        </>
+        <div className="mt-1 divide-y divide-line">
+          {visibleMatches.map((match) => (
+            <SimilarWardrobeItemCard
+              key={match.item.id}
+              match={match}
+              imageUrl={imageUrl}
+              colorHex={colorHex}
+              onSelect={setDetailItem}
+            />
+          ))}
+        </div>
       )}
 
       {detailItem && (

@@ -73,5 +73,5 @@ export function useOutfitRecommendationQuery(selectedItemIds: string[], targetCa
     return true
   }
 
-  return { ...query, revision, loadRecommendation }
+  return { ...query, revision, ownerId, day, loadRecommendation }
 }

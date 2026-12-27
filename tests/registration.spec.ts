@@ -558,7 +558,7 @@ test('전체 옷장 조회가 늦거나 실패하면 비교 상태를 안내하�
   }
 })
 
-test('겹치는 옷 전체 개수와 상위 네 개를 표시하고 기존 옷의 상세를 연다', async ({ page, mockApi }) => {
+test('겹치는 옷 전체 개수와 상위 네 개를 표시하고 기존 옷의 상세를 연다', async ({ page, mockApi }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const colorMatches = ['#27394d', '#25374b', '#24364a', '#283a4e'].map((colorHex, index) =>
     createWardrobeItem({ id: `color-${index}`, name: `색만 비슷한 셔츠 ${index}`, colorHex }),
@@ -574,15 +574,19 @@ test('겹치는 옷 전체 개수와 상위 네 개를 표시하고 기존 옷�
   ]
   await mockRegistrationAnalysis(page, {})
   await page.goto('/closet')
-  await selectWardrobePhoto(page)
+  await selectWardrobePhoto(page, 1, readFileSync('tests/support/mock-shirt.png'))
   const dialog = page.getByRole('dialog', { name: 'AI 분석 결과' })
-  await expect(dialog.getByText('옷장에 색상이나 형태가 겹치는 아이템이 6개 있어요.')).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: '비슷한 옷 6벌' })).toBeVisible()
   await expect(dialog.getByText('유사도가 높은 4개를 보여드려요.')).toBeVisible()
-  const comparison = dialog.getByRole('region', { name: '잠깐만요!' })
+  const comparison = dialog.getByRole('region', { name: '비슷한 옷' })
+  await comparison.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: testInfo.outputPath('compare.png'), animations: 'disabled' })
   expect((await comparison.boundingBox())?.width).toBeLessThan(390)
 
   const cards = dialog.getByRole('button', { name: /상세정보 보기$/ })
   await expect(cards).toHaveCount(4)
+  await expect(comparison.getByRole('img', { name: '추가할 옷' })).toHaveCount(4)
+  expect(await comparison.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
   await expect(cards.nth(0)).toHaveAccessibleName('색과 형태가 같은 셔츠 상세정보 보기')
   await expect(cards.nth(0)).toContainText('종합 100%')
   await expect(cards.nth(1)).toHaveAccessibleName('형태만 같은 셔츠 상세정보 보기')

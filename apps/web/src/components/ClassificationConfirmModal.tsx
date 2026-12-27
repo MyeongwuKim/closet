@@ -374,6 +374,7 @@ export function ClassificationConfirmModal({
             />
             {!candidate.analysisFailed && category && subcategory.trim() && (
               <SimilarWardrobeItems
+                imageUrl={candidate.imageUrl}
                 itemName={name}
                 category={category}
                 subcategory={subcategory}

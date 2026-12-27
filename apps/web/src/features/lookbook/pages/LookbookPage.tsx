@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Season } from '@closet/types'
-import { X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { LookbookPageHeader } from '../components/LookbookPageHeader'
 import { LookbookFilters } from '../components/LookbookFilters'
@@ -12,7 +12,7 @@ import { CatalogScrollRegion } from '../../../components/CatalogScrollRegion'
 import { CatalogResults } from '../../../components/CatalogResults'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { WardrobeCabinet } from '../../../components/WardrobeCabinet'
-import { WardrobeEmptyStateIllustration } from '../../../components/WardrobeEmptyStateIllustration'
+import { CatalogLoadError, CatalogState } from '../../../components/CatalogState'
 import { seasonLabels } from '../../../constants/seasons'
 import { getOutfitStyleLabel } from '../../../constants/styleOptions'
 import { useClosetStore } from '../../closet/stores/useClosetStore'
@@ -116,7 +116,8 @@ export function LookbookPage() {
   const assignmentItems = assignmentOutfit ? getSavedOutfitItems(assignmentOutfit, items) : []
   const countLabel = isWearFiltered
     ? wearHistory.isPending ? '불러오는 중' : `${wearHistory.data?.pages[0]?.totalCount ?? 0}개의 코디`
-    : isWaitingForOutfits || isSearchPending ? '불러오는 중' : `${outfitsQuery.data?.pages[0]?.totalCount ?? 0}개의 코디`
+    : isWaitingForOutfits || isSearchPending ? '불러오는 중'
+    : outfitsQuery.isError && !outfitsQuery.data ? '조회 실패' : `${outfitsQuery.data?.pages[0]?.totalCount ?? 0}개의 코디`
   // 화보를 열기 전의 목록 위치는 조회 조건이 같을 때만 복원한다.
   useLayoutEffect(() => {
     if (galleryVisible) return
@@ -126,6 +127,20 @@ export function LookbookPage() {
     }
     listScrollPosition.current = null
   }, [galleryVisible, catalogScrollKey])
+
+  // 보기 전환 때만 결과 영역을 움직인다. 계절 변경과 추가 조회는 기존 카드 배치를 유지한다.
+  const previousGallery = useRef(galleryVisible)
+  useLayoutEffect(() => {
+    const changed = previousGallery.current !== galleryVisible
+    previousGallery.current = galleryVisible
+    const results = pageRef.current?.querySelector<HTMLElement>('.catalog-results')
+    if (!changed || !results?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const animation = results.animate([
+      { opacity: 0.45, transform: galleryVisible ? 'scale(0.98)' : 'translateY(-6px)' },
+      { opacity: 1, transform: 'none' },
+    ], { duration: 260, easing: 'cubic-bezier(.22,.75,.3,1)' })
+    return () => animation.cancel()
+  }, [galleryVisible])
 
   /** 같은 조회 결과의 표현만 변경하며 마지막으로 탐색한 화보 ID를 유지한다. */
   const changeGalleryMode = (selected: boolean) => {
@@ -220,6 +235,13 @@ export function LookbookPage() {
     )
   }
 
+  const createAction = (
+    <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-surface"
+      onClick={selectedItemIds.length ? openSelectedItemsComposer : () => navigate('/lookbook/new')}>
+      <Plus size={16} aria-hidden="true" />{selectedItemIds.length ? '이 옷으로 코디 만들기' : '첫 코디 만들기'}
+    </button>
+  )
+
   return (
     <section ref={pageRef} className="lookbook-page" inert={galleryVisible && Boolean(selectedOutfit || assignmentOutfit)}>
       <LookbookArchiveFilters activeSeason={activeSeason} activeStyle={activeStyle}
@@ -297,43 +319,21 @@ export function LookbookPage() {
         >
           <CatalogResults
             resultKey={resultKey}
-            isPending={isWaitingForOutfits || searchQuery !== settledSearch}
+            isPending={isSearchPending}
             animate={false}
           >
           {outfitsQuery.isPending ? (
             <CatalogCardSkeletonGrid variant="outfit" archive />
           ) : outfitsQuery.isError && outfits.length === 0 ? (
-            <div role="alert" className="mt-6 rounded-3xl border border-line bg-surface p-6 text-center">
-              <p>코디북을 불러오지 못했어요.</p>
-              <button type="button" className="mt-4 rounded-full bg-ink px-5 py-2 text-sm font-bold text-white"
-                onClick={() => void outfitsQuery.refetch()}>다시 시도</button>
-            </div>
+            <CatalogLoadError title="코디북을 불러오지 못했어요." pending={outfitsQuery.isFetching}
+              onRetry={() => void outfitsQuery.refetch()} />
           ) : totalCount === 0 ? (
-            <div className="mt-6 rounded-3xl border border-line bg-surface p-6 text-center sm:p-8">
-              <WardrobeEmptyStateIllustration
-                className="mx-auto size-28"
-                variant="lookbook"
-              />
-              <h2 className="mt-5 text-xl font-semibold">
-                {selectedItemIds.length > 0
-                  ? '이 옷이 들어간 코디가 아직 없어요'
-                  : '아직 저장한 코디가 없어요'}
-              </h2>
-              <p className="mx-auto mt-2 min-h-14 max-w-md text-sm leading-7 text-muted">
-                {selectedItemIds.length > 0
-                  ? '선택한 아이템을 미리 넣은 상태로 새 코디를 만들 수 있어요.'
-                  : '내 옷장에서 아이템을 골라 코디를 저장해보세요.'}
-              </p>
-              {selectedItemIds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={openSelectedItemsComposer}
-                  className="mt-5 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-white"
-                >
-                  이 옷으로 코디 만들기
-                </button>
-              )}
-            </div>
+            <CatalogState variant="lookbook"
+              title={selectedItemIds.length ? '이 옷이 들어간 코디가 아직 없어요' : '아직 저장한 코디가 없어요'}
+              description={selectedItemIds.length ? '선택한 옷을 담아 새 코디를 만들어보세요.' : '내 옷장에서 아이템을 골라 코디를 저장해보세요.'}
+            >
+              {createAction}
+            </CatalogState>
           ) : visibleOutfits.length > 0 ? galleryVisible ? (
             <LookbookEditorialGallery key={resultKey} outfits={visibleOutfits} items={items} viewMode={viewMode}
               wearSummaries={wearSummaries} activeId={activeGalleryId} onActiveChange={setGalleryOutfitId}
@@ -347,13 +347,8 @@ export function LookbookPage() {
               wearSummaries={wearSummaries} onSelect={setSelectedOutfitId} resultKey={resultKey}
               seasonKey={activeSeason ?? 'all'} isPending={isWaitingForOutfits || searchQuery !== settledSearch} />
           ) : (
-            <div className="mt-6 rounded-3xl border border-dashed border-line px-6 py-12 text-center">
-              <WardrobeEmptyStateIllustration
-                className="mx-auto size-28"
-                variant="lookbook"
-              />
-              <h2 className="mt-5 text-lg font-semibold">
-                {searchTokens.length > 0
+            <CatalogState variant="lookbook"
+              title={searchTokens.length > 0
                   ? '검색 결과가 없어요'
                   : selectedItemIds.length > 0
                   ? '선택한 옷이 들어간 코디가 없어요'
@@ -364,24 +359,17 @@ export function LookbookPage() {
                     : activeStyle !== 'all'
                       ? `${getOutfitStyleLabel(activeStyle)} 코디가 없어요`
                       : '조건에 맞는 코디가 없어요'}
-              </h2>
-              <p className="mt-2 text-sm text-muted">
-                {searchTokens.length > 0
-                  ? '다른 코디 이름이나 옷 이름, 색상으로 다시 검색해보세요.'
-                  : selectedItemIds.length > 0
-                  ? '선택한 아이템을 그대로 넣어 새 코디를 만들어보세요.'
-                  : '코디를 만들고 이 스타일로 저장해보세요.'}
-              </p>
-              {selectedItemIds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={openSelectedItemsComposer}
-                  className="mt-5 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-white"
-                >
-                  이 옷으로 코디 만들기
-                </button>
-              )}
-            </div>
+              description={selectedItemIds.length ? '선택한 옷으로 새 코디를 만들거나 검색 조건을 바꿔보세요.' : '검색어나 필터를 바꿔 다른 코디를 찾아보세요.'}
+              onReset={() => {
+                setSearchQuery('')
+                setActiveSeason(null)
+                setActiveColor(null)
+                setActiveStyle('all')
+                if (selectedItemIds.length) clearItemFilter()
+              }}
+            >
+              {selectedItemIds.length > 0 && createAction}
+            </CatalogState>
           )}
           </CatalogResults>
         </WardrobeCabinet>}

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { WeatherSnapshot } from '@closet/types'
-import { X } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
 import { WeatherMotionIcon } from '../../weather/components/WeatherMotionIcon'
 import { WeatherSnapshotSummary } from '../../weather/components/WeatherSnapshotSummary'
 import { WearHistoryLink } from '../../wear-history/components/WearHistoryLink'
@@ -68,7 +68,10 @@ export function PlanWeatherBadge({ weather, forecastLabel, historyDate }: PlanWe
         className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-[11px] font-medium text-muted"
         aria-label={`${forecastLabel ?? '오늘'} ${weather.temperatureC}도, ${weather.summary}, 날씨 자세히 보기`}
         aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={isOpen ? popupId : undefined}>
-        <WeatherMotionIcon weatherCode={weather.weatherCode} size={16} animateOnChange />{weather.temperatureC}°
+        <WeatherMotionIcon weatherCode={weather.weatherCode} size={16} animateOnChange />
+        <span>{forecastLabel ?? '오늘'}</span>
+        <strong className="text-xs text-ink tabular-nums">{weather.temperatureC}°</strong>
+        <ChevronDown aria-hidden="true" size={13} className={`motion-safe:transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
       {position && createPortal(
         <section ref={popupRef} id={popupId} role="dialog" aria-label={title}

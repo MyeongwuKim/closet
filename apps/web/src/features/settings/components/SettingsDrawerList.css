@@ -2,16 +2,16 @@
 
 .settings-menu {
   display: grid;
-  gap: 22px;
+  gap: 16px;
   width: min(100%, 880px);
-  margin-top: 20px;
+  margin-top: 14px;
 }
 
 /* 개인화는 부드러운 강조 카드, 나머지는 같은 높이의 설정 행으로 구분한다. */
 .settings-profile-card {
   touch-action: manipulation;
   display: flex;
-  min-height: 84px;
+  min-height: 76px;
   align-items: center;
   gap: 12px;
   padding: 14px;

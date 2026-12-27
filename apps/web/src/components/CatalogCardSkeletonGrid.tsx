@@ -16,7 +16,7 @@ export function CatalogCardSkeletonGrid({
 
   return (
     <div
-      className={`${variant === 'outfit' ? 'lookbook-cover-grid' : 'wardrobe-item-grid gap-x-4 sm:gap-x-6'} grid motion-safe:animate-pulse grid-cols-2 sm:grid-cols-3 lg:grid-cols-4`}
+      className={`${variant === 'outfit' ? 'lookbook-cover-grid' : 'wardrobe-item-grid gap-x-4 sm:gap-x-6'} catalog-skeleton grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4`}
       role="status"
       aria-label={loadingLabel}
     >

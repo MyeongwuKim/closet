@@ -1,6 +1,6 @@
 import { useCreditRefillCountdown } from '../hooks/useCreditRefillCountdown'
 import { formatCreditRefillTime } from '../utils/creditRefillTime'
-import type { AiCreditKind } from '@closet/types'
+import type { AiCreditKind, PreviewCredits } from '@closet/types'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { LoaderCircle, Sparkles, X } from 'lucide-react'
@@ -18,6 +18,44 @@ export function PreviewCreditDialog() {
     return () => { if (request) resolve(request.id, false) }
   }, [request, me.data?.id, resolve])
   return request ? <PreviewCreditDialogContent key={request.id} request={request} /> : null
+}
+
+/** 서버에서 받은 잔액과 충전 시각만 표시한다. 충전식 지갑과 일일 무료 사용권의 잔액 기준이 다르다. */
+function CreditBalance({ credits, waitSeconds, showRewards }: {
+  credits: PreviewCredits
+  waitSeconds: number | null
+  showRewards: boolean
+}) {
+  const { capacity, totalRemaining, adRewardsRemaining } = credits
+  return (
+    <dl className="mt-4 space-y-2 rounded-2xl bg-canvas px-4 py-3 text-sm tabular-nums">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-2 font-semibold">
+        <dt>남은 사용권</dt>
+        <dd className="text-xl font-bold text-accent">{capacity ? `${totalRemaining}/${capacity}` : `${totalRemaining}회`}</dd>
+        {capacity ? (
+          <dd aria-hidden="true" className="col-span-2 h-1.5 overflow-hidden rounded-full bg-sage">
+            <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, totalRemaining / capacity * 100)}%` }} />
+          </dd>
+        ) : null}
+      </div>
+      {!capacity && (
+        <div className="flex justify-between gap-2 text-xs text-muted">
+          <dt>잔액 구성</dt><dd>무료 {credits.freeRemaining}회 · 광고 {credits.rewardRemaining}회</dd>
+        </div>
+      )}
+      {capacity && totalRemaining >= capacity ? (
+        <div className="flex justify-between gap-2 text-xs text-muted"><dt>충전 상태</dt><dd>충전 완료</dd></div>
+      ) : totalRemaining > 0 && waitSeconds !== null && (
+        <div className="flex justify-between gap-2 text-xs text-muted">
+          <dt>{capacity ? '다음 충전' : '무료 사용권 초기화'}</dt>
+          <dd>{waitSeconds > 0 ? `${formatCreditRefillTime(waitSeconds)} 후` : '확인 중…'}</dd>
+        </div>
+      )}
+      {showRewards && adRewardsRemaining != null && (
+        <div className="flex justify-between gap-2 text-xs text-muted"><dt>오늘 남은 광고 보상</dt><dd>{adRewardsRemaining}회</dd></div>
+      )}
+    </dl>
+  )
 }
 
 function PreviewCreditDialogContent({ request }: { request: { id: string; ownerId: string; purpose: 'generation' | 'info'; kind: AiCreditKind } }) {
@@ -59,17 +97,19 @@ function PreviewCreditDialogContent({ request }: { request: { id: string; ownerI
     try { await reward.mutateAsync(); resolve(request.id, true) } catch { /* 실패 안내는 mutation.error로 표시하고 같은 보상을 다시 확인한다. */ }
   }
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/45 px-5 py-8 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) close() }}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="preview-credit-title" className="max-h-[calc(100dvh-4rem)] w-full max-w-sm overflow-y-auto rounded-3xl bg-surface p-5 shadow-2xl">
+    <div className="option-picker-backdrop fixed inset-0 z-[200] flex items-center justify-center bg-ink/45 px-5 py-8 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) close() }}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="preview-credit-title" className="option-picker-enter max-h-[calc(100dvh-4rem)] w-full max-w-sm overflow-y-auto rounded-3xl bg-surface p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <span className="flex size-11 items-center justify-center rounded-2xl bg-sage text-accent"><Sparkles size={22} /></span>
-          <button ref={closeRef} type="button" onClick={close} aria-label={`${creditLabel} 안내 닫기`} className="rounded-full p-2 text-muted hover:bg-canvas"><X size={20} /></button>
+          <button ref={closeRef} type="button" onClick={close} aria-label={`${creditLabel} 안내 닫기`} className="grid size-11 place-items-center rounded-full text-muted hover:bg-canvas"><X size={20} /></button>
         </div>
         <h2 id="preview-credit-title" className="mt-4 text-lg font-semibold">{isInfo ? `${creditLabel} 안내` : `${creditLabel}이 부족해요`}</h2>
-        {available ? (
+        {isInfo && credits.data && <CreditBalance credits={credits.data} waitSeconds={waitSeconds}
+          showRewards={Boolean(support.data) && !rewardsDisabled} />}
+        {credits.isPending ? <p className="mt-3 text-sm text-muted" role="status">사용권 확인 중…</p> : !credits.data ? null : available ? (
           <p className="mt-2 text-sm leading-6 text-muted">
-            {usesWallet ? 'AI 사용권은 최대 5개까지 보유할 수 있고, 1시간마다 1개씩 충전돼요.' : '코디 추천과 룩북 생성에 공통으로 사용하는 사용권이에요.'}
-            {canShowAdAction && ' 광고를 보면 사용권 1개를 받을 수 있어요.'}
+            코디 추천과 룩북 생성에 함께 사용해요.
+            {usesWallet && ' 1시간마다 1개씩 충전돼요.'}
           </p>
         ) : (
           <p className="mt-2 text-sm leading-6 text-muted">
@@ -79,10 +119,7 @@ function PreviewCreditDialogContent({ request }: { request: { id: string; ownerI
             {canShowAdAction && ' 광고를 보면 사용권 1개를 바로 받을 수 있어요.'}
           </p>
         )}
-        {isInfo && credits.data && <div className="mt-4 rounded-2xl bg-canvas px-4 py-3 text-sm">{usesWallet
-          ? <p>AI 사용권 <strong>{credits.data.totalRemaining}/{credits.data.capacity}</strong></p>
-          : <p>무료 <strong>{credits.data.freeRemaining}회</strong> · 광고 {creditLabel} <strong>{credits.data.rewardRemaining}회</strong></p>}</div>}
-        {noNativeAdSupport && !available && <p className="mt-3 text-xs leading-5 text-muted">광고 보상은 광고 기능이 포함된 iOS 앱에서 이용할 수 있어요.</p>}
+        {credits.data && noNativeAdSupport && !available && <p className="mt-3 text-xs leading-5 text-muted">광고 보상은 광고 기능이 포함된 iOS 앱에서 이용할 수 있어요.</p>}
         {rewardsDisabled && !available && <p className="mt-3 text-xs text-muted">광고 보상을 준비 중이에요. 충전 후 다시 이용해주세요.</p>}
         {rewardLimitReached && !available && <p className="mt-3 text-xs text-muted">오늘의 광고 보상을 모두 받았어요. 충전 후 다시 이용해주세요.</p>}
         {(reward.error || credits.error) && <p role="alert" className="mt-3 text-xs leading-5 text-danger">{(reward.error ?? credits.error)?.message}</p>}
@@ -92,7 +129,7 @@ function PreviewCreditDialogContent({ request }: { request: { id: string; ownerI
           <div className="mt-5 grid grid-cols-2 gap-2">
             <button type="button" onClick={close} className="min-h-12 rounded-xl border border-line bg-canvas px-2 py-2 text-sm font-bold">기다리기</button>
             <button type="button" disabled={!canEarn || reward.isPending || credits.isPending} onClick={() => void handleReward()} className="flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-2 py-2 text-sm font-bold text-white disabled:opacity-50">
-              {reward.isPending ? <><LoaderCircle size={16} className="shrink-0 animate-spin" />확인 중…</> : credits.data?.pendingRewardSessionId ? '보상 확인' : '광고 보기'}
+              {reward.isPending ? <><LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" />확인 중…</> : credits.data?.pendingRewardSessionId ? '보상 확인' : '광고 보기'}
             </button>
           </div>
         )}

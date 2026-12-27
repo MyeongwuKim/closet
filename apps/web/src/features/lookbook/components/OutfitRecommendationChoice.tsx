@@ -1,4 +1,4 @@
-import { Shirt, Sparkles, X } from 'lucide-react'
+import { Palette, Shirt, Sparkles, X } from 'lucide-react'
 import { AiCreditActionButton } from './AiCreditActionButton'
 import { PreviewCreditSummary } from './PreviewCreditSummary'
 import './OutfitRecommendationChoice.css'
@@ -24,78 +24,25 @@ export function OutfitRecommendationChoice({
     <section
       className="outfit-recommendation-choice"
       role="dialog"
-      aria-modal="false"
+      aria-modal="true"
       aria-labelledby="outfit-style-choice-title"
       aria-describedby="outfit-style-choice-description"
     >
-      <header className="outfit-recommendation-choice__header">
-        <div className="outfit-recommendation-choice__heading">
-          <span className="outfit-recommendation-choice__eyebrow">STYLE ASSIST</span>
-          <h2 id="outfit-style-choice-title">색상과 옷을 함께 추천해요</h2>
-          <p id="outfit-style-choice-description">
-            지금 만드는 코디에 어울리는 {categoryLabel} 아이템과 색을 찾아보세요.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="outfit-recommendation-choice__close"
-          aria-label="스타일 제안 선택 닫기"
-        >
+      <header className="flex items-center justify-between gap-2">
+        <h2 id="outfit-style-choice-title" className="text-lg font-bold">색상과 옷을 함께 추천해요</h2>
+        <button type="button" onClick={onClose} className="grid size-11 shrink-0 place-items-center text-muted"
+          aria-label="스타일 제안 선택 닫기">
           <X size={19} aria-hidden="true" />
         </button>
       </header>
-
-      <div className="outfit-recommendation-choice__body">
-        <div className="outfit-recommendation-choice__cards">
-          <div
-            className="outfit-recommendation-choice__card outfit-recommendation-choice__card--items"
-          >
-            <span className="outfit-recommendation-choice__card-top">
-              <span className="outfit-recommendation-choice__card-index">01 / MY CLOSET</span>
-            </span>
-            <span className="outfit-recommendation-choice__card-main">
-              <span className="outfit-recommendation-choice__card-copy">
-                <strong>내 옷장에서 찾기</strong>
-                <span>
-                  {hasClosetCandidates
-                    ? '옷장에서 지금 코디에 맞는 아이템 찾기'
-                    : `더 고를 ${categoryLabel} 아이템이 없어요`}
-                </span>
-              </span>
-              <span className="outfit-recommendation-choice__wardrobe-art" aria-hidden="true">
-                <span className="outfit-recommendation-choice__garment outfit-recommendation-choice__garment--back">
-                  <Shirt size={34} strokeWidth={1.1} />
-                </span>
-                <span className="outfit-recommendation-choice__garment outfit-recommendation-choice__garment--front">
-                  <Shirt size={38} strokeWidth={1.1} />
-                </span>
-              </span>
-            </span>
-          </div>
-
-          <div
-            className="outfit-recommendation-choice__card outfit-recommendation-choice__card--colors"
-          >
-            <span className="outfit-recommendation-choice__card-top">
-              <span className="outfit-recommendation-choice__card-index">02 / COLOR PALETTE</span>
-            </span>
-            <span className="outfit-recommendation-choice__card-main">
-              <span className="outfit-recommendation-choice__card-copy">
-                <strong>어울리는 색상 찾기</strong>
-                <span>지금 코디와 어울리는 색 조합 보기</span>
-              </span>
-              <span className="outfit-recommendation-choice__palette-art" aria-hidden="true">
-                <span className="outfit-recommendation-choice__swatch outfit-recommendation-choice__swatch--one" />
-                <span className="outfit-recommendation-choice__swatch outfit-recommendation-choice__swatch--two" />
-                <span className="outfit-recommendation-choice__swatch outfit-recommendation-choice__swatch--three" />
-              </span>
-            </span>
-          </div>
-        </div>
-      </div>
-      <footer className="shrink-0 space-y-2 border-t border-line bg-surface px-4 pt-3 pb-[calc(.75rem+env(safe-area-inset-bottom))]">
-        <p className="text-center text-[11px] leading-4 text-muted">
+      <ul className="outfit-recommendation-choice__features">
+        <li><Shirt size={17} aria-hidden="true" />
+          {hasClosetCandidates ? `내 옷장에서 어울리는 ${categoryLabel} 찾기` : `옷장에 더 고를 ${categoryLabel} 아이템이 없어요`}
+        </li>
+        <li><Palette size={17} aria-hidden="true" />어울리는 색상과 추천 이유 보기</li>
+      </ul>
+      <footer>
+        <p id="outfit-style-choice-description" className="text-center text-xs leading-5 text-muted">
           {hasExistingRequest ? '받은 결과는 추가 사용 없이 다시 볼 수 있어요.' : 'AI 사용권 1개로 두 추천을 함께 받아요.'}
         </p>
         <PreviewCreditSummary kind="recommendation" />

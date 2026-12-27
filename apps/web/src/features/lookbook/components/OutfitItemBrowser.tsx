@@ -184,7 +184,7 @@ export function OutfitItemBrowser({
         isOpen={isSearchOpen}
         value={query}
         label={`${categoryLabel} 검색어`}
-        placeholder="이름, 종류, 색상, 태그 검색"
+        placeholder="이름·브랜드·종류·색상·태그·보관 위치"
         onChange={setQuery}
       />
 

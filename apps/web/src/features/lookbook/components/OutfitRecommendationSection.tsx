@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useContext } from 'react'
 import type {
   OutfitMatchRelation,
   OutfitRecommendation,
   OutfitRecommendationColor,
   WardrobeItem,
 } from '@closet/types'
-import { ChevronLeft, RefreshCw, Shirt, Sparkles } from 'lucide-react'
+import { ChevronLeft, ChevronRight, RefreshCw, Shirt } from 'lucide-react'
 import { ClosetItemVisual } from '../../closet/components/ClosetItemVisual'
-import { useOutfitRecommendationQuery } from '../api/outfitRecommendationQueries'
+import { StudioColorCandidates } from '../contexts/StudioColorCandidates'
+import { filterOutfitItems } from '../utils/outfitItemFilters'
 import { AiCreditActionButton } from './AiCreditActionButton'
-import { OutfitRecommendationChoice } from './OutfitRecommendationChoice'
 import { OutfitRecommendationLoading } from './OutfitRecommendationLoading'
 import {
   matchesOutfitSelectionCategory,
@@ -18,26 +17,13 @@ import {
   type OutfitSelectionCategory,
 } from '../utils/outfitSelection'
 
-type RecommendationMode = 'items' | 'colors'
+export type RecommendationMode = 'items' | 'colors'
 
-interface MatchCandidatePreview {
+export interface MatchCandidatePreview {
   item: WardrobeItem
   relation: OutfitMatchRelation
   label: string
   reason: string
-}
-
-interface OutfitStyleSuggestionProps {
-  /** 현재 Look에 더할 옷 종류. 가방과 첫 아이템 단계에서는 부모가 버튼을 렌더링하지 않는다. */
-  category: OutfitSelectionCategory
-  /** 추천 요청에 전달하는 현재 Look의 아이템 ID 목록. */
-  selectedItemIds: string[]
-  /** 이 종류에서 아직 선택하지 않은 보유 옷이 있는지 여부. 없으면 옷 추천 선택을 비활성화한다. */
-  hasClosetCandidates: boolean
-  /** 후보 상세에서 추가를 누르면 부모의 composer 세션에 해당 옷을 전달한다. */
-  onAddItem: (item: WardrobeItem) => void
-  /** 추천 색을 고르면 현재 종류의 옷장 목록에 색상 필터를 적용하도록 부모에 전달한다. */
-  onColorSelect: (color: Pick<OutfitRecommendationColor, 'name' | 'hex'>) => void
 }
 
 const relationLabels: Record<OutfitMatchRelation, string> = {
@@ -49,19 +35,42 @@ const relationLabels: Record<OutfitMatchRelation, string> = {
   'design-balance': '디자인 균형',
 }
 
-const colorRoleLabels = {
-  safe: '무난하게',
-  harmony: '자연스럽게',
-  accent: '포인트로',
-} as const
+// 이전에 받은 결과도 추가 추천 요청 없이 같은 방식으로 표시한다.
+const inconclusiveReasons = new Set([
+  '색 정보가 부족하거나 단색으로 확인되지 않아 세부 색 관계를 확정하지 않았어요.',
+  '고른 옷 모두와 대표색을 비교했으며, 특정 톤 조합으로 확정하지는 않았어요.',
+])
+
+/** 색 관계를 판단하지 못한 경우 등록된 무늬·단색 구성만 설명한다. 근거가 없으면 색상명만 남긴다. */
+function presentCandidate(selected: WardrobeItem[], candidate: OutfitRecommendation['candidates'][number]): MatchCandidatePreview {
+  const { item, relation, reason } = candidate
+  if (reason.trim() && !inconclusiveReasons.has(reason.trim())) {
+    return { item, relation, reason, label: relationLabels[relation] }
+  }
+  const label = item.colorDetailName || item.colorName
+  if (item.colorMode === 'solid') {
+    if (selected.some(garment => garment.colorMode === 'patterned')) {
+      return { item, relation, label, reason: '단색이라 고른 옷의 무늬가 돋보여요.' }
+    }
+    if (selected.some(garment => garment.colorMode === 'multicolor')) {
+      return { item, relation, label, reason: '여러 색이 들어간 옷에 단색을 더해 차분하게 맞춰요.' }
+    }
+  }
+  if (item.colorMode === 'patterned' && selected.length && selected.every(garment => garment.colorMode === 'solid')) {
+    return { item, relation, label, reason: '단색으로 맞춘 코디에 무늬로 포인트를 줘요.' }
+  }
+  return { item, relation, label, reason: '' }
+}
 
 /** 조회 결과를 탭별로 보여준다. 옷 후보를 누르면 상세를 열도록 값을 전달한다. */
-function RecommendationResults({
+export function RecommendationResults({
   category,
   mode,
   isLoading,
   isError,
   recommendation,
+  selectedItems,
+  availableItems,
   onRetry,
   onCandidateSelect,
   onColorSelect,
@@ -71,19 +80,22 @@ function RecommendationResults({
   isLoading: boolean
   isError: boolean
   recommendation?: OutfitRecommendation
+  selectedItems: WardrobeItem[]
+  availableItems: WardrobeItem[]
   onRetry: () => void
   onCandidateSelect: (candidate: MatchCandidatePreview) => void
   onColorSelect: (color: Pick<OutfitRecommendationColor, 'name' | 'hex'>) => void
 }) {
   const categoryLabel = outfitSelectionLabels[category]
+  const colorCandidates = useContext(StudioColorCandidates)
   const candidates = (recommendation?.candidates ?? []).filter((candidate) =>
-    matchesOutfitSelectionCategory(candidate.item, category),
-  )
+    matchesOutfitSelectionCategory(candidate.item, category) && availableItems.some(item => item.id === candidate.item.id),
+  ).map(candidate => presentCandidate(selectedItems, candidate))
   const recommendedColors = recommendation?.recommendedColors ?? []
 
   if (isError) {
     return (
-      <div className="flex min-h-48 flex-col items-center justify-center rounded-2xl bg-surface px-4 text-center">
+      <div className="flex min-h-32 flex-col items-center justify-center rounded-2xl bg-surface px-4 text-center">
         <strong className="text-sm font-black">추천을 불러오지 못했어요</strong>
         <AiCreditActionButton
           kind="recommendation"
@@ -104,30 +116,35 @@ function RecommendationResults({
 
   if (mode === 'colors') {
     return recommendedColors.length > 0 ? (
-      <div className="space-y-3">
-        {recommendedColors.slice(0, 3).map((color) => (
-          <button
-            type="button"
-            onClick={() => onColorSelect(color)}
-            className="flex w-full items-start gap-4 rounded-2xl border border-line bg-surface p-4 text-left transition hover:border-accent/50 focus-visible:outline-accent"
-            aria-label={`${color.name} 색상의 ${categoryLabel} 아이템 옷장에서 보기`}
-            key={`${color.role}:${color.hex}`}
-          >
-            <span
-              className="mt-0.5 size-9 shrink-0 rounded-full border border-black/10 shadow-sm"
-              style={{ backgroundColor: color.hex }}
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <span className="text-[10px] font-black tracking-[0.08em] text-accent">
-                {colorRoleLabels[color.role]}
+      <div className="divide-y divide-line">
+        {recommendedColors.slice(0, 3).map((color) => {
+          const count = filterOutfitItems(colorCandidates, {
+            query: '', season: null, color: color.name, includeColorAliases: true,
+          }).length
+          return (
+            <button
+              type="button"
+              onClick={() => onColorSelect(color)}
+              className="flex min-h-14 w-full items-center gap-2.5 py-2 text-left hover:bg-canvas focus-visible:outline-accent"
+              aria-label={`${color.name} 색상의 ${categoryLabel} 아이템 옷장에서 보기`}
+              aria-description={`${color.reason} · ${count}벌`}
+              key={`${color.role}:${color.hex}`}
+            >
+              <span
+                className="size-9 shrink-0 rounded-full border border-black/10"
+                style={{ backgroundColor: color.hex }}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1">
+                <strong className="block text-sm">{color.name}</strong>
+                <span className="mt-0.5 block text-xs leading-4 break-keep text-muted">{color.reason}</span>
               </span>
-              <h3 className="mt-0.5 text-sm font-semibold">{color.name}</h3>
-              <p className="mt-1 text-xs leading-5 text-muted">{color.reason}</p>
-              <span className="mt-2 block text-[11px] font-bold text-accent">내 옷장에서 보기 →</span>
-            </div>
-          </button>
-        ))}
+              <span className="inline-flex shrink-0 items-center text-xs font-bold text-accent">
+                {count ? `${count}벌 보기` : '조건 조정'} <ChevronRight size={14} aria-hidden="true" />
+              </span>
+            </button>
+          )
+        })}
       </div>
     ) : (
       <div className="rounded-2xl border border-dashed border-line bg-surface px-4 py-10 text-center text-sm font-bold">
@@ -137,23 +154,18 @@ function RecommendationResults({
   }
 
   return candidates.length > 0 ? (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-3 gap-2 py-2">
       {candidates.map((candidate) => (
         <button
           type="button"
-          onClick={() => onCandidateSelect({
-            item: candidate.item,
-            relation: candidate.relation,
-            label: relationLabels[candidate.relation],
-            reason: candidate.reason,
-          })}
-          className="min-w-0 rounded-2xl border border-line bg-surface p-2 text-left transition hover:border-accent/50"
+          onClick={() => onCandidateSelect(candidate)}
+          className="flex min-w-0 flex-col text-left hover:text-accent"
           key={candidate.item.id}
         >
-          <span className="flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-canvas">
+          <span className="flex h-[clamp(60px,10dvh,116px)] w-full items-center justify-center overflow-hidden rounded-xl bg-canvas">
             <ClosetItemVisual item={candidate.item} compact />
           </span>
-          <span className="mt-2 flex items-center gap-1 px-1 text-[10px] font-bold text-accent">
+          {candidate.label && <span className="mt-2 flex items-center gap-1 px-1 text-[10px] font-bold text-accent">
             {candidate.relation === 'design-balance' ? (
               <Shirt size={11} aria-hidden="true" />
             ) : (
@@ -163,12 +175,12 @@ function RecommendationResults({
                 aria-hidden="true"
               />
             )}
-            {relationLabels[candidate.relation]}
-          </span>
-          <strong className="mt-1 block truncate px-1 text-xs">{candidate.item.name}</strong>
-          <span className="mt-0.5 block px-1 pb-1 text-[10px] leading-4 text-muted">
+            {candidate.label}
+          </span>}
+          <strong className="mt-1 block w-full truncate px-1 text-xs">{candidate.item.name}</strong>
+          {candidate.reason && <span className="mt-0.5 block px-1 pb-1 text-[10px] leading-4 text-muted">
             {candidate.reason}
-          </span>
+          </span>}
         </button>
       ))}
     </div>
@@ -180,13 +192,15 @@ function RecommendationResults({
   )
 }
 
-/** 추천 결과의 후보를 현재 옷장 시트 안에서 자세히 보여주고, 추가 버튼은 부모의 선택 동작을 실행한다. */
-function RecommendationCandidateDetail({
+/** 선택한 추천 후보와 이유를 상세 시트에 보여주고, 추가 버튼은 부모의 선택 동작을 실행한다. */
+export function RecommendationCandidateDetail({
   candidate,
+  replacing,
   onClose,
   onConfirm,
 }: {
   candidate: MatchCandidatePreview
+  replacing: boolean
   onClose: () => void
   onConfirm: () => void
 }) {
@@ -195,7 +209,7 @@ function RecommendationCandidateDetail({
       className="absolute inset-0 z-20 flex min-h-0 flex-col overflow-hidden bg-surface text-ink"
       role="dialog"
       aria-labelledby="recommendation-item-title"
-      aria-modal="false"
+      aria-modal="true"
     >
       <div className="flex min-h-14 shrink-0 items-center justify-between border-b border-line px-4">
         <button
@@ -215,7 +229,7 @@ function RecommendationCandidateDetail({
           <ClosetItemVisual item={candidate.item} />
         </div>
         <div className="pt-4">
-          <span className="flex items-center gap-1.5 text-[11px] font-bold text-accent">
+          {candidate.label && <span className="flex items-center gap-1.5 text-[11px] font-bold text-accent">
             {candidate.relation === 'design-balance' ? (
               <Shirt size={13} aria-hidden="true" />
             ) : (
@@ -226,11 +240,11 @@ function RecommendationCandidateDetail({
               />
             )}
             {candidate.label}
-          </span>
+          </span>}
           <h2 id="recommendation-item-title" className="mt-1 text-lg font-semibold">
             {candidate.item.name}
           </h2>
-          <p className="mt-2 text-sm leading-6 text-muted">{candidate.reason}</p>
+          {candidate.reason && <p className="mt-2 text-sm leading-6 text-muted">{candidate.reason}</p>}
         </div>
       </div>
       <div className="grid shrink-0 grid-cols-[0.8fr_1.2fr] gap-2 border-t border-line bg-surface px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
@@ -246,241 +260,9 @@ function RecommendationCandidateDetail({
           onClick={onConfirm}
           className="min-h-11 rounded-xl bg-accent px-4 text-sm font-bold text-white"
         >
-          코디에 추가
+          {replacing ? '이 옷으로 바꾸기' : '코디에 추가'}
         </button>
       </div>
     </section>
-  )
-}
-
-/**
- * 옷장 헤더에서 사용권 안내를 열고 추천 결과와 후보 상세를 같은 하단 시트 안에 표시한다.
- * 사용권 확인 뒤 컬러와 옷 추천을 한 번에 조회한다. 탭 전환·결과 재열기는 같은 응답을 사용한다.
- * 취소하면 덮개 아래의 옷장 목록을 유지하고, 추천 색을 누르면 부모가 해당 색 필터로 목록을 다시 연다.
- */
-export function OutfitStyleSuggestion({
-  category,
-  selectedItemIds,
-  hasClosetCandidates,
-  onAddItem,
-  onColorSelect,
-}: OutfitStyleSuggestionProps) {
-  const [isChoiceOpen, setIsChoiceOpen] = useState(false)
-  const [mode, setMode] = useState<RecommendationMode | null>(null)
-  const [wardrobeContainer, setWardrobeContainer] = useState<HTMLElement | null>(null)
-  const [selectedCandidate, setSelectedCandidate] =
-    useState<MatchCandidatePreview | null>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const candidateTriggerRef = useRef<HTMLElement | null>(null)
-  const recommendationQuery = useOutfitRecommendationQuery(
-    selectedItemIds,
-    category === 'bag' ? null : category,
-  )
-  const previousRevisionRef = useRef(recommendationQuery.revision)
-  const categoryLabel = outfitSelectionLabels[category]
-  const isRecommendationPending = !recommendationQuery.isError &&
-    (recommendationQuery.isLoading || !recommendationQuery.data)
-
-  /** 추천 화면을 닫는다. 취소 시에만 계속 남는 옷장 헤더 버튼으로 초점을 되돌린다. */
-  const closeSuggestion = useCallback((restoreFocus = true) => {
-    setSelectedCandidate(null)
-    setMode(null)
-    setIsChoiceOpen(false)
-    setWardrobeContainer(null)
-    if (restoreFocus) window.requestAnimationFrame(() => triggerRef.current?.focus())
-  }, [])
-
-  // 옷장 정보가 바뀌면 열린 후보 상세도 닫는다. 새 추천은 사용권 확인을 거친 다음 클릭으로 시작한다.
-  useEffect(() => {
-    if (previousRevisionRef.current === recommendationQuery.revision) return
-    previousRevisionRef.current = recommendationQuery.revision
-    closeSuggestion(false)
-  }, [closeSuggestion, recommendationQuery.revision])
-
-  /** 현재 옷장 시트를 덮을 위치를 저장하고, 공통 사용권 안내와 추천 시작 버튼을 연다. */
-  const openSuggestion = () => {
-    const container = triggerRef.current?.closest<HTMLElement>('.outfit-styling-layout__wardrobe')
-    if (!container) return
-    setWardrobeContainer(container)
-    setSelectedCandidate(null)
-    setIsChoiceOpen(true)
-  }
-
-  /** 이미 받은 결과 또는 사용권 확인을 마친 새 추천을 연다. 처음 보여줄 탭만 정하고 조회는 하나를 공유한다. */
-  const startRecommendation = () => {
-    if (!recommendationQuery.loadRecommendation()) return
-    setMode(hasClosetCandidates ? 'items' : 'colors')
-    setIsChoiceOpen(false)
-  }
-
-  /** 후보 상세만 닫고 이전에 누른 추천 카드로 초점을 되돌린다. */
-  const closeCandidateDetail = useCallback(() => {
-    setSelectedCandidate(null)
-    window.requestAnimationFrame(() => candidateTriggerRef.current?.focus())
-  }, [])
-
-  /** 추천 카드를 누르면 현재 포커스를 기억하고 옷장 시트 안에 상세를 연다. */
-  const openCandidateDetail = (candidate: MatchCandidatePreview) => {
-    candidateTriggerRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null
-    setSelectedCandidate(candidate)
-  }
-
-  /** 후보 추가 후 추천 시트를 닫고 선택한 옷을 composer 세션에 전달한다. */
-  const confirmCandidate = () => {
-    if (!selectedCandidate) return
-    const item = selectedCandidate.item
-    closeSuggestion(false)
-    onAddItem(item)
-  }
-
-  /** 색상 결과를 누르면 추천 덮개를 닫고 해당 색으로 현재 옷장 목록을 좁힌다. */
-  const selectRecommendedColor = (color: Pick<OutfitRecommendationColor, 'name' | 'hex'>) => {
-    closeSuggestion(false)
-    onColorSelect(color)
-  }
-
-  useEffect(() => {
-    if (!isChoiceOpen && !mode) return
-    // 부모 composer의 Escape 뒤로가기를 막고 현재 시트에서 가장 위에 열린 화면만 닫는다.
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      if (selectedCandidate) {
-        closeCandidateDetail()
-      } else {
-        closeSuggestion()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown, { capture: true })
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [closeCandidateDetail, closeSuggestion, isChoiceOpen, mode, selectedCandidate])
-
-  return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={openSuggestion}
-        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-brand-secondary-soft bg-brand-secondary-soft px-3 text-[11px] font-black text-brand-secondary-ink transition hover:border-brand-secondary-ink"
-      >
-        <Sparkles size={14} aria-hidden="true" /> 스타일 제안
-      </button>
-
-      {wardrobeContainer && isChoiceOpen && createPortal(
-        <OutfitRecommendationChoice
-          categoryLabel={categoryLabel}
-          hasClosetCandidates={hasClosetCandidates}
-          onClose={() => closeSuggestion()}
-          hasExistingRequest={Boolean(recommendationQuery.data) || recommendationQuery.isFetching}
-          onRecommend={startRecommendation}
-        />,
-        wardrobeContainer,
-      )}
-
-      {wardrobeContainer && mode && createPortal(
-        <section
-          className="absolute -top-px right-0 bottom-0 left-0 z-20 flex min-h-0 flex-col overflow-hidden bg-canvas text-ink"
-          role="region"
-          aria-label="스타일 추천"
-        >
-          <div className="flex min-h-0 flex-1 flex-col" inert={Boolean(selectedCandidate)} aria-hidden={Boolean(selectedCandidate)}>
-            <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
-              <button
-                type="button"
-                onClick={() => closeSuggestion()}
-                className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-canvas"
-                aria-label="옷장으로 돌아가기"
-                autoFocus
-              >
-                <ChevronLeft size={21} aria-hidden="true" />
-              </button>
-              <div className="min-w-0">
-                <h2 className="truncate text-sm font-semibold">{categoryLabel} 스타일 제안</h2>
-              </div>
-            </header>
-
-            <div className="shrink-0 border-b border-line bg-surface px-4 py-3">
-              <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="스타일 제안 종류">
-                <button
-                  id="style-suggestion-items-tab"
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'items'}
-                  aria-controls="style-suggestion-panel"
-                  disabled={!hasClosetCandidates}
-                  onClick={() => setMode('items')}
-                  className={`min-h-11 rounded-xl border px-3 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
-                    mode === 'items'
-                      ? 'border-ink bg-ink text-white'
-                      : 'border-line bg-canvas text-ink'
-                  }`}
-                >
-                  내 옷장에서 찾기
-                </button>
-                <button
-                  id="style-suggestion-colors-tab"
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'colors'}
-                  aria-controls="style-suggestion-panel"
-                  onClick={() => setMode('colors')}
-                  className={`min-h-11 rounded-xl border px-3 text-xs font-bold transition ${
-                    mode === 'colors'
-                      ? 'border-ink bg-ink text-white'
-                      : 'border-line bg-canvas text-ink'
-                  }`}
-                >
-                  어울리는 색상 찾기
-                </button>
-              </div>
-              {recommendationQuery.data && <p className="mt-2 text-[11px] leading-4 text-muted">받은 결과는 추가 사용 없이 자유롭게 전환할 수 있어요.</p>}
-              {!hasClosetCandidates && (
-                <p className="mt-2 text-[11px] leading-4 text-muted">
-                  더 고를 {categoryLabel} 아이템이 없어 옷장에서 찾을 수 없어요.
-                </p>
-              )}
-              {mode === 'colors' && (
-                <p className="mt-2 text-[11px] leading-4 text-muted">
-                  마음에 드는 색을 누르면 현재 종류의 옷장에서 해당 색 아이템을 볼 수 있어요.
-                </p>
-              )}
-            </div>
-
-            <div
-              id="style-suggestion-panel"
-              role="tabpanel"
-              aria-labelledby={mode === 'items' ? 'style-suggestion-items-tab' : 'style-suggestion-colors-tab'}
-              aria-live="polite"
-              className={`scrollbar-hidden min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] ${
-                isRecommendationPending ? 'flex flex-col' : ''
-              }`}
-            >
-              <RecommendationResults
-                category={category}
-                mode={mode}
-                isLoading={recommendationQuery.isLoading}
-                isError={recommendationQuery.isError}
-                recommendation={recommendationQuery.data}
-                onRetry={() => void recommendationQuery.refetch()}
-                onCandidateSelect={openCandidateDetail}
-                onColorSelect={selectRecommendedColor}
-              />
-            </div>
-          </div>
-
-          {selectedCandidate && (
-            <RecommendationCandidateDetail
-              candidate={selectedCandidate}
-              onClose={closeCandidateDetail}
-              onConfirm={confirmCandidate}
-            />
-          )}
-        </section>,
-        wardrobeContainer,
-      )}
-    </>
   )
 }

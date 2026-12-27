@@ -18,6 +18,7 @@ import { useUiStore } from '../../../stores/useUiStore'
 import { useClosetStore } from '../../closet/stores/useClosetStore'
 import type { DateSortOrder } from '../../../components/DateSortButton'
 import { useOutfitFilterOptions } from '../../../lib/catalogQueries'
+import { trapDialogFocus } from '../../../lib/dialogFocus'
 import { LookbookFilters } from '../../lookbook/components/LookbookFilters'
 import { usePlannerLocationWeather } from '../hooks/usePlannerLocationWeather'
 import { OutfitFilterControls } from '../../lookbook/components/OutfitFilterControls'
@@ -310,6 +311,11 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
       role="dialog"
       aria-modal="true"
       aria-label={dialogTitle}
+      onKeyDown={(event) => {
+        if (event.key === 'Tab' && (event.target as HTMLElement).closest('[role="dialog"], [role="alertdialog"]') === event.currentTarget) {
+          trapDialogFocus(event, event.currentTarget)
+        }
+      }}
       inert={isFacetPickerOpen || detailOutfit !== null || Boolean(leaveAction) || routeBlocker.state === 'blocked'}
     >
       <header className={`shrink-0 border-b border-line ${dayEntry ? 'bg-canvas/95 backdrop-blur' : 'bg-canvas'}`}>

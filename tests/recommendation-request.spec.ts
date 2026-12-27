@@ -11,10 +11,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const knit = createWardrobeItem({ id: 'knit', name: '봄 니트', subcategory: '니트' })
     mockApi.wardrobeItems.push(coat, jacket, knit)
     const requests: unknown[] = []
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
     await page.route('**/graphql', async route => {
       const { query, variables } = route.request().postDataJSON()
       if (!query.includes('query TodayOutfitRecommendation')) return route.fallback()
       requests.push(variables.input)
+      await gate
       const primary = {
         date: variables.input.date, season: 'spring', ready: true, combinationCount: 2,
         headline: '셔츠와 재킷', summary: '셔츠 위에 재킷을 걸쳐요.', items: [shirt, pants, jacket],
@@ -58,6 +61,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     expect(requests).toHaveLength(0)
     await page.screenshot({ path: testInfo.outputPath('request.png'), animations: 'disabled' })
     await sheet.getByText('이 옷으로 최대 3가지 코디 추천').click()
+    try {
+      await expect(sheet.getByText('오늘의 조합을 고르고 있어요')).toBeVisible()
+      await page.screenshot({ path: testInfo.outputPath('loading.png'), animations: 'disabled' })
+    } finally {
+      release()
+    }
     await sheet.getByRole('button', { name: '코디 2', exact: true }).click()
     await expect(sheet.getByText('니트와 재킷', { exact: true })).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('choices.png'), animations: 'disabled' })
@@ -79,6 +88,22 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     expect(await unavailable.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
     await page.screenshot({ path: testInfo.outputPath('actions.png'), animations: 'disabled' })
     await page.setViewportSize(viewport)
+    await sheet.getByRole('button', { name: '봄 니트 바꾸기' }).click()
+    await page.getByRole('button', { name: '옷장 펼치기', exact: true }).click()
+    const picker = page.getByRole('dialog', { name: '상의 옷 선택' })
+    await expect(picker.getByRole('button', { name: '옷장 닫기' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(picker.locator(':focus')).toHaveCount(1)
+    await page.keyboard.press('Shift+Tab')
+    await expect(picker.getByRole('button', { name: '옷장 닫기' })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(picker.getByRole('button').last()).toBeFocused()
+    await picker.getByRole('button', { name: /테스트 셔츠/ }).click()
+    await expect(picker).toHaveCount(0)
+    const detail = page.getByRole('dialog', { name: '오늘의 추천 코디 상세' })
+    await expect(detail.getByRole('button', { name: /테스트 셔츠.*아이템 바꾸기/ })).toBeVisible()
+    await expect(detail.getByRole('button', { name: /블랙 재킷.*아이템 바꾸기/ })).toBeVisible()
+    await detail.getByRole('button', { name: '추천 코디로 돌아가기' }).click()
     await preview.click()
     await expect(page.getByRole('dialog', { name: '오늘의 추천 코디 상세' }).getByRole('group', { name: /봄 니트, 테스트 바지, 블랙 재킷/ })).toBeVisible()
     await page.getByRole('button', { name: '추천 코디로 돌아가기' }).click()

@@ -1,7 +1,8 @@
 import type { Season } from '@closet/types'
 import type { ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { CheckboxField } from '../../../components/CheckboxField'
-import { seasonOptions } from '../../../constants/seasons'
+import { seasonLabels, seasonOptions } from '../../../constants/seasons'
 import type { getOutfitItemFilterOptions } from '../utils/outfitItemFilters'
 import './OutfitItemBrowser.css'
 
@@ -60,7 +61,23 @@ export function OutfitWardrobeFilters({
   onHideRecentlyWornChange,
   onClear,
 }: OutfitWardrobeFiltersProps) {
+  const active = [
+    ...(season ? [{ label: seasonLabels[season], remove: () => onSeasonChange(null) }] : []),
+    ...(color ? [{ label: color, remove: () => onColorChange(null) }] : []),
+    ...(hideRecentlyWorn ? [{ label: `최근 ${recentWearDays}일 제외`, remove: () => onHideRecentlyWornChange(false) }] : []),
+  ]
   return (
+    <>
+    {!isOpen && active.length > 0 && (
+      <div role="group" aria-label="적용한 필터" className="scrollbar-hidden flex gap-1.5 overflow-x-auto py-1">
+        {active.map(({ label, remove }) => (
+          <button key={label} type="button" onClick={remove} aria-label={`${label} 필터 해제`}
+            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-line bg-sage px-3 text-xs font-semibold">
+            {label}<X size={13} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+    )}
     <div
       id={id}
       className="outfit-item-browser__filter-panel"
@@ -145,5 +162,6 @@ export function OutfitWardrobeFilters({
         </div>
       </div>
     </div>
+    </>
   )
 }

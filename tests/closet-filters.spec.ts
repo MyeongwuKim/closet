@@ -65,3 +65,30 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 }
+
+test('목록에서 정렬을 바꾸고 세부 필터와 검색 조건을 단계별로 해제한다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 660 })
+  mockApi.wardrobeItems = [
+    createWardrobeItem({ name: '출근 셔츠', category: 'top', subcategory: '셔츠', brandName: 'COS', tags: ['출근'], seasons: ['spring'] }),
+  ]
+  await page.goto('/closet?category=top&season=spring&brand=COS&tag=출근&q=셔츠')
+  const shirt = page.getByRole('button', { name: '출근 셔츠 옷 상세 보기' })
+  await expect(shirt).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('filters-320.png'), animations: 'disabled' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  await page.getByRole('button', { name: /최신순 정렬 중/ }).click()
+  await expect(page).toHaveURL(/sort=oldest/)
+  await page.getByRole('button', { name: '세부 필터 모두 해제' }).click()
+  await expect.poll(() => Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
+    category: 'top', season: 'spring', q: '셔츠', sort: 'oldest',
+  })
+  await page.getByRole('button', { name: '큰 카테고리로 돌아가기' }).click()
+  await expect(page).not.toHaveURL(/category=/)
+  await page.getByRole('searchbox', { name: '옷장 검색어' }).fill('없는옷')
+  await page.getByRole('button', { name: '검색·필터 초기화' }).click()
+  await expect(page).toHaveURL('/closet?sort=oldest')
+  await expect(shirt).toBeVisible()
+  await page.getByRole('button', { name: /오래된순 정렬 중/ }).click()
+  await expect(page).toHaveURL('/closet')
+})

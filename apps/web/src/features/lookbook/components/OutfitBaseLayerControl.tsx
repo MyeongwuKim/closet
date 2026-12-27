@@ -4,16 +4,7 @@ import { MAX_OUTFIT_ITEMS, type WardrobeItem } from '@closet/types'
 import { ClosetItemVisual } from '../../closet/components/ClosetItemVisual'
 import type { OutfitWardrobeItem } from '../types'
 import { OutfitWardrobePicker } from './OutfitWardrobePicker'
-import type { OutfitSlot } from './outfitSlots'
-
-const baseLayerSlot: OutfitSlot = {
-  id: 'top',
-  label: '받쳐 입는 옷',
-  iconCategory: 'top',
-  matches: (item) => item.category === 'top',
-}
-
-/** 상의 칸 아래에서 받쳐 입는 옷을 고른다. 이미 다른 칸에 담긴 옷은 중복 선택할 수 없다. */
+/** 보드 하단의 이너 버튼에서 받쳐 입는 옷을 고른다. 이미 다른 칸에 담긴 옷은 중복 선택할 수 없다. */
 export function OutfitBaseLayerControl({
   items,
   selectedItems,
@@ -39,7 +30,8 @@ export function OutfitBaseLayerControl({
       <button
         type="button"
         ref={triggerRef}
-        className="inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-1 rounded-md text-xs font-medium break-keep text-accent hover:bg-sage/40 focus-visible:outline-2 focus-visible:outline-accent"
+        className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-md text-xs font-medium break-keep text-accent hover:bg-sage/40 focus-visible:outline-2 focus-visible:outline-accent"
+        aria-label={baseLayers.length ? `받쳐 입는 옷 ${baseLayers.length}개` : '받쳐 입는 옷 추가'}
         aria-haspopup="dialog"
         onClick={() => setIsOpen(true)}
       >
@@ -52,22 +44,20 @@ export function OutfitBaseLayerControl({
                 </span>
               ))}
             </span>
-            <span>받쳐 입는 옷 {baseLayers.length}개</span>
+            <span>이너 {baseLayers.length}</span>
           </>
         ) : (
           <>
             <Plus size={14} className="shrink-0" aria-hidden="true" />
-            <span>받쳐 입는 옷 추가</span>
+            <span>이너</span>
           </>
         )}
       </button>
       {isOpen && (
         <OutfitWardrobePicker
-          slot={baseLayerSlot}
           items={availableItems}
           selectedItems={baseLayers}
           maxSelections={MAX_OUTFIT_ITEMS - mainIds.size}
-          orderSelections
           onClose={closePicker}
           onConfirm={(ids) => {
             const byId = new Map([...baseLayers, ...availableItems].map((item) => [item.id, item]))
