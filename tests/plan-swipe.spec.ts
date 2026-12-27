@@ -37,32 +37,34 @@ test('스와이프와 현재 기간 버튼으로 일간·주간·월간을 이�
   const header = page.locator('.plan-period-header')
   const title = header.getByRole('heading', { level: 2 })
   const body = page.locator('[data-plan-period-body]')
-  const swipePositionY = async () => {
+  const swipeStart = async (x: number) => {
+    // 일간은 날짜 헤더와 오늘 버튼을 피해 선택된 카드 본문에서 스와이프한다.
+    const card = body.locator('[data-position="center"] .plan-gallery-card-body')
+    if (await page.getByRole('radio', { name: '일간' }).getAttribute('aria-checked') === 'true') {
+      await expect(card).toBeVisible()
+      const y = await card.evaluate((element, startX) => {
+        const { top, height } = element.getBoundingClientRect()
+        const y = top + height / 2
+        if (!element.contains(document.elementFromPoint(startX, y))) throw new Error('일간 스와이프 위치가 카드 본문을 벗어났어요.')
+        return y
+      }, x)
+      return { x, y }
+    }
     // 주간 편집은 본문 상단에 있으므로 기간 제스처는 실제 날짜 목록에서 시작한다.
     const isWeek = await page.getByRole('radio', { name: '주간' }).getAttribute('aria-checked') === 'true'
     const region = isWeek ? body.locator('[data-plan-date]').first() : body
     await expect(region).toBeVisible()
     const bounds = await region.boundingBox()
     if (!bounds) throw new Error('플래너 본문을 찾지 못했어요.')
-    return bounds.y + (isWeek ? 20 : 44)
+    return { x, y: bounds.y + (isWeek ? 20 : 44) }
   }
   const left = async () => {
-    await swipe(session, { x: 245, y: await swipePositionY() }, { x: -145, y: 3 })
+    await swipe(session, await swipeStart(245), { x: -145, y: 3 })
   }
   const right = async () => {
-    await swipe(session, { x: 75, y: await swipePositionY() }, { x: 145, y: 3 })
+    await swipe(session, await swipeStart(75), { x: 145, y: 3 })
   }
 
-  // 실패 Trace에서 브라우저가 클릭을 만들지 않은 경우와 앱이 전달을 막은 경우를 구별한다.
-  await page.evaluate(() => {
-    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click']) {
-      window.addEventListener(type, event => {
-        const target = event.target
-        const today = target instanceof Element && Boolean(target.closest('.plan-gallery-today-button'))
-        setTimeout(() => console.debug('[plan-swipe]', type, { today, prevented: event.defaultPrevented, url: location.href }), 0)
-      }, { capture: true, passive: true })
-    }
-  })
   await left()
   await expect(title).toHaveText('08.02')
   await right()
