@@ -28,7 +28,7 @@ export function SettingsDetailLayout({
       role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={handleKeyDown}>
       <header className="settings-detail-header">
         <div className="settings-detail-header-inner">
-          <Link to={backTo} className="settings-detail-icon-button settings-detail-back" aria-label={backLabel ?? `${title} 닫기`}>
+          <Link to={backTo} state={{ focusEntry: entryTo }} className="settings-detail-icon-button settings-detail-back" aria-label={backLabel ?? `${title} 닫기`}>
             <ChevronLeft size={23} strokeWidth={1.8} aria-hidden="true" />
           </Link>
           <PageTitle title={title} description={description} compact />

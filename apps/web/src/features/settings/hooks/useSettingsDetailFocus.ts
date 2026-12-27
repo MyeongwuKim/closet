@@ -31,7 +31,7 @@ export function useSettingsDetailFocus(backTo: string, entryTo: string) {
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
-      navigate(backTo)
+      navigate(backTo, { state: { focusEntry: entryTo } })
       return
     }
     if (event.key !== 'Tab') return
