@@ -121,7 +121,7 @@ AI 룩북 프로필은 기존 스타일 프로필 경로를 유지한다. 성별
 
 `useRediscoveryImpression`은 현재 카드가 절반 이상 보이고 앱이 전면일 때만 해당 ID를 확인한다. 가로 영역 밖의 카드와 추천 시트 뒤에서는 기록하지 않는다. 확인 실패는 다음 노출·복귀·재진입 이벤트에서 다시 시도하며 체류시간 조건은 없다. 후보가 세 벌 이하이면 다음 날에도 같은 옷이 나올 수 있다. 선정 결과는 당일 유지하며 노출 확인으로 재조회하거나 옷 수정 시각을 바꾸지 않는다. `이 옷으로 코디 만들기`는 기존 `TodayOutfitRecommendationPopover`의 `baseItem` 진입점을 사용하므로 등록된 계절로 바로 추천하며 사용권 확인과 추천 기록은 같은 경로를 사용한다. `당분간 안 보기`는 기존 사유·재개일 설정 창을 연다.
 
-설정 → 푸시 알림(`/settings/notifications`)의 `RediscoveryPushSetting`은 ‘잊고 있던 옷 알림’으로 계정별 `rediscoveryPushEnabled`를 표시하고 `setWardrobeRediscoveryPushEnabled`로 저장한다. 기본 OFF이며 기기 알림 권한이 없으면 저장된 수신 선택을 유지한 채 비활성화한다. 권한을 허용하면 기존 선택을 변경할 수 있다. 프로필 저장과 같은 세션 보호 경로를 사용하며 웹에서는 앱 전용으로 비활성화한다. 재발견 목록의 `RediscoveryNotificationLink`에서도 같은 화면으로 이동하고, `from=rediscovery`와 현재 `item`을 전달해 닫기·Escape 시 보던 옷으로 복원한다.
+설정 → 푸시 알림(`/settings/notifications`)의 `RediscoveryPushSetting`은 ‘잊고 있던 옷 알림’으로 계정별 `rediscoveryPushEnabled`를 표시하고 `setWardrobeRediscoveryPushEnabled`로 저장한다. 기본 OFF이며 기기 알림 권한이 없으면 저장된 수신 선택을 유지한 채 비활성화한다. 권한을 허용하면 기존 선택을 변경할 수 있다. 프로필 저장과 같은 세션 보호 경로를 사용하며 웹에서는 앱 전용으로 비활성화한다. 재발견 목록의 `RediscoveryNotificationLink`에서도 같은 화면으로 이동하고, `from=rediscovery`와 현재 `item`을 전달해 닫기·Escape 시 보던 옷으로 복원한다. 목록 조회가 늦어도 해당 옷의 알림 설정 링크가 준비되면 초점을 돌려준다. 사용자가 이미 다른 조작으로 초점을 옮겼다면 유지한다.
 
 푸시 알림은 수신 종류·기기 알림 권한·테스트 전송을, 날씨 및 위치(`/settings/weather-location`)는 날씨 사용·위치 권한·위치 사용 안내를 관리한다. 기존 `/settings/notifications-weather`는 알림 화면으로 교체 이동한다. 두 화면은 `SettingsDetailLayout`과 `useSettingsDetailFocus`의 헤더·복귀 경로·Tab 순환·Escape 닫기를 공유하고, `useSettingsPermission`은 해당 종류의 권한만 읽는다. `useWeatherLocationSettings`만 기존 날씨 저장 키와 변경 이벤트를 갱신한다. 기기 권한은 요청 또는 설정 이동 행으로, 수신 동의·웹 날씨 사용은 스위치로 표시한다. 최근 착용 확인 팝업과 별도 설정은 제거했으며 기존 주소는 설정 메뉴로 교체 이동한다. 화면 흐름 검사는 `tests/notification-weather.spec.ts`다.
 

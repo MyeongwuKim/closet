@@ -68,6 +68,10 @@ jobs:
       shard2: ${{ steps.finished.outputs.shard2 }}
       shard3: ${{ steps.finished.outputs.shard3 }}
       shard4: ${{ steps.finished.outputs.shard4 }}
+      summary1: ${{ steps.summary.outputs.summary1 }}
+      summary2: ${{ steps.summary.outputs.summary2 }}
+      summary3: ${{ steps.summary.outputs.summary3 }}
+      summary4: ${{ steps.summary.outputs.summary4 }}
     strategy:
       fail-fast: false
       matrix:
@@ -91,7 +95,23 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Run E2E regression tests
-        run: pnpm test:e2e --shard=${{ matrix.shard }}/4
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/4 --workers=2 --reporter=list,html,json
+
+      # Only send counts and the first failing title to the notification job.
+      - name: Summarize browser results
+        id: summary
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          jq -ce '
+            select(.stats.expected != null and .stats.unexpected != null) |
+            {passed: .stats.expected, failed: .stats.unexpected, skipped: .stats.skipped,
+             first: ([.suites[] | recurse(.suites[]?) | .specs[]? | select(.ok == false) | .title][0] // "" | .[:150])}
+          ' "$RUNNER_TEMP/browser.json" | sed 's/^/summary${{ matrix.shard }}=/' >> "$GITHUB_OUTPUT"
 
       - name: Upload browser report and traces
         if: always()
@@ -124,3 +144,64 @@ jobs:
           test "${{ needs.browser.outputs.shard2 }}" = passed
           test "${{ needs.browser.outputs.shard3 }}" = passed
           test "${{ needs.browser.outputs.shard4 }}" = passed
+
+  # Do not check out PR code or expose the webhook to test runners.
+  notify:
+    name: Notify Discord of PR QA result
+    needs: [build, browser, regression]
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    continue-on-error: true
+    timeout-minutes: 2
+    steps:
+      - name: Send QA result
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GATE: ${{ needs.regression.result }}
+          BUILD: ${{ needs.build.result }}
+          BROWSER: ${{ needs.browser.result }}
+          RESULTS: ${{ toJSON(needs.browser.outputs) }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if [[ -z "$DISCORD_WEBHOOK_URL" ]]; then
+            echo "::warning::DISCORD_WEBHOOK_URL is not configured."
+            exit 0
+          fi
+          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at || true)
+          export ELAPSED=""
+          if [[ -n "$started" ]] && epoch=$(date -d "$started" +%s); then
+            seconds=$(( $(date +%s) - epoch ))
+            ELAPSED="$((seconds / 60))분 $((seconds % 60))초"
+          fi
+          payload=$(jq -cn '
+            (env.RESULTS | fromjson | [ .summary1, .summary2, .summary3, .summary4 ] |
+              map(select(. != null and . != "") | fromjson)) as $reports |
+            ([$reports[].first | select(length > 0)][0] // "" | gsub("[\r\n]+"; " ")) as $first |
+            (if env.GATE == "success" then "🟢" else "🔴" end) as $icon |
+            (if env.GATE == "success" then "통과" else "실패" end) as $status |
+            {flags: 4, allowed_mentions: {parse: []}, content: ([
+              "\($icon) [\(env.GITHUB_REPOSITORY | split("/")[-1])] QA \($status) #\(env.PR_NUMBER)",
+              (if env.BUILD != "success" then "타입·lint·단위·통합 검사 및 빌드: \(env.BUILD)" else empty end),
+              (if ($reports | length) == 4 then
+                "브라우저: \([$reports[].passed] | add)건 통과 · \([$reports[].failed] | add)건 실패 · \([$reports[].skipped] | add)건 건너뜀"
+              else "브라우저: \(env.BROWSER) (보고서 \($reports | length)/4)" end),
+              (if $first != "" then "첫 실패: \($first)" else empty end),
+              (if env.ELAPSED != "" then "소요 시간: \(env.ELAPSED)" else empty end),
+              "PR 바로가기 <\(env.PR_URL)>",
+              "결과·보고서 <\(env.GITHUB_SERVER_URL)/\(env.GITHUB_REPOSITORY)/actions/runs/\(env.GITHUB_RUN_ID)>"
+            ] | join("\n"))}')
+          if curl --disable --proto '=https' --silent --fail --url-query wait=true --max-time 15 \
+            --header 'Content-Type: application/json' --data-binary "$payload" \
+            --config - <<< "url = \"$DISCORD_WEBHOOK_URL\"" |
+            jq -e '.id | strings | length > 0' > /dev/null; then
+            echo "Discord confirmed QA notification."
+          else
+            echo "::warning::Discord QA notification was not confirmed."
+          fi
