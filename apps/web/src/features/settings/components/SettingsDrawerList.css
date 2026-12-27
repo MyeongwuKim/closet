@@ -9,6 +9,7 @@
 
 /* 개인화는 부드러운 강조 카드, 나머지는 같은 높이의 설정 행으로 구분한다. */
 .settings-profile-card {
+  touch-action: manipulation;
   display: flex;
   min-height: 84px;
   align-items: center;
@@ -102,7 +103,7 @@
   outline-offset: -2px;
 }
 
-.settings-profile-card[data-opening='true'],
+.settings-profile-card:active,
 .settings-menu-row[data-opening='true'] {
   transform: translateY(2px);
   background-color: color-mix(in srgb, var(--color-sage) 75%, var(--color-surface));
