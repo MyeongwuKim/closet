@@ -1,3 +1,4 @@
+import { lockRegistrationScroll } from '../features/closet/utils/registrationScrollLock'
 import { useEffect, useRef, useState } from 'react'
 import { trapDialogFocus } from '../lib/dialogFocus'
 import type { FormEvent } from 'react'
@@ -120,8 +121,7 @@ export function ClassificationConfirmModal({
   const cancel = () => onDismiss ? onDismiss() : cancelClassification(candidate.itemId)
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const unlockScroll = lockRegistrationScroll()
 
     const handleKeyDown = (event: KeyboardEvent) => {
       // 업로드·저장이 끝나기 전에는 현재 사진을 유지해 다음 등록 후보로 넘어가지 않는다.
@@ -131,7 +131,7 @@ export function ClassificationConfirmModal({
     window.addEventListener('keydown', handleKeyDown)
 
     return () => {
-      document.body.style.overflow = previousOverflow
+      unlockScroll()
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [cancelClassification, candidate.itemId, isSaving, onDismiss])

@@ -1,3 +1,4 @@
+import { lockRegistrationScroll } from '../utils/registrationScrollLock'
 import { Check, ChevronLeft, Image, ImagePlus, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -102,12 +103,11 @@ export function SharedWardrobePhotoInboxPage() {
   useLayoutEffect(() => {
     mounted.current = true
     const previous = document.activeElement as HTMLElement | null
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const unlockScroll = lockRegistrationScroll()
     return () => {
       mounted.current = false
       operation.current?.abort()
-      document.body.style.overflow = overflow
+      unlockScroll()
       if (previous?.isConnected) previous.focus()
     }
   }, [])

@@ -658,32 +658,6 @@ GitHub Actions에서 전체 웹 회귀 검사 398건 중 364건의 결과만 기
 - [실행 조건과 워커 수](../playwright.config.ts) · [발행 조건 검사](../scripts/check-regression-status.test.mjs)
 - [착용 기록](../tests/planner-archived-items.spec.ts) · [코디북의 삭제된 옷](../tests/lookbook-archived-items.spec.ts) · [날짜별 코디 보존](../tests/planner-snapshots.spec.ts)
 
-## CI에서 MongoDB 시작 직후 복제 세트 초기화 연결 거부
-
-### 문제
-
-PR #2의 GitHub Actions에서 MongoDB 컨테이너 생성 직후 mongosh가 ECONNREFUSED로 종료돼 통합 검사를 시작하지 못했다.
-
-### 원인
-
-docker run --detach의 반환 시점과 mongod가 연결을 받는 시점은 다르다. 기존 실행기는 컨테이너 ID를 받은 직후 초기화를 한 번 시도했다.
-
-### 해결
-
-로컬과 Docker 모두 지정한 루프백 포트에 연결할 수 있을 때까지 최대 30초 대기한다. 복제 세트 이름 검증과 초기화, 쓰기 가능한 주 노드 확인은 기존 순서를 유지한다.
-
-### 개선 결과
-
-연결 거부 시 포트 연결만 재시도한다. 초기화 오류와 준비 시간 초과는 검사 실패로 처리한다.
-
-### 검증
-
-로컬에서 node scripts/qa-mongo.mjs로 12개 파일의 통합 검사 73건이 통과했다. CI에서는 node scripts/qa.mjs checks --docker로 같은 준비 절차를 실행한다.
-
-### 관련 코드
-
-- [MongoDB 통합 검사 실행기](../scripts/qa-mongo.mjs)
-
 ## 푸시 알림 설정에서 돌아올 때 옷 목록 조회가 늦으면 초점이 사라지는 문제
 
 ### 문제
@@ -711,3 +685,29 @@ PR #5에서 옷장 알림 설정을 닫은 뒤 두 번째 옷은 표시됐으나
 - [재발견 목록](../apps/web/src/features/closet/pages/WardrobeRediscoveryPage.tsx)
 - [설정 초점 관리](../apps/web/src/features/settings/hooks/useSettingsDetailFocus.ts)
 - [알림·날씨 검사](../tests/notification-weather.spec.ts)
+
+## CI에서 MongoDB 시작 직후 복제 세트 초기화 연결 거부
+
+### 문제
+
+PR #2의 GitHub Actions에서 MongoDB 컨테이너 생성 직후 mongosh가 ECONNREFUSED로 종료돼 통합 검사를 시작하지 못했다.
+
+### 원인
+
+docker run --detach의 반환 시점과 mongod가 연결을 받는 시점은 다르다. 기존 실행기는 컨테이너 ID를 받은 직후 초기화를 한 번 시도했다.
+
+### 해결
+
+로컬과 Docker 모두 지정한 루프백 포트에 연결할 수 있을 때까지 최대 30초 대기한다. 복제 세트 이름 검증과 초기화, 쓰기 가능한 주 노드 확인은 기존 순서를 유지한다.
+
+### 개선 결과
+
+연결 거부 시 포트 연결만 재시도한다. 초기화 오류와 준비 시간 초과는 검사 실패로 처리한다.
+
+### 검증
+
+로컬에서 node scripts/qa-mongo.mjs로 12개 파일의 통합 검사 73건이 통과했다. CI에서는 node scripts/qa.mjs checks --docker로 같은 준비 절차를 실행한다.
+
+### 관련 코드
+
+- [MongoDB 통합 검사 실행기](../scripts/qa-mongo.mjs)
