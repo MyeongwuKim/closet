@@ -257,3 +257,30 @@ test('옷장에서 알림 수신을 설정한 뒤 보던 옷과 진입 링크로
   await expect(page.getByRole('dialog', { name: '잊고 있던 옷', exact: true })).toBeVisible()
   await expect(carouselStatus).toHaveText('2 / 2')
 })
+
+test('알림 설정 복귀 후 옷 목록이 늦게 열려도 해당 옷의 설정 링크로 초점을 돌린다', async ({ page, mockApi }) => {
+  await mockNativePermissions(page, 'granted')
+  mockApi.rediscoveryItems = mockApi.wardrobeItems.map((item) => ({ item, reason: 'no_wear_record', daysSinceLastWorn: null }))
+  await page.goto('/#/closet/rediscovery')
+  const carouselStatus = page.getByRole('dialog', { name: '잊고 있던 옷', exact: true }).getByRole('status')
+  await page.getByRole('button', { name: '다음 옷', exact: true }).click()
+  await expect(carouselStatus).toHaveText('2 / 2')
+  await page.getByRole('link', { name: '잊고 있던 옷 알림 설정', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '푸시 알림', exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/from=rediscovery&item=/)
+  // 설정 화면을 새로 열어 옷장 캐시 없이 복귀하고, 목록 응답 전에는 링크가 없도록 한다.
+  await page.reload()
+  let release!: () => void
+  const pending = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/graphql', async route => {
+    if (route.request().postDataJSON().query.includes('query WardrobeRediscovery')) await pending
+    await route.fallback()
+  })
+  await page.getByRole('link', { name: '잊고 있던 옷으로 돌아가기' }).click()
+  const dialog = page.getByRole('dialog', { name: '잊고 있던 옷', exact: true })
+  await expect(dialog).toBeVisible()
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  release()
+  await expect(carouselStatus).toHaveText('2 / 2')
+  await expect(dialog.getByRole('link', { name: '잊고 있던 옷 알림 설정' })).toBeFocused()
+})

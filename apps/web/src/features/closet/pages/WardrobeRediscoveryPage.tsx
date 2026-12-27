@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { WardrobeItem } from '@closet/types'
 import { ChevronLeft, RotateCcw } from 'lucide-react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { trapDialogFocus } from '../../../lib/dialogFocus'
 import { useWardrobeRediscovery } from '../hooks/useWardrobeRediscovery'
 import { WardrobeRediscoveryCarousel } from '../components/WardrobeRediscoveryCarousel'
@@ -14,6 +14,7 @@ import './WardrobeRediscoveryPage.css'
 /** 푸시·옷장 버튼에서 여는 전체 화면 목록이다. 착용 기록·당시 기온을 확인하고 기존 AI 추천이나 주간 알림 설정으로 이동한다. */
 export function WardrobeRediscoveryPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [params] = useSearchParams()
   const { query, meQuery, viewerId } = useWardrobeRediscovery()
   const dialog = useRef<HTMLElement>(null)
@@ -37,6 +38,17 @@ export function WardrobeRediscoveryPage() {
       if (previous?.isConnected) previous.focus()
     }
   }, [])
+
+  // 설정을 닫은 직후에는 목록이 아직 없을 수 있다. 복귀한 항목의 링크가 준비되면 한 번만 초점을 옮긴다.
+  useLayoutEffect(() => {
+    const entry = location.state?.focusEntry
+    if (isPending || !entry) return
+    const link = dialog.current?.querySelector<HTMLAnchorElement>('.rediscovery-notification-link')
+    if (!link || ![entry, '#' + entry].includes(link.getAttribute('href'))) return
+    if (document.activeElement === dialog.current?.querySelector('button') || document.activeElement === document.body) {
+      link.focus({ preventScroll: true })
+    }
+  }, [isPending, location.key, location.state])
 
   // 추천 시트가 열리면 그 안으로 초점을 옮기고, 닫으면 방금 선택한 옷의 추천 버튼으로 돌려준다.
   useEffect(() => {

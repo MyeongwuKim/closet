@@ -1,3 +1,4 @@
+import { lockRegistrationScroll } from '../utils/registrationScrollLock'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import type { WardrobeItem } from '@closet/types'
@@ -36,12 +37,11 @@ export function WardrobeBatchRegistrationDialog({ candidates, wardrobeItems, war
   useEffect(() => { closeRef.current = () => { if (!registration.saving && !editing) setConfirmClose((value) => !value) } })
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const unlockScroll = lockRegistrationScroll()
     dialog.current?.querySelector<HTMLButtonElement>('button')?.focus()
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeRef.current() }
     window.addEventListener('keydown', onKey)
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; if (previous?.isConnected) previous.focus() }
+    return () => { window.removeEventListener('keydown', onKey); unlockScroll(); if (previous?.isConnected) previous.focus() }
   }, [])
   return <>
     <section ref={dialog} role="dialog" aria-modal="true" aria-label="옷 여러 벌 등록" aria-hidden={Boolean(editing || confirmClose)} inert={Boolean(editing || confirmClose)}

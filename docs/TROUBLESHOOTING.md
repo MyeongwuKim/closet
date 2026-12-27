@@ -658,6 +658,60 @@ GitHub Actions에서 전체 웹 회귀 검사 398건 중 364건의 결과만 기
 - [실행 조건과 워커 수](../playwright.config.ts) · [발행 조건 검사](../scripts/check-regression-status.test.mjs)
 - [착용 기록](../tests/planner-archived-items.spec.ts) · [코디북의 삭제된 옷](../tests/lookbook-archived-items.spec.ts) · [날짜별 코디 보존](../tests/planner-snapshots.spec.ts)
 
+## 옷장에서 계절과 카테고리를 연속으로 누르면 계절이 풀리는 문제
+
+### 문제
+
+봄과 상의를 연달아 누르면 주소에 상의만 남았다.
+
+### 원인
+
+첫 번째 주소 변경이 렌더에 반영되기 전에 두 번째 입력이 이전 주소를 기준으로 필터를 작성했다.
+
+### 해결
+
+사용자가 필터를 바꿀 때 라우터의 flushSync 옵션으로 주소 변경을 즉시 반영한다.
+
+### 개선 결과
+
+연속 입력 후에도 두 조건을 함께 유지한다.
+
+### 검증
+
+Playwright에서 같은 작업 안에 두 번 클릭해 수정 전 계절 누락을 재현했다. 수정 후 주소의 두 조건과 봄 선택 상태를 확인했다.
+
+### 관련 코드
+
+- [옷장](../apps/web/src/features/closet/pages/ClosetPage.tsx) · [연속 입력 검사](../tests/closet-filters.spec.ts)
+
+## 푸시 알림 설정에서 돌아올 때 옷 목록 조회가 늦으면 초점이 사라지는 문제
+
+### 문제
+
+PR #5에서 옷장 알림 설정을 닫은 뒤 두 번째 옷은 표시됐으나 진입 링크가 초점을 받지 못했다. 로컬에서 설정 화면을 새로고침하고 목록 응답을 늦추자 같은 오류가 재현됐다.
+
+### 원인
+
+설정 상세 화면은 닫힌 다음 프레임에 한 번만 진입 링크를 찾았다. 그 시점에 옷 목록이 로딩 중이면 링크가 아직 없고, 응답이 도착해도 복원을 다시 시도하지 않았다.
+
+### 해결
+
+닫기와 Escape 이동 시 진입 주소를 라우터 상태에 담는다. 복귀한 목록에서 주소가 일치하는 링크가 준비됐는지 확인하고, 다른 조작으로 초점이 이동하지 않았을 때 한 번만 복원한다.
+
+### 개선 결과
+
+복귀 시점의 캐시 유무와 관계없이 보던 옷과 연결된 링크에 초점을 돌려줄 수 있다.
+
+### 검증
+
+모의 목록 응답을 두 프레임 이후에 전달하는 검사에서 수정 전 초점 불일치를 확인했다. 수정 후 Chromium 워커 2개로 기존 복귀 검사와 지연 응답 검사를 포함한 알림·날씨 테스트 13건이 통과했다.
+
+### 관련 코드
+
+- [재발견 목록](../apps/web/src/features/closet/pages/WardrobeRediscoveryPage.tsx)
+- [설정 초점 관리](../apps/web/src/features/settings/hooks/useSettingsDetailFocus.ts)
+- [알림·날씨 검사](../tests/notification-weather.spec.ts)
+
 ## CI에서 MongoDB 시작 직후 복제 세트 초기화 연결 거부
 
 ### 문제

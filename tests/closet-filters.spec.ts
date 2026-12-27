@@ -3,6 +3,23 @@ import { mkdirSync, readFileSync } from 'node:fs'
 
 test.use({ reducedMotion: 'reduce' })
 
+test('계절과 카테고리를 연속으로 눌러도 두 필터를 모두 유지한다', async ({ page, mockApi }) => {
+  mockApi.wardrobeItems = [createWardrobeItem({ name: '네이비 셔츠' })]
+  await page.goto('/closet')
+  const spring = page.getByRole('radiogroup', { name: '계절 필터' }).getByRole('radio', { name: '봄', exact: true })
+  const top = page.getByLabel('옷 카테고리').getByRole('button', { name: '상의', exact: true })
+  await expect(top).toBeVisible()
+  await expect(spring).toBeVisible()
+  // 다음 렌더 전에 두 입력이 들어오는 순서를 재현한다.
+  await spring.evaluate((season, category) => {
+    if (!(season instanceof HTMLElement) || !(category instanceof HTMLElement)) throw new Error('필터 버튼을 찾지 못했어요.')
+    season.click()
+    category.click()
+  }, await top.elementHandle())
+  await expect(page).toHaveURL(url => url.searchParams.get('season') === 'spring' && url.searchParams.get('category') === 'top')
+  await expect(spring).toHaveAttribute('aria-checked', 'true')
+})
+
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`${viewport.width}px: 세부 필터를 한 서랍에서 고르고 새로고침·초기화하며 상단 계절·종류·검색은 유지한다`, async ({ page, mockApi }, testInfo) => {
     await page.setViewportSize(viewport)

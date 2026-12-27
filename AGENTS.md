@@ -25,6 +25,12 @@ pnpm 워크스페이스다. `apps/web`은 React 화면, `apps/api`는 GraphQL·P
 - 브리지 계약·동작 변경은 [closet-native-bridge-change](.agents/skills/closet-native-bridge-change/SKILL.md), 추천 로직·캐시·사용권 연동 변경은 [closet-recommendation-change](.agents/skills/closet-recommendation-change/SKILL.md)를 사용한다. 단순 문구·스타일 수정이나 검토만 하는 작업에는 해당 스킬을 적용하지 않는다.
 - 추가 agent 검토를 요청받은 경우에만 [closet_reviewer](.codex/agents/closet_reviewer.toml)에 변경 범위와 비교 기준을 전달한다. 모든 작업에서 자동으로 실행하지 않는다.
 
+## PR 검증과 결과 보고
+
+- 변경 범위에 맞는 로컬 검사를 통과하면 PR을 생성하거나 기존 PR에 푸시한다. PR 링크와 연결된 전체 회귀 검사의 시작 여부를 확인해 먼저 보고한다.
+- 일반 작업은 전체 CI가 끝날 때까지 대기하지 않는다. 실행 중인 검사는 진행 중으로 표시하고 Discord 결과 알림과 GitHub Actions 링크로 최종 상태를 확인할 수 있게 한다. 사용자가 최종 확인, 실패 해결 또는 시간 비교를 요청한 경우에는 완료까지 확인한다.
+- PR 보고 시점과 병합 조건은 별개다. 전체 회귀 검사와 기존 배포 게이트를 유지하고 승인 없이 병합하거나 운영 배포하지 않는다.
+
 ## 변경과 검증
 
 - 설명과 코드가 다르면 현재 구현·스키마·`package.json`을 기준으로 판단한다. 기존 전송 함수, resolver → service → repository, 공용 타입을 재사용하고 입력·소유권 검사를 유지한다.

@@ -59,19 +59,44 @@ jobs:
           retention-days: 14
 
   browser:
-    name: Playwright ${{ matrix.shard }}/4
+    name: Playwright ${{ matrix.shard }}/4 · ${{ matrix.lane }}/3
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # 각 묶음이 마지막 단계까지 도달했는지 별도로 확인한다.
+    # 각 실행기가 배정된 ID 전체를 확인해야 성공한다. 네 묶음의 완료 표시와 matrix 전체 결과를 함께 검사한다.
     outputs:
       shard1: ${{ steps.finished.outputs.shard1 }}
       shard2: ${{ steps.finished.outputs.shard2 }}
       shard3: ${{ steps.finished.outputs.shard3 }}
       shard4: ${{ steps.finished.outputs.shard4 }}
+      done1_1: ${{ steps.finished.outputs.done1_1 }}
+      done1_2: ${{ steps.finished.outputs.done1_2 }}
+      done1_3: ${{ steps.finished.outputs.done1_3 }}
+      done2_1: ${{ steps.finished.outputs.done2_1 }}
+      done2_2: ${{ steps.finished.outputs.done2_2 }}
+      done2_3: ${{ steps.finished.outputs.done2_3 }}
+      done3_1: ${{ steps.finished.outputs.done3_1 }}
+      done3_2: ${{ steps.finished.outputs.done3_2 }}
+      done3_3: ${{ steps.finished.outputs.done3_3 }}
+      done4_1: ${{ steps.finished.outputs.done4_1 }}
+      done4_2: ${{ steps.finished.outputs.done4_2 }}
+      done4_3: ${{ steps.finished.outputs.done4_3 }}
+      summary1_1: ${{ steps.summary.outputs.summary1_1 }}
+      summary1_2: ${{ steps.summary.outputs.summary1_2 }}
+      summary1_3: ${{ steps.summary.outputs.summary1_3 }}
+      summary2_1: ${{ steps.summary.outputs.summary2_1 }}
+      summary2_2: ${{ steps.summary.outputs.summary2_2 }}
+      summary2_3: ${{ steps.summary.outputs.summary2_3 }}
+      summary3_1: ${{ steps.summary.outputs.summary3_1 }}
+      summary3_2: ${{ steps.summary.outputs.summary3_2 }}
+      summary3_3: ${{ steps.summary.outputs.summary3_3 }}
+      summary4_1: ${{ steps.summary.outputs.summary4_1 }}
+      summary4_2: ${{ steps.summary.outputs.summary4_2 }}
+      summary4_3: ${{ steps.summary.outputs.summary4_3 }}
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
+        lane: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,13 +116,34 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Run E2E regression tests
-        run: pnpm test:e2e --shard=${{ matrix.shard }}/4
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json
+          LANE: ${{ matrix.lane }}
+        run: |
+          PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/shard.json" pnpm exec playwright test --list --shard=${{ matrix.shard }}/4 --reporter=json
+          node scripts/qa-browser-lane.mjs list "$LANE" 3
+          pnpm test:e2e --test-list="$RUNNER_TEMP/lane.txt" --workers=2 --reporter=list,html,json
+          node scripts/qa-browser-lane.mjs verify "$LANE" 3
+
+      # Only send counts and the first failing title to the notification job.
+      - name: Summarize browser results
+        id: summary
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          jq -ce '
+            select(.stats.expected != null and .stats.unexpected != null) |
+            {passed: .stats.expected, failed: .stats.unexpected, skipped: .stats.skipped,
+             first: ([.suites[] | recurse(.suites[]?) | .specs[]? | select(.ok == false) | .title][0] // "" | .[:150])}
+          ' "$RUNNER_TEMP/browser.json" | sed 's/^/summary${{ matrix.shard }}_${{ matrix.lane }}=/' >> "$GITHUB_OUTPUT"
 
       - name: Upload browser report and traces
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}-${{ matrix.lane }}
           path: |
             playwright-report/
             test-results/
@@ -106,7 +152,11 @@ jobs:
 
       - name: Mark successful shard
         id: finished
-        run: echo "shard${{ matrix.shard }}=passed" >> "$GITHUB_OUTPUT"
+        run: |
+          if [[ "${{ matrix.lane }}" == 1 ]]; then
+            echo "shard${{ matrix.shard }}=passed" >> "$GITHUB_OUTPUT"
+          fi
+          echo "done${{ matrix.shard }}_${{ matrix.lane }}=passed" >> "$GITHUB_OUTPUT"
 
   # 기존 검사 이름은 빌드와 모든 브라우저 검사가 끝난 뒤에만 성공한다.
   regression:
@@ -124,3 +174,71 @@ jobs:
           test "${{ needs.browser.outputs.shard2 }}" = passed
           test "${{ needs.browser.outputs.shard3 }}" = passed
           test "${{ needs.browser.outputs.shard4 }}" = passed
+
+      - name: Require all twelve browser jobs
+        env:
+          RESULTS: ${{ toJSON(needs.browser.outputs) }}
+        run: |
+          jq -en 'env.RESULTS | fromjson as $r |
+            all(range(1;5) as $i | range(1;4) as $j | $r["done\($i)_\($j)"]; . == "passed")'
+
+  # Do not check out PR code or expose the webhook to test runners.
+  notify:
+    name: Notify Discord of PR QA result
+    needs: [build, browser, regression]
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    continue-on-error: true
+    timeout-minutes: 2
+    steps:
+      - name: Send QA result
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GATE: ${{ needs.regression.result }}
+          BUILD: ${{ needs.build.result }}
+          BROWSER: ${{ needs.browser.result }}
+          RESULTS: ${{ toJSON(needs.browser.outputs) }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if [[ -z "$DISCORD_WEBHOOK_URL" ]]; then
+            echo "::warning::DISCORD_WEBHOOK_URL is not configured."
+            exit 0
+          fi
+          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at || true)
+          export ELAPSED=""
+          if [[ -n "$started" ]] && epoch=$(date -d "$started" +%s); then
+            seconds=$(( $(date +%s) - epoch ))
+            ELAPSED="$((seconds / 60))분 $((seconds % 60))초"
+          fi
+          payload=$(jq -cn '
+            (env.RESULTS | fromjson | [ to_entries[] | select(.key | startswith("summary")) | .value ] |
+              map(select(. != null and . != "") | fromjson)) as $reports |
+            ([$reports[].first | select(length > 0)][0] // "" | gsub("[\r\n]+"; " ")) as $first |
+            (if env.GATE == "success" then "🟢" else "🔴" end) as $icon |
+            (if env.GATE == "success" then "통과" else "실패" end) as $status |
+            {flags: 4, allowed_mentions: {parse: []}, content: ([
+              "\($icon) [\(env.GITHUB_REPOSITORY | split("/")[-1])] QA \($status) #\(env.PR_NUMBER)",
+              (if env.BUILD != "success" then "타입·lint·단위·통합 검사 및 빌드: \(env.BUILD)" else empty end),
+              (if ($reports | length) == 12 then
+                "브라우저: \([$reports[].passed] | add)건 통과 · \([$reports[].failed] | add)건 실패 · \([$reports[].skipped] | add)건 건너뜀"
+              else "브라우저: \(env.BROWSER) (보고서 \($reports | length)/12)" end),
+              (if $first != "" then "첫 실패: \($first)" else empty end),
+              (if env.ELAPSED != "" then "소요 시간: \(env.ELAPSED)" else empty end),
+              "PR 바로가기 <\(env.PR_URL)>",
+              "결과·보고서 <\(env.GITHUB_SERVER_URL)/\(env.GITHUB_REPOSITORY)/actions/runs/\(env.GITHUB_RUN_ID)>"
+            ] | join("\n"))}')
+          if curl --disable --proto '=https' --silent --fail --url-query wait=true --max-time 15 \
+            --header 'Content-Type: application/json' --data-binary "$payload" \
+            --config - <<< "url = \"$DISCORD_WEBHOOK_URL\"" |
+            jq -e '.id | strings | length > 0' > /dev/null; then
+            echo "Discord confirmed QA notification."
+          else
+            echo "::warning::Discord QA notification was not confirmed."
+          fi
