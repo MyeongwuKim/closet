@@ -122,10 +122,15 @@ function DetailColor({ item }: { item: WardrobeItem }) {
         <div className="min-w-0 flex-1 wrap-anywhere">
           {name && <p className="text-base font-semibold">{name}</p>}
           <p className="text-sm text-muted">{summary}</p>
-          {hex && (
+          {hex ? (
             <button type="button" aria-label={hex + ' 복사'} onClick={copyHex} className="-my-2 flex min-h-11 items-center gap-2 pr-2 font-semibold tabular-nums">
               {hex}<Copy size={16} aria-hidden="true" />
             </button>
+          ) : (
+            <dl className="mt-1 flex flex-wrap gap-x-4 text-sm text-muted">
+              <div className="flex gap-1"><dt>HEX</dt><dd>미등록</dd></div>
+              <div className="flex gap-1"><dt>RGB</dt><dd>미등록</dd></div>
+            </dl>
           )}
         </div>
         {rgb && (

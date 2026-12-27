@@ -1,3 +1,4 @@
+import { lockRegistrationScroll } from '../utils/registrationScrollLock'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import type { WardrobeItem } from '@closet/types'
@@ -38,12 +39,11 @@ export function WardrobeBatchRegistrationDialog({ candidates, wardrobeItems, war
   useEffect(() => { closeRef.current = () => { if (!registration.saving && !editing) setConfirmClose((value) => !value) } })
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const unlockScroll = lockRegistrationScroll()
     dialog.current?.querySelector<HTMLButtonElement>('button')?.focus()
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeRef.current() }
     window.addEventListener('keydown', onKey)
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; if (previous?.isConnected) previous.focus() }
+    return () => { window.removeEventListener('keydown', onKey); unlockScroll(); if (previous?.isConnected) previous.focus() }
   }, [])
 
   // 현재 보이는 옷만 전환하고, 선택을 해제한 옷의 계절과 편집값은 개별 선택 때처럼 유지한다.
