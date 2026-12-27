@@ -4,7 +4,8 @@ import { randomBytes } from 'node:crypto'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-import { createServer } from 'node:net'
+import { setTimeout as delay } from 'node:timers/promises'
+import { createConnection, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { once } from 'node:events'
@@ -44,6 +45,25 @@ const args = ['--bind_ip', '127.0.0.1', '--port', String(port), '--replSet', nam
 let mongo
 let stopped = false
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { stopped = true })
+
+// 컨테이너나 프로세스가 시작돼도 mongod가 아직 연결을 받지 않을 수 있다.
+async function waitForMongo() {
+  const deadline = Date.now() + 30000
+  while (!stopped && Date.now() < deadline) {
+    if (mongo && (mongo.exitCode !== null || mongo.signalCode !== null)) throw new Error('MongoDB 시작 중 종료')
+    const socket = createConnection(port, '127.0.0.1')
+    try {
+      await once(socket, 'connect', { signal: AbortSignal.timeout(1000) })
+      return
+    } catch (error) {
+      if (error.code !== 'ECONNREFUSED' && error.name !== 'AbortError') throw error
+    } finally {
+      socket.destroy()
+    }
+    await delay(200)
+  }
+  throw new Error(stopped ? '통합 검사 중단' : 'MongoDB 연결 대기 시간 초과 (30초)')
+}
 
 // 레플리카 이름을 검증해 포트 충돌 시 다른 MongoDB 인스턴스를 초기화하지 않는다.
 function initialize() {
@@ -98,6 +118,7 @@ try {
     mongo = spawn('mongod', [...args, '--dbpath', root, '--logpath', join(root, 'mongo.log')], { stdio: 'inherit' })
     await once(mongo, 'spawn')
   }
+  await waitForMongo()
   initialize()
   await runTests()
 } finally {
