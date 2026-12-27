@@ -1,6 +1,9 @@
 name: E2E regression
 
 on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
   push:
     branches:
@@ -10,7 +13,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: regression-${{ github.workflow }}-${{ github.ref }}
+  # Re-test the latest PR revision without cancelling a post-merge or manual release run.
+  group: regression-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -23,6 +27,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -69,6 +75,8 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 10.20.0
