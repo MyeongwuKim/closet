@@ -17,7 +17,7 @@ jobs:
       - name: Send PR opened notification
         shell: bash
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_PR_WEBHOOK_URL || secrets.DISCORD_WEBHOOK_URL }}
           PROJECT: ${{ github.event.repository.name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
@@ -26,7 +26,7 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: |
           if [[ -z "$DISCORD_WEBHOOK_URL" ]]; then
-            echo "::warning::DISCORD_WEBHOOK_URL is not configured."
+            echo "::warning::No Discord webhook configured for PR notifications."
             exit 0
           fi
 
