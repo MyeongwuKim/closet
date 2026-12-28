@@ -1,59 +1,191 @@
-import { ChevronLeft } from 'lucide-react'
-import type { WardrobeItem } from '@closet/types'
+import { useState } from 'react'
+import type { WardrobeItem, WeatherSnapshot } from '@closet/types'
 import { useWardrobeItemsQuery } from '../../../../closet/api/wardrobeQueries'
-import { ClosetItemVisual } from '../../../../closet/components/ClosetItemVisual'
-import { AiCreditActionButton } from '../../../../lookbook/components/AiCreditActionButton'
-import { PreviewCreditSummary } from '../../../../lookbook/components/PreviewCreditSummary'
-import { matchRequest } from '../matchRequest'
+import { useLocationWeather } from '../../../../weather/hooks/useLocationWeather'
+import { WeatherSnapshotSummary } from '../../../../weather/components/WeatherSnapshotSummary'
+import { usePlannerWeekQuery } from '../../../api/plannerQueries'
+import { getCurrentWeekStart } from '../../../data/weeklyPlan'
+import { getKoreaPlannerTomorrow } from '../../../utils/plannerWear'
+import { applyForecastSeason, newConversationRequest, planConversation, type OutfitRequest, type OutfitSelection } from '../../../utils/conversationOutfit'
+import { TodayOutfitRecommendationResult } from '../TodayOutfitRecommendationResult'
+import { ConversationReply } from '../ConversationConfirmation'
+import { ConversationThread, type ThreadProps } from '../ConversationThread'
+import { ConversationComposer } from './ConversationComposer'
 
 interface RequestProps {
+  date: string
+  viewerId: string
   text: string
-  pickedId?: string
-  onPick: (id: string) => void
-  onChange: (text: string) => void
-  onSelect: (item: WardrobeItem) => void
-  onBack: () => void
+  initialItemId?: string
+  onMessage: (text: string) => void
+  weather: WeatherSnapshot | null
+  hasScheduledOutfit: boolean
+  onEdit: (text: string) => void
+  onOpenCloset: () => void
+  onOpenLookbook: () => void
+  onApplied: () => void
 }
 
-/** 입력은 기기에서만 검색하고 사용자가 확인한 기준 옷으로 추천을 시작한다. */
-export function RecommendationRequestStep({ text, pickedId, onPick, onChange, onSelect, onBack }: RequestProps) {
-  const wardrobe = useWardrobeItemsQuery(true)
-  const matches = text.trim() ? matchRequest(text, wardrobe.data ?? []) : []
-  const picked = matches.find(item => item.id === pickedId) ?? matches[0]
+type History = NonNullable<ThreadProps['history']>
 
-  return (
-    <section className="flex h-full min-h-0 flex-col gap-3 [@media(max-height:620px)]:h-auto">
-      <button type="button" className="inline-flex min-h-9 items-center gap-1 self-start text-sm font-bold" onClick={onBack}>
-        <ChevronLeft size={16} /> 추천 방식
-      </button>
-      <label className="text-lg font-semibold" htmlFor="outfit-request">입고 싶은 옷 찾기</label>
-      <input id="outfit-request" type="search" maxLength={120} value={text}
-        placeholder="예: 검은색 아우터"
-        className="w-full rounded-xl border border-line bg-canvas px-3 py-3 text-base focus:outline-accent"
-        onChange={event => onChange(event.target.value)} />
-      <p role="status" className="text-sm text-muted">
-        {wardrobe.isError ? '옷장을 불러오지 못했어요.' : wardrobe.isLoading ? '옷장을 확인하고 있어요.'
-          : !text.trim() ? '색상, 종류, 옷 이름으로 검색하세요.'
-          : picked ? `검색 결과 ${matches.length}벌 · 한 벌 선택`
-          : '맞는 옷이 없어요. 다른 검색어를 입력하세요.'}
-      </p>
-      {wardrobe.isError && <button type="button" onClick={() => void wardrobe.refetch()}>다시 불러오기</button>}
-      <div className="min-h-16 flex-1 space-y-2 overflow-y-auto">
-        {!wardrobe.isError && matches.map(item => (
-          <button type="button" key={item.id} aria-pressed={picked?.id === item.id}
-            onClick={() => onPick(item.id)}
-            className="flex w-full items-center gap-3 rounded-xl border border-line p-2 text-left aria-pressed:border-ink aria-pressed:bg-canvas">
-            <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface"><ClosetItemVisual item={item} compact /></span>
-            <span className="min-w-0 flex-1 truncate text-sm font-bold">{item.name}</span>
-            {picked?.id === item.id && <span className="pr-1 text-xs font-bold">선택됨</span>}
-          </button>
-        ))}
+// 무료 안내도 화면에는 남긴다. 복원과 모델 문맥에는 선택한 코디만 사용한다.
+function selections(history: History) {
+  return history.filter(entry => 'choices' in entry)
+}
+
+type Turn = {
+  id: number
+  message: string
+  request?: OutfitRequest
+  selection?: OutfitSelection
+  note?: string
+  suggestions?: WardrobeItem[]
+  weatherDate?: string
+  history: History
+  editing?: boolean
+}
+
+/** 날씨 질문은 무료 예보만 사용한다. 내일 예보를 기존 코디의 날짜나 저장 기온으로 덮어쓰지 않는다. */
+function WeatherReply({ date, selection, forecast }: { date: string; selection?: OutfitSelection; forecast: ReturnType<typeof useLocationWeather> }) {
+  if (forecast.errorMessage) return <button className="min-h-11 text-sm" onClick={forecast.actions.retry}>{forecast.errorMessage} · 다시 시도</button>
+  const weather = forecast.weather
+  if (weather?.date !== date) return <p role="status">예보를 확인하고 있어요.</p>
+  const items = selection?.choices[selection.index].items
+  const hasOuter = items?.some(item => item.category === 'outer')
+  const outsideSeason = items?.some(item => !item.seasons.includes(weather.recommendedSeason))
+  return <div className="space-y-3 rounded-2xl bg-canvas p-4 text-sm">
+    <b>{date} 예보</b><WeatherSnapshotSummary weather={weather} />
+    {items && <p>{weather.recommendedSeason === 'winter' && !hasOuter ? '지금 코디에는 겉옷이 없어요. 겨울용 겉옷을 챙기는 게 좋아요.'
+      : outsideSeason ? '예보에 맞는 계절로 등록되지 않은 옷이 있어요. 기온에 맞춰 겹쳐 입을 옷을 확인해 보세요.'
+        : '지금 코디의 옷은 모두 예보에 맞는 계절로 등록돼 있어요.'}</p>}
+  </div>
+}
+
+export function RecommendationRequestStep(props: RequestProps) {
+  const wardrobe = useWardrobeItemsQuery(true)
+  if (wardrobe.isError) return <button className="min-h-11" onClick={() => void wardrobe.refetch()}>옷장 다시 불러오기</button>
+  if (!wardrobe.data) return <ConversationReply message={props.text} status="옷장을 확인하고 있어요" />
+  return <Conversation {...props} items={wardrobe.data} />
+}
+
+/** 화면을 닫으면 원문과 대화 내 선택은 폐기한다. 유료 요청은 조건을 바꿀 때만 새로 만들고 복원에는 받은 응답을 그대로 쓴다. */
+function Conversation({ text, initialItemId, onMessage, date, viewerId, weather, hasScheduledOutfit, onEdit, onOpenCloset, onOpenLookbook, onApplied, items }: RequestProps & { items: WardrobeItem[] }) {
+  function next(message: string, id: number, history: History, preferredId?: string, draft?: OutfitRequest, directItemId?: string, editReset = false): Turn {
+    const last = editReset ? undefined : selections(history).at(-1)
+    const plan = planConversation(message, items, date, weather, last, preferredId, draft, id === 0 ? initialItemId : directItemId)
+    const base = { id, message, history }
+    switch (plan.kind) {
+      case 'request': return { ...base, request: editReset ? { ...plan.request, startsContext: 'reset' } : plan.request }
+      case 'choice': {
+        if (!last) return { ...base, note: '먼저 추천을 받아주세요.' }
+        const request = { ...last.request, startsContext: undefined, leadIn: undefined, pinned: plan.pinned ?? last.request.pinned }
+        return { ...base, request, selection: { ...last, request, index: plan.index }, note: plan.note }
+      }
+      case 'previous': {
+        const previous = selections(history).at(-2)
+        return previous ? { ...base, request: { ...previous.request, startsContext: undefined, leadIn: undefined }, selection: previous, note: '이전 코디를 다시 열었어요.' }
+          : { ...base, note: '아직 이전 코디가 없어요.' }
+      }
+      case 'weather': return { ...base, weatherDate: plan.tomorrow ? getKoreaPlannerTomorrow(date) : date }
+      case 'notice': return { ...base, note: plan.note, suggestions: plan.suggestions }
+    }
+  }
+  const [turn, setTurn] = useState(() => next(text, 0, []))
+  const previous = selections(turn.history).at(-1)
+  const send = (message: string, selection?: OutfitSelection, preferredId?: string) => {
+    onMessage(message)
+    const reply = turn.note ?? (turn.weatherDate && conditions
+      ? [turn.weatherDate, conditions.summary, '체감 ' + conditions.apparentTemperatureC + '°C'].join(' · ') : undefined)
+    if (selection && !turn.selection && selection.choices[0]?.conversationScope === 'new') {
+      selection = { ...selection, request: newConversationRequest(selection.request, items) }
+    }
+    const entry = selection
+      ? { ...selection, request: { ...selection.request, message: turn.message } }
+      : !turn.request && reply ? { message: turn.message, reply } : undefined
+    const history = entry ? [...turn.history, entry].slice(-12) : turn.history
+    const selected = !turn.selection && turn.request?.candidates.length === 1 ? turn.request.filters.requiredItemIds[0] : undefined
+    const draft = !selection && !turn.selection && !turn.editing ? turn.request : undefined
+    setTurn(next(message, turn.id + 1, history, preferredId ?? selected, draft,
+      turn.editing ? turn.request?.directItemId : undefined, turn.editing && turn.request?.startsContext === 'reset'))
+  }
+  const back = () => {
+    if (!previous) return onEdit(turn.request?.directItemId && turn.message === '이 옷으로 코디해 줘' ? '' : turn.message)
+    onMessage(previous.request.message)
+    setTurn({ id: turn.id + 1, message: previous.request.message, history: turn.history.slice(0, turn.history.lastIndexOf(previous)), request: previous.request, selection: previous })
+  }
+  const tomorrow = turn.request?.date === getKoreaPlannerTomorrow(date)
+  const targetDate = turn.weatherDate ?? turn.request?.date ?? date
+  const week = usePlannerWeekQuery(getCurrentWeekStart(new Date(targetDate + 'T00:00:00')), tomorrow)
+  const forecast = useLocationWeather(targetDate, { autoLoad: Boolean(turn.weatherDate) || (tomorrow && !turn.selection && !turn.editing), keepRequestedSnapshot: true })
+  const snapshot = turn.weatherDate || tomorrow ? forecast.weather : weather
+  const conditions = snapshot?.date === targetDate ? snapshot : null
+  const request = turn.request && tomorrow && conditions && !turn.selection
+    ? applyForecastSeason(turn.request, conditions.recommendedSeason, items)
+    : turn.request
+  if (turn.editing) return (
+    <section className="flex h-full flex-col gap-3">
+      <div className="flex-1 overflow-y-auto">
+        {previous && <p className="rounded-xl bg-canvas p-3 text-sm">{previous.choices[previous.index].items.map(item => item.name).join(' · ')}</p>}
+        <p className="mt-3 text-sm">수정한 요청을 보내면 조건을 다시 확인해요.</p>
+        <button type="button" className="min-h-11 text-sm font-bold text-accent" onClick={back}>취소</button>
       </div>
-      {picked && !wardrobe.isError && <>
-        <PreviewCreditSummary kind="recommendation" />
-        <AiCreditActionButton confirmInQuery hasCreditSummary kind="recommendation" label="이 옷으로 최대 3가지 코디 추천" adLabel="광고 보고 추천받기"
-          onClick={() => onSelect(picked)} className="min-h-12 w-full rounded-xl bg-brand-secondary text-sm font-bold text-ink" />
-      </>}
+      <ConversationComposer initialText={turn.message} onSend={send} />
     </section>
   )
+  if (!request) return (
+    <section className="flex h-full flex-col gap-3">
+      <ConversationThread message={turn.message} history={turn.history} turnId={turn.id}>
+        {turn.weatherDate && <WeatherReply forecast={forecast} key={turn.weatherDate} date={turn.weatherDate} selection={previous} />}
+        {turn.note && <p className="mt-3 whitespace-pre-line rounded-2xl rounded-tl bg-canvas p-4 text-sm leading-relaxed" role="status">{turn.note}</p>}
+        {turn.suggestions?.map(item => <button type="button" key={item.id} className="mr-2 min-h-11 rounded-xl border border-line px-3 text-sm"
+          onClick={() => send(item.name + ' 중심으로 추천해 줘', undefined, item.id)}>{item.name}</button>)}
+        <button type="button" className="block min-h-11 text-sm font-bold text-accent" onClick={back}>{previous ? '이전 코디 보기' : '메시지 수정'}</button>
+      </ConversationThread>
+      <ConversationComposer onSend={send} />
+    </section>
+  )
+  if (tomorrow && week.isError) return <button className="min-h-11" onClick={() => void week.refetch()}>내일 일정 다시 불러오기</button>
+  if (tomorrow && (!week.data || (!turn.selection && !conditions && !forecast.errorMessage))) {
+    return <ConversationReply leadIn={request.leadIn} history={turn.history} turnId={turn.id} message={turn.message} status="내일 일정과 예보를 확인하고 있어요" />
+  }
+  const choose = (id: string) => {
+    const group = request.candidates.find(list => list.some(item => item.id === id))
+    if (!group) return
+    if (request.candidates.length === 1 && group.length > 1 && request.filters.requiredItemIds.includes(id)
+      && !request.pinned.includes(id) && !request.filters.excludedItemIds.length) {
+      setTurn({ ...turn, id: turn.id + 1, request: { ...request,
+        anchors: request.anchors.filter(anchor => anchor !== id),
+        filters: { ...request.filters, requiredItemIds: request.filters.requiredItemIds.filter(item => item !== id),
+          candidateItemIds: group.slice(0, 200).map(item => item.id) },
+      } })
+      return
+    }
+    const substitute = (old: string) => group.some(item => item.id === old) ? id : old
+    // 한 가지 옷 조건은 자동 비교와 직접 선택 사이를 오갈 수 있다.
+    if (request.filters.candidateItemIds) {
+      const requiredItemIds = [...new Set([id, ...request.filters.requiredItemIds])]
+      if (requiredItemIds.length > 5) return
+      setTurn({ ...turn, id: turn.id + 1, request: { ...request, anchors: [id, ...request.anchors],
+        filters: { ...request.filters, candidateItemIds: undefined, requiredItemIds } } })
+      return
+    }
+    const requiredItemIds = request.filters.requiredItemIds.map(substitute)
+    if (new Set(requiredItemIds).size !== requiredItemIds.length || request.pinned.some(pin => !requiredItemIds.includes(pin))) return
+    setTurn({ ...turn, id: turn.id + 1, request: { ...request, anchors: request.anchors.map(substitute), filters: { ...request.filters, requiredItemIds } } })
+  }
+  const previousAvailable = previous?.choices[previous.index].items.every(old =>
+    items.some(item => item.id === old.id && !item.archivedAt && item.classificationStatus === 'classified' && item.category && item.category !== 'other'))
+  return <TodayOutfitRecommendationResult key={turn.id} viewerId={viewerId} date={targetDate} mode={tomorrow ? 'tomorrow' : 'today'}
+    hasScheduledOutfit={tomorrow ? Boolean(week.data?.find(entry => entry.date === targetDate)?.itemIds.length) : hasScheduledOutfit} baseItemId={request.filters.requiredItemIds[0]}
+    includeAlternatives season={request.season} colorScheme={request.scheme}
+    weather={conditions?.date === targetDate && conditions.recommendedSeason === request.season ? conditions : null}
+    onCancelCredit={back} onApplied={onApplied} onOpenLookbook={onOpenLookbook} onOpenCloset={onOpenCloset}
+    conversation={{ history: turn.history, leadIn: request.leadIn, turnId: turn.id, tomorrow, forecast: conditions?.recommendedSeason === request.season ? conditions : null, message: turn.message, request, selection: turn.selection,
+      previous: previousAvailable ? previous : undefined, note: turn.note, onSend: send, onPick: choose,
+      onEdit: () => setTurn({ ...turn, editing: true }),
+      onUnpin: selection => {
+        const reset = { ...request, pinned: [], filters: { ...request.filters, requiredItemIds: request.filters.requiredItemIds.filter(id => !request.pinned.includes(id)) } }
+        setTurn({ ...turn, id: turn.id + 1, request: reset, selection: { ...selection, request: reset }, note: '고정을 풀었어요.' })
+      },
+    }} />
 }

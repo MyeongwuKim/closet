@@ -199,7 +199,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_PR_WEBHOOK_URL }}
           GATE: ${{ needs.regression.result }}
           BUILD: ${{ needs.build.result }}
           BROWSER: ${{ needs.browser.result }}
@@ -208,7 +208,7 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: |
           if [[ -z "$DISCORD_WEBHOOK_URL" ]]; then
-            echo "::warning::DISCORD_WEBHOOK_URL is not configured."
+            echo "::warning::DISCORD_PR_WEBHOOK_URL is not configured."
             exit 0
           fi
           started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at || true)
@@ -223,17 +223,25 @@ jobs:
             ([$reports[].first | select(length > 0)][0] // "" | gsub("[\r\n]+"; " ")) as $first |
             (if env.GATE == "success" then "🟢" else "🔴" end) as $icon |
             (if env.GATE == "success" then "통과" else "실패" end) as $status |
-            {flags: 4, allowed_mentions: {parse: []}, content: ([
-              "\($icon) [\(env.GITHUB_REPOSITORY | split("/")[-1])] QA \($status) #\(env.PR_NUMBER)",
-              (if env.BUILD != "success" then "타입·lint·단위·통합 검사 및 빌드: \(env.BUILD)" else empty end),
-              (if ($reports | length) == 12 then
-                "브라우저: \([$reports[].passed] | add)건 통과 · \([$reports[].failed] | add)건 실패 · \([$reports[].skipped] | add)건 건너뜀"
-              else "브라우저: \(env.BROWSER) (보고서 \($reports | length)/12)" end),
-              (if $first != "" then "첫 실패: \($first)" else empty end),
-              (if env.ELAPSED != "" then "소요 시간: \(env.ELAPSED)" else empty end),
-              "PR 바로가기 <\(env.PR_URL)>",
-              "결과·보고서 <\(env.GITHUB_SERVER_URL)/\(env.GITHUB_REPOSITORY)/actions/runs/\(env.GITHUB_RUN_ID)>"
-            ] | join("\n"))}')
+            (env.GITHUB_SERVER_URL + "/" + env.GITHUB_REPOSITORY + "/actions/runs/" + env.GITHUB_RUN_ID) as $run |
+            {
+              allowed_mentions: {parse: []},
+              content: "\($icon) [\(env.GITHUB_REPOSITORY | split("/")[-1])] QA \($status) #\(env.PR_NUMBER)",
+              embeds: [{
+                title: "PR #\(env.PR_NUMBER) · 회귀 테스트 \($status)",
+                url: $run,
+                color: (if env.GATE == "success" then 3066993 else 15158332 end),
+                fields: [
+                  (if env.BUILD != "success" then {name: "타입·lint·단위·통합 검사 및 빌드", value: env.BUILD} else empty end),
+                  {name: "브라우저", value: (if ($reports | length) == 12 then
+                    "\([$reports[].passed] | add)건 통과 · \([$reports[].failed] | add)건 실패 · \([$reports[].skipped] | add)건 건너뜀"
+                  else "\(env.BROWSER) (보고서 \($reports | length)/12)" end)},
+                  (if ($first | test("\\S")) then {name: "첫 실패", value: $first[:1024]} else empty end),
+                  (if env.ELAPSED != "" then {name: "소요 시간", value: env.ELAPSED} else empty end),
+                  {name: "상세 보기", value: "[PR 바로가기](\(env.PR_URL)) · [결과·보고서](\($run))"}
+                ]
+              }]
+            }')
           if curl --disable --proto '=https' --silent --fail --url-query wait=true --max-time 15 \
             --header 'Content-Type: application/json' --data-binary "$payload" \
             --config - <<< "url = \"$DISCORD_WEBHOOK_URL\"" |

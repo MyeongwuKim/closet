@@ -524,6 +524,7 @@ export const typeDefs = `#graphql
   }
 
   type TodayOutfitRecommendation {
+    conversationScope: String
     alternatives: [TodayOutfitRecommendation!]
     combinationCount: Int!
     previousDayRepeatOnly: Boolean
@@ -678,6 +679,17 @@ export const typeDefs = `#graphql
   }
 
   input TodayOutfitRecommendationInput {
+    conversation: [String!]
+    previousItemIds: [ID!]
+    requiredItemIds: [ID!]
+    preferredColorItemIds: [ID!]
+    candidateItemIds: [ID!]
+    comfortPreferred: Boolean
+    mood: String
+    excludedItemIds: [ID!]
+    occasion: String
+    brightness: String
+    strictColorScheme: Boolean
     includeAlternatives: Boolean
     date: String!
     season: Season!

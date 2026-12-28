@@ -7,7 +7,7 @@ import { previewJobService, type StartPreviewInput } from './preview-job.service
  * 로그인 계정의 작업이 완료되면 등록된 기기에 완료 알림을 보내되,
  * 알림 전송 실패가 추천 결과에는 영향을 주지 않도록 분리한다.
  */
-import type { ClothingCategory, OutfitStyle, Season } from '@prisma/client'
+import type { ClothingCategory } from '@prisma/client'
 import type { GraphQLContext } from '../../graphql/context.js'
 import { toGraphQLError } from '../../graphql/errors.js'
 import { imageService } from '../image/image.service.js'
@@ -18,8 +18,7 @@ import {
   type UpdateOutfitInput,
 } from './outfit.service.js'
 import { outfitRecommendationService } from './outfit-recommendation.service.js'
-import { todayOutfitRecommendationService } from './today-outfit-recommendation.service.js'
-import type { WeatherSnapshot } from '../weather/weather.service.js'
+import { todayOutfitRecommendationService, type TodayOutfitRecommendationInput } from './today-outfit-recommendation.service.js'
 import { getThermalRecommendationContext } from './thermal-recommendation.service.js'
 
 export const outfitResolvers = {
@@ -74,25 +73,7 @@ export const outfitResolvers = {
     },
     todayOutfitRecommendation: async (
       _parent: unknown,
-      {
-        input,
-      }: {
-        input: {
-          includeAlternatives?: boolean | null
-          date: string
-          season: Season
-          colorScheme?: string | null
-          baseItemId?: string | null
-          style?: OutfitStyle | null
-          variation?: number | null
-          excludedOuterItemIds?: string[] | null
-          previousDayOutfitItemIds?: string[][] | null
-          seenOutfitItemIds?: string[][] | null
-          recentShoeItemIds?: string[] | null
-          weather?: WeatherSnapshot | null
-          thermalContextRevision?: string | null
-        }
-      },
+      { input }: { input: TodayOutfitRecommendationInput },
       context: GraphQLContext,
     ) => {
       try {

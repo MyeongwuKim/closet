@@ -1,14 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { WardrobeItem, WeatherSnapshot } from '@closet/types'
-import { ChevronLeft, History, Sparkles, X } from 'lucide-react'
+import { ChevronLeft, History, Plus, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { trapDialogFocus } from '../../../../lib/dialogFocus'
 import { ClosetItemVisual } from '../../../closet/components/ClosetItemVisual'
 import { useTodayOutfitRecommendationFlow } from '../../hooks/useTodayOutfitRecommendationFlow'
 import { RecommendationHistoryDialog } from './RecommendationHistoryDialog'
+import { ConversationReply } from './ConversationConfirmation'
 import { RecommendationPlannerStatus } from './RecommendationPlannerStatus'
-import { getSeasonForDate } from './recommendationFlow'
+import { useKeyboardViewport } from '../../../lookbook/hooks/useKeyboardViewport'
 import { RecommendationRequestStep } from './steps/RecommendationRequestStep'
 import { RecommendationIntroStep } from './steps/RecommendationIntroStep'
 import { RecommendationResultStep } from './steps/RecommendationResultStep'
@@ -34,10 +35,10 @@ export function TodayOutfitRecommendationPopover({
   onClose,
   onApplied,
 }: TodayOutfitRecommendationPopoverProps) {
-  const [request, setRequest] = useState('')
-  const [pickedId, setPickedId] = useState<string>()
-  const [requestedItem, setRequestedItem] = useState<WardrobeItem>()
-  const baseItem = initialItem ?? requestedItem
+  const [draft, setDraft] = useState<{ owner: string; text: string; itemId?: string }>()
+
+  const baseItem = initialItem
+  const keyboard = useKeyboardViewport()
   const navigate = useNavigate()
   const popoverRef = useRef<HTMLElement>(null)
   const historyButtonRef = useRef<HTMLButtonElement>(null)
@@ -55,6 +56,12 @@ export function TodayOutfitRecommendationPopover({
     actions,
   } = useTodayOutfitRecommendationFlow({ date, baseItem: initialItem, mode, initialWeather })
   const dayLabel = recommendationDayLabels[mode]
+  const owner = meQuery.data?.id
+  const request = owner && draft?.owner === owner ? draft.text : ''
+  const setRequest = (text: string) => { if (owner) setDraft({ owner, text }) }
+  useEffect(() => {
+    if (draft && owner && owner !== draft.owner) onClose()
+  }, [draft, owner, onClose])
 
   useLayoutEffect(() => {
     const opener = document.activeElement
@@ -93,32 +100,47 @@ export function TodayOutfitRecommendationPopover({
   let stepContent
   let sheetStage: 'intro' | 'season' | 'waiting' | 'result'
   const usesWeather = seasonChoice === 'current-weather'
-  const returnToRequest = () => {
-    setRequestedItem(undefined)
-    actions.showRequest()
+  const editRequest = (text: string) => {
+    setRequest(text)
+    actions.showIntro()
   }
-  const onResultBack = requestedItem ? returnToRequest : baseItem
+  // 뒤로가기와 달리 초안과 직접 고른 옷까지 비운다. 단계 전환 시 대화의 로컬 기록도 해제된다.
+  const startConversation = () => {
+    setDraft(undefined)
+    actions.showIntro()
+    closeButtonRef.current?.focus({ preventScroll: true })
+  }
+  const onResultBack = step === 'request' ? actions.showIntro : baseItem
     ? (baseItem.seasons.length > 1 ? actions.showSeasons : undefined)
     : (usesWeather ? actions.showIntro : actions.showSeasons)
 
-  if (step === 'request') {
-    sheetStage = 'intro'
+  if (step === 'request' && request && meQuery.data && plannerWeekQuery.data) {
+    sheetStage = 'result'
     stepContent = (
-      <RecommendationRequestStep text={request} onChange={setRequest} onBack={actions.showIntro}
-        pickedId={pickedId} onPick={setPickedId}
-        onSelect={item => {
-          setPickedId(item.id)
-          setRequestedItem(item)
-          const current = getSeasonForDate(date)
-          actions.selectSeason(item.seasons.includes(current) ? current : item.seasons[0] ?? current)
-        }} />
+      <RecommendationRequestStep key={meQuery.data.id} text={request} initialItemId={draft?.itemId} onMessage={setRequest} date={date} viewerId={meQuery.data.id}
+        weather={weather} onEdit={editRequest} hasScheduledOutfit={hasScheduledOutfit}
+        onOpenCloset={openCloset} onOpenLookbook={onClose} onApplied={onApplied ?? onClose} />
     )
+  } else if (step === 'request') {
+    sheetStage = 'waiting'
+    stepContent = request && !meQuery.isError && !plannerWeekQuery.isError
+      ? <ConversationReply message={request} status="일정을 확인하고 있어요" />
+      : <RecommendationPlannerStatus dayLabel={dayLabel} isError={meQuery.isError || plannerWeekQuery.isError}
+      isRetrying={meQuery.isFetching || plannerWeekQuery.isFetching}
+      onRetry={() => { void meQuery.refetch(); void plannerWeekQuery.refetch() }} />
   } else if (step === 'intro') {
     sheetStage = 'intro'
     stepContent = (
       <RecommendationIntroStep
         dayLabel={dayLabel}
-        onRequest={actions.showRequest}
+        date={date}
+        initialText={draft?.itemId ? '' : request}
+        onPickItem={(item, text) => {
+          if (!owner) return
+          setDraft({ owner, text: text || '이 옷으로 코디해 줘', itemId: item.id })
+          actions.showRequest()
+        }}
+        onSend={text => { setRequest(text); actions.showRequest() }}
         onRecommendWithWeather={() => actions.selectSeason('current-weather')}
         onChooseConditions={actions.showSeasons}
       />
@@ -172,7 +194,6 @@ export function TodayOutfitRecommendationPopover({
         season={selectedSeason}
         hasScheduledOutfit={hasScheduledOutfit}
         mode={mode}
-        includeAlternatives={Boolean(requestedItem)}
         baseItemId={baseItem?.id}
         weather={usesWeather ? weather : null}
         onOpenCloset={openCloset}
@@ -184,6 +205,7 @@ export function TodayOutfitRecommendationPopover({
 
   return createPortal(
     <div
+      style={keyboard}
       className={`fixed inset-0 flex items-end justify-center bg-ink/20 ${mode === 'tomorrow' ? 'z-[85]' : baseItem ? 'z-[70]' : 'z-[60]'}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
@@ -191,7 +213,7 @@ export function TodayOutfitRecommendationPopover({
     >
       <section
         ref={popoverRef}
-        className="ai-recommendation-sheet ai-recommendation-sheet--flow relative flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-[0_-12px_48px_rgba(27,27,24,0.16)]"
+        className="ai-recommendation-sheet ai-recommendation-sheet--flow relative flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-[0_-12px_48px_rgba(27,27,24,0.16)]"
         data-stage={sheetStage}
         role="dialog"
         aria-modal="true"
@@ -201,7 +223,7 @@ export function TodayOutfitRecommendationPopover({
         <span className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-line [@media(orientation:landscape)_and_(max-height:500px)]:hidden" aria-hidden="true" />
         <header className="flex shrink-0 items-center justify-between gap-1 border-b border-line bg-surface px-4 py-1 [@media(orientation:landscape)_and_(max-height:500px)]:py-0.5">
           <div className="flex min-w-0 items-center gap-2">
-            {sheetStage === 'result' && onResultBack && (
+            {(sheetStage === 'result' || step === 'request') && onResultBack && (
               <button type="button" onClick={onResultBack} aria-label="뒤로가기"
                 className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-canvas">
                 <ChevronLeft size={20} />
@@ -214,23 +236,29 @@ export function TodayOutfitRecommendationPopover({
             )}
             <div className="min-w-0">
               <h2 className="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
-                {!baseItem && <Sparkles className="text-brand-secondary-ink" size={16} />}
-                {mode === 'tomorrow' ? '내일 코디 추천' : 'AI 코디 추천'}
+                  {mode === 'tomorrow' ? '내일 코디 추천' : 'AI 코디 추천'}
               </h2>
               {baseItem && <p className="truncate text-xs text-muted" title={baseItem.name}>{baseItem.name}</p>}
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
+            {step === 'request' && (
+              <button type="button" onClick={startConversation}
+                className="inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-xs font-bold whitespace-nowrap text-accent hover:bg-canvas">
+                <Plus aria-hidden size={15} className="max-[360px]:hidden" />
+                새 대화
+              </button>
+            )}
             {mode === 'today' && (
               <button
                 type="button"
                 ref={historyButtonRef}
                 onClick={() => setIsHistoryOpen(true)}
-                className="inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[11px] font-bold text-muted transition hover:border-ink hover:text-ink"
+                className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] font-bold text-muted transition hover:border-ink hover:text-ink"
                 aria-label="추천 기록 보기"
               >
                 <History size={14} />
-                기록
+                <span className={step === 'request' ? 'max-[360px]:hidden' : undefined}>기록</span>
               </button>
             )}
             <button

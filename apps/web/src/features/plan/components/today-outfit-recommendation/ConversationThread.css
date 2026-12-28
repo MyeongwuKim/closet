@@ -1,0 +1,18 @@
+@media (prefers-reduced-motion: no-preference) {
+  .outfit-chat-request {
+    animation: outfit-chat-send 200ms cubic-bezier(.2,.75,.3,1) var(--request-delay, 0ms) backwards;
+  }
+
+  .outfit-chat-answer {
+    animation: ai-recommendation-chat-enter 240ms cubic-bezier(.22,1,.36,1) 90ms backwards;
+  }
+
+  .outfit-chat-card {
+    animation: ai-recommendation-chat-enter 240ms cubic-bezier(.22,1,.36,1) 165ms backwards;
+  }
+}
+
+@keyframes outfit-chat-send {
+  from { opacity: 0; transform: translateX(6px); }
+  to { opacity: 1; transform: translateX(0); }
+}

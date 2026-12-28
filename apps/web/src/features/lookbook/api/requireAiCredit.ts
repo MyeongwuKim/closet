@@ -39,9 +39,15 @@ async function askCreditDialog(client: QueryClient, ownerId: string, kind: AiCre
 }
 
 /** 직전 조회 또는 iOS 접수 버튼에 표시한 잔액으로 확인한다. 실제 예약·차감은 서버가 담당한다. */
-export function confirmAiCredit(client: QueryClient, ownerId: string, kind: AiCreditKind, signal: AbortSignal) {
+export async function confirmAiCredit(
+  client: QueryClient, ownerId: string, kind: AiCreditKind, signal: AbortSignal,
+  inline?: (balance: number, signal: AbortSignal) => Promise<boolean>,
+) {
   assertActive(client, ownerId, signal)
   const balance = client.getQueryData<PreviewCredits>(previewCreditKeys.balance(ownerId, kind))?.totalRemaining
   if (!balance || balance < 1) return false
-  return askCreditDialog(client, ownerId, kind, signal, balance)
+  if (!inline) return askCreditDialog(client, ownerId, kind, signal, balance)
+  const accepted = await inline(balance, signal)
+  assertActive(client, ownerId, signal)
+  return accepted
 }

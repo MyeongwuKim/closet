@@ -1,4 +1,3 @@
-import { confirmCredit } from './support/creditConfirmation'
 import { createWardrobeItem, expect, test } from './support/fixture'
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
@@ -51,22 +50,33 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await page.keyboard.press('Escape')
     await expect(trigger).toBeFocused()
     await trigger.click()
-    await sheet.getByText('입고 싶은 옷으로 추천').click()
+    await page.screenshot({ path: testInfo.outputPath('start.png'), animations: 'disabled' })
     expect((await sheet.boundingBox())!.height).toBeCloseTo(height, 0)
-    const input = sheet.getByRole('searchbox')
-    await input.fill('빨간 아우터')
+    const input = sheet.getByRole('textbox', { name: '코디 요청' })
+    const send = async (text: string) => {
+      await input.fill(text)
+      await sheet.getByRole('button', { name: '보내기' }).click()
+    }
+    await send('빨간 아우터')
     await expect(sheet.getByText(/맞는 옷이 없어요/)).toBeVisible()
-    await input.fill('검은색아우터 중심으로 코디좀해주셈')
-    await sheet.getByText('블랙 재킷').click()
-    await input.fill('검은색아우터 중심으로 코디좀해주셈!')
+    await send('검은색아우터 중심으로 코디좀해주셈')
+    await sheet.getByRole('button', { name: /블랙 재킷/ }).click()
+    await send('검은색아우터 중심으로 코디좀해주셈!')
+    await expect(sheet.getByText('검은색아우터 중심으로 코디좀해주셈!', { exact: true })).toBeVisible()
     const picked = sheet.getByRole('button', { name: /블랙 재킷/ })
     await expect(picked).toHaveAttribute('aria-pressed', 'true')
     expect(requests).toHaveLength(0)
     await page.screenshot({ path: testInfo.outputPath('request.png'), animations: 'disabled' })
-    await sheet.getByText('이 옷으로 최대 3가지 코디 추천').click()
+    const message = sheet.getByText('검은색아우터 중심으로 코디좀해주셈!', { exact: true })
+    const messageY = (await message.boundingBox())!.y
+    const inputY = (await input.boundingBox())!.y
+    await sheet.getByRole('button', { name: '추천받기', exact: true }).click()
     try {
-      await confirmCredit(page, 'recommendation')
-      await expect(sheet.getByText('오늘의 조합을 고르고 있어요')).toBeVisible()
+      await expect(message).toBeInViewport({ timeout: 2000 })
+      await expect(sheet.getByRole('status').filter({ hasText: '코디를 고르고 있어요' })).toBeVisible()
+      await expect(input).toBeDisabled()
+      expect((await message.boundingBox())!.y).toBeCloseTo(messageY, 0)
+      expect((await input.boundingBox())!.y).toBeCloseTo(inputY, 0)
       expect.soft((await sheet.boundingBox())!.height).toBeCloseTo(height, 0)
       await page.screenshot({ path: testInfo.outputPath('loading.png'), animations: 'disabled' })
     } finally {
@@ -74,13 +84,16 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     }
     await sheet.getByRole('button', { name: '코디 2', exact: true }).click()
     await expect(sheet.getByText('니트와 재킷', { exact: true })).toBeVisible()
+    await expect(input).toBeEnabled()
+    expect((await message.boundingBox())!.y).toBeCloseTo(messageY, 0)
+    expect((await input.boundingBox())!.y).toBeCloseTo(inputY, 0)
     expect.soft((await sheet.boundingBox())!.height).toBeCloseTo(height, 0)
     await expect.soft(sheet.getByRole('button', { name: '설명 전체 보기' })).toBeInViewport({ ratio: 1, timeout: 1000 })
     await page.screenshot({ path: testInfo.outputPath('choices.png'), animations: 'disabled' })
     await page.setViewportSize(viewport.width === 390 ? { width: 320, height: 568 } : { width: 844, height: 390 })
     await expect(sheet.getByRole('button', { name: '코디 2', exact: true })).toBeInViewport({ ratio: 1 })
     if (viewport.width === 1440) {
-      await expect(sheet.locator('header').getByText('블랙 재킷')).toBeInViewport()
+      await expect(sheet.locator('header').getByText('AI 코디 추천', { exact: true })).toBeInViewport()
       expect((await sheet.locator('header').boundingBox())!.height).toBeLessThanOrEqual(50)
     }
     const preview = sheet.getByRole('button', { name: '추천 코디 구성 변경하기' })
@@ -91,6 +104,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await apply.scrollIntoViewIfNeeded()
     await expect(apply).toBeInViewport({ ratio: 1 })
     const choiceCount = sheet.getByText('추천 코디 2개')
+    await choiceCount.scrollIntoViewIfNeeded()
     await expect(choiceCount).toBeInViewport({ ratio: 1 })
     expect(await choiceCount.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
     await page.screenshot({ path: testInfo.outputPath('actions.png'), animations: 'disabled' })
@@ -115,9 +129,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(page.getByRole('dialog', { name: '오늘의 추천 코디 상세' }).getByRole('group', { name: /봄 니트, 테스트 바지, 블랙 재킷/ })).toBeVisible()
     await page.getByRole('button', { name: '추천 코디로 돌아가기' }).click()
     await sheet.getByRole('button', { name: '뒤로가기', exact: true }).click()
-    await expect(picked).toHaveAttribute('aria-pressed', 'true')
+    await expect(input).toHaveValue('검은색아우터 중심으로 코디좀해주셈!')
     expect(requests).toEqual([expect.objectContaining({ baseItemId: 'jacket', includeAlternatives: true })])
-    expect(JSON.stringify(requests)).not.toContain('검은색')
+    // 사용권 확인 전에 다시 적은 문장은 전송하지 않고 최종 요청만 전달한다.
+    expect(requests).toEqual([expect.objectContaining({ conversation: ['검은색아우터 중심으로 코디좀해주셈!'] })])
+    expect(JSON.stringify(requests)).not.toContain('빨간 아우터')
     expect(errors).toEqual([])
   })
 }

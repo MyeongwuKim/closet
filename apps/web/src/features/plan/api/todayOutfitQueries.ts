@@ -7,7 +7,7 @@
  * 요청한 날짜와 기준 아이템이 맞는 유효한 결과만 로컬 추천 기록에 저장한다.
  * 새 추천은 조회 전에 잔액과 광고 지급을 확인한다. 실행 중 다른 요청이 횟수를 쓰면 같은 조건으로 한 번 재확인한다.
  */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { outfitRecommendationRevisionKey } from '../../lookbook/api/outfitRecommendationCache'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { canReuseWardrobeRecommendation } from '@closet/types/wardrobe-preferences'
@@ -62,7 +62,31 @@ interface TodayOutfitRecommendationPayload
   items: WardrobeItemPayload[]
 }
 
+/** 사용권 승인 뒤에만 서버로 전달한다. 이전 메시지부터 현재 요청까지 최대 네 문장이다. */
+export interface RecommendationChatInput {
+  conversation: string[]
+  previousItemIds?: string[]
+}
+
+/** 옷과 배색·순위 조건은 문장과 별도로 서버에서 검증한다. */
+export interface ConversationFilters {
+  requiredItemIds: string[]
+  excludedItemIds: string[]
+  occasion?: 'casual' | 'work' | 'weekend' | 'date'
+  /** 같은 조건의 여러 옷 중 하나를 조합에 반드시 포함한다. */
+  candidateItemIds?: string[]
+  brightness?: 'lighter' | 'darker'
+  mood?: 'masculine'
+  comfortPreferred?: boolean
+  /** 색상만 지정했을 때 추천마다 적어도 한 벌 포함해야 하는 의류 후보. */
+  preferredColorItemIds?: string[]
+  strictColorScheme: boolean
+}
+
 interface TodayOutfitRecommendationQueryOptions {
+  chat?: RecommendationChatInput
+  filters?: ConversationFilters
+  confirmInline?: (balance: number, signal: AbortSignal) => Promise<boolean>
   onCancelCredit: () => void
   includeAlternatives?: boolean
   wardrobe?: WardrobeItem[]
@@ -118,6 +142,9 @@ export function useTodayOutfitRecommendationQuery(
   excludedOuterItemIds: string[],
   {
     onCancelCredit,
+    filters,
+    chat,
+    confirmInline,
     includeAlternatives = false,
     wardrobe,
     preferenceKey,
@@ -131,6 +158,8 @@ export function useTodayOutfitRecommendationQuery(
   }: TodayOutfitRecommendationQueryOptions,
 ) {
   const client = useQueryClient()
+  // 각 대화 턴은 별도 컴포넌트로 마운트한다. 원문 없이 같은 조건의 다른 요청을 구분한다.
+  const chatId = useId()
   // 열린 화면에서 옷을 편집해도 추천을 자동 실행하지 않는다. 다음 진입부터 새 옷장으로 구분한다.
   const [wardrobeRevision] = useState(() => client.getQueryData<number>(outfitRecommendationRevisionKey) ?? 0)
   const meanTemperatureC = getThermalRecommendationMean(weather)
@@ -152,10 +181,12 @@ export function useTodayOutfitRecommendationQuery(
       previousDayOutfits,
       seenOutfits,
       recentShoeItemIds,
-    ), wardrobeRevision, ...(includeAlternatives ? ['alternatives'] : [])],
+    ), wardrobeRevision, ...(chat ? [chatId] : []), ...(filters ? [filters] : []), ...(includeAlternatives ? ['alternatives'] : [])],
+    ...(chat && { gcTime: 0 }),
     enabled: enabled && Boolean(viewerId) && Boolean(date) && (meanTemperatureC === null || Boolean(thermalContextRevision)),
     meta: { includeAlternatives, baseItemId, colorScheme, weatherKey, thermalContextRevision, preferenceKey },
     placeholderData: (previousData, previousQuery) =>
+      !filters &&
       previousQuery?.meta?.includeAlternatives === includeAlternatives &&
       previousQuery?.meta?.baseItemId === baseItemId &&
       previousQuery?.meta?.colorScheme === colorScheme &&
@@ -190,7 +221,7 @@ export function useTodayOutfitRecommendationQuery(
       const hasCurrentCache = cached && matchesRecommendationDate(cached, date) && matchesThermalRecommendationContext(cached, thermalContextRevision) && matchesTodayRecommendationBaseItem(cached, baseItemId)
       if (hasCurrentCache && cached.ready && [cached, ...(cached.alternatives ?? [])].every(matchesPreferences)) return cached
       if (!await requireAiCredit(client, viewerId, 'recommendation', signal)) throw new Error('잔액을 확인한 뒤 추천받기 버튼을 다시 눌러주세요.')
-      if (!await confirmAiCredit(client, viewerId, 'recommendation', signal)) {
+      if (!await confirmAiCredit(client, viewerId, 'recommendation', signal, confirmInline)) {
         onCancelCredit()
         throw new Error('코디 추천을 취소했어요.')
       }
@@ -199,7 +230,7 @@ export function useTodayOutfitRecommendationQuery(
           return await graphqlRequest<
             { todayOutfitRecommendation: TodayOutfitRecommendationPayload },
             {
-              input: {
+              input: Partial<ConversationFilters & RecommendationChatInput> & {
                 date: string
                 season: Season
                 colorScheme: ColorScheme
@@ -221,12 +252,15 @@ export function useTodayOutfitRecommendationQuery(
               ) {
                 todayOutfitRecommendation(input: $input) {
                   ${recommendationFields}
+                  ${chat ? 'conversationScope' : ''}
                   ${includeAlternatives ? `alternatives { ${recommendationFields} }` : ''}
                 }
               }
             `,
             {
               input: {
+                ...filters,
+                ...chat,
                 date,
                 season,
                 colorScheme,
@@ -274,6 +308,15 @@ export function useTodayOutfitRecommendationQuery(
           ...payload, alternatives: undefined, items: payload.items.map(toWardrobeItem),
         }, baseItemId)
         validateRecommendationDate(choice, date)
+        if (filters && choice.ready) {
+          const ids = new Set(choice.items.map(item => item.id))
+          if (filters.requiredItemIds.some(id => !ids.has(id)) || filters.excludedItemIds.some(id => ids.has(id)) ||
+            (filters.candidateItemIds && !filters.candidateItemIds.some(id => ids.has(id))) ||
+            (filters.preferredColorItemIds && !filters.preferredColorItemIds.some(id => ids.has(id))) ||
+            (filters.strictColorScheme && !choice.colorSchemeApplied)) {
+            throw new Error('요청한 조건과 다른 코디가 도착했어요. 조건을 다시 확인해 주세요.')
+          }
+        }
         if (!matchesPreferences(choice)) throw new Error('추천 보류 설정이 바뀌었어요. 다시 추천받아주세요.')
         if (!matchesThermalRecommendationContext(choice, thermalContextRevision)) throw new Error('추천에 반영된 착용 체감을 확인하지 못했어요. 다시 시도해주세요.')
         return choice

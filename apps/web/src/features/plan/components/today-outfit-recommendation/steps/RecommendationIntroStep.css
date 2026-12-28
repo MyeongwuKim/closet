@@ -1,0 +1,75 @@
+.recommendation-intro {
+  container-type: size;
+}
+
+.recommendation-intro__body {
+  gap: clamp(12px, 5cqh, 30px);
+  padding-block: clamp(6px, 3cqh, 20px);
+}
+
+.recommendation-intro__shortcuts button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  min-height: clamp(64px, 17cqh, 100px);
+  padding: 6px 3px;
+  border-radius: 1rem;
+  background: var(--color-canvas);
+  font-size: .875rem;
+  font-weight: 600;
+  word-break: keep-all;
+}
+
+.recommendation-intro__shortcuts button:hover {
+  background: var(--color-brand-secondary-soft);
+}
+
+.recommendation-intro__shortcuts svg {
+  width: 26px;
+  height: 26px;
+  color: var(--color-accent);
+  stroke-width: 1.65;
+}
+
+/* 작은 화면에서는 입력창을 고정하고 사용권 안내와 예시 사이의 여백부터 줄인다. */
+@container (max-height: 31rem) {
+  .recommendation-intro__body {
+    gap: 10px;
+    padding-block: 4px;
+  }
+  .recommendation-intro__shortcuts button {
+    min-height: 64px;
+    gap: 5px;
+  }
+  .recommendation-intro__examples {
+    gap: 5px;
+  }
+}
+
+@container (max-width: 20rem) {
+  .recommendation-intro__intro p,
+  .recommendation-intro__shortcuts button,
+  .recommendation-intro__examples button {
+    font-size: .8125rem;
+  }
+}
+
+/* 가로 화면에서는 예시를 오른쪽에 배치한다. */
+@container (min-width: 33rem) and (max-height: 26rem) {
+  .recommendation-intro__body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto auto;
+    align-content: safe center;
+    column-gap: 12px;
+  }
+  .recommendation-intro__examples {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .recommendation-intro__balance {
+    grid-column: 1 / -1;
+  }
+}
