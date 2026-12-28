@@ -8,6 +8,8 @@ type AiCreditActionButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, '
   requiresCredit?: boolean
   /** 버튼 위에 사용권 안내가 있는 경우 버튼 안의 잔액만 생략한다. */
   hasCreditSummary?: boolean
+  /** 오늘 추천은 계절·날씨와 캐시 확인 후 실제 요청 직전에 묻는다. */
+  confirmInQuery?: boolean
   label: string
   adLabel: string
   onClick: () => void | Promise<void>
@@ -15,8 +17,8 @@ type AiCreditActionButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, '
 }
 
 /** 생성·추천처럼 사용권이 필요한 동작에만 잔액을 표시한다. 기존 결과 보기는 잔액 표시 없이 열고, 사용권이 필요한 동작은 광고 지급 후 다음 클릭에서 부모 동작을 호출한다. children은 버튼 아이콘이다. */
-export function AiCreditActionButton({ kind = 'preview', requiresCredit = true, hasCreditSummary = false, label, adLabel, onClick, disabled, children, ...props }: AiCreditActionButtonProps) {
-  const action = useAiCreditAction(kind, requiresCredit)
+export function AiCreditActionButton({ kind = 'preview', requiresCredit = true, hasCreditSummary = false, confirmInQuery, label, adLabel, onClick, disabled, children, ...props }: AiCreditActionButtonProps) {
+  const action = useAiCreditAction(kind, requiresCredit, confirmInQuery)
   const isCheckingCredit = requiresCredit && (action.isPending || action.isChecking)
   const creditBalance = !requiresCredit || action.remainingCredits === undefined ? null : action.capacity ? `${action.remainingCredits}/${action.capacity}` : `${action.remainingCredits}회`
   return (

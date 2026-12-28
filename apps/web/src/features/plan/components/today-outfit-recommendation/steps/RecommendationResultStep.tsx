@@ -3,6 +3,7 @@ import { TodayOutfitRecommendationResult } from '../TodayOutfitRecommendationRes
 import type { RecommendationMode } from '../recommendationFlow'
 
 interface RecommendationResultStepProps {
+  onCancelCredit: () => void
   viewerId: string
   date: string
   season: Season
@@ -17,6 +18,7 @@ interface RecommendationResultStepProps {
 }
 
 export function RecommendationResultStep({
+  onCancelCredit,
   viewerId,
   date,
   season,
@@ -33,6 +35,7 @@ export function RecommendationResultStep({
     <section className="h-full min-h-0 [@media(max-height:620px)]:h-auto">
       <TodayOutfitRecommendationResult
         key={`${viewerId}:${date}:${season}:${baseItemId ?? 'all'}`}
+        onCancelCredit={onCancelCredit}
         viewerId={viewerId}
         date={date}
         season={season}

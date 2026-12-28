@@ -1,3 +1,4 @@
+import { confirmCredit } from './support/creditConfirmation'
 import type { OutfitPreviewJob } from '../packages/types/src/index'
 import type { ClosetNativeBridge } from '../apps/web/src/native-bridge/types'
 import { createOutfit, createWardrobeItem, test, expect } from './support/fixture'
@@ -35,12 +36,15 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     })
     await page.goto('/lookbook/new?items=item-1,item-2')
     await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+    await confirmCredit(page, 'preview')
     await expect(page.getByRole('heading', { name: 'AI가 룩북을 만들고 있어요' })).toBeVisible()
     await expect.poll(() => startCalls).toBe(1)
     await page.goto('/plan')
     await page.reload()
     const notice = page.getByRole('complementary', { name: 'AI 이미지 생성 상태' })
     await expect(notice).toHaveCount(0)
+    // 로딩 화면에도 같은 제목이 있어 일간 탭이 준비된 뒤 알림 전후 위치를 비교한다.
+    await expect(page.getByRole('radio', { name: '일간', exact: true })).toBeChecked()
     const plannerY = await page.getByRole('heading', { name: '플래너', exact: true }).evaluate((element) => element.getBoundingClientRect().y)
     await testInfo.attach(`preview-job-progress-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     state = makeJob('completed')
@@ -78,7 +82,7 @@ test('전송 후 중단된 작업은 안내를 표시하고 자동으로 새 생
   expect(mockApi.operations).not.toContain('GenerateOutfitPreview')
 })
 
-test('iOS에서는 새 룩북 버튼을 누르면 추가 조회 없이 백그라운드 접수로 바로 넘긴다', async ({ page, mockApi }) => {
+test('iOS에서 AI 룩북 생성을 확인하면 추가 조회 없이 백그라운드 접수로 바로 넘긴다', async ({ page, mockApi }) => {
   await page.addInitScript(() => {
     const request = async (query: string, variables?: object, signal?: AbortSignal, backgroundSubmission = false) => {
       if (backgroundSubmission) window.dispatchEvent(new CustomEvent('closet:native-app-state', { detail: { isActive: false } }))
@@ -123,6 +127,7 @@ test('iOS에서는 새 룩북 버튼을 누르면 추가 조회 없이 백그라
   await expect(button).toBeEnabled()
   clicking = true
   await button.click()
+  await confirmCredit(page, 'preview')
   await backgroundSubmission
   await page.evaluate(() => window.dispatchEvent(new Event('closet:native-app-active')))
   await expect(page.getByRole('heading', { name: 'AI 룩북 미리보기', exact: true })).toBeVisible()
@@ -178,6 +183,7 @@ for (const acceptedBeforeDisconnect of [false, true]) {
       window.addEventListener('closet:native-app-state', () => document.documentElement.setAttribute('data-test-backgrounded', ''), { once: true })
     })
     await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+    await confirmCredit(page, 'preview')
     await expect(page.locator('html')).toHaveAttribute('data-test-backgrounded', '')
     await expect(page.getByRole('heading', { name: 'AI가 룩북을 만들고 있어요' })).toBeVisible()
     expect(requestIds).toHaveLength(1)
@@ -427,6 +433,7 @@ test('백그라운드에서 누른 완료 푸시는 복귀 직후 기존 생성 
   await page.addInitScript(() => { window.ClosetRuntimeConfig = { isNativeWebView: true, routerMode: 'hash' } })
   await page.goto('/#/lookbook/new?items=item-1,item-2')
   await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+  await confirmCredit(page, 'preview')
   await expect(page.getByRole('heading', { name: 'AI가 룩북을 만들고 있어요' })).toBeVisible()
   await expect.poll(() => startCalls).toBe(1)
   await page.evaluate((deliveryType) => {
@@ -489,6 +496,7 @@ test('저장된 룩북 재생성 화면에서 진행 중 작업을 이어받고 
   await page.getByRole('button', { name: '기본 코디 코디 상세 보기' }).click()
   await page.getByRole('button', { name: 'AI 룩북 보기', exact: true }).click()
   await page.getByRole('button', { name: 'AI 룩북 다시 만들기' }).click()
+  await confirmCredit(page, 'preview')
   await expect(page.getByRole('dialog', { name: 'AI가 룩북을 만들고 있어요' })).toBeVisible()
   await expect.poll(() => reads).toBeGreaterThan(0)
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('closet:native-app-state', { detail: { isActive: false } })))
@@ -560,6 +568,7 @@ for (const regenerate of [false, true]) {
     } else {
       await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
     }
+    await confirmCredit(page, 'preview')
     await expect.poll(() => starts).toBe(1)
     await page.goto('/plan')
     const completed = { ...makeJob('completed'), style: 'casual' }

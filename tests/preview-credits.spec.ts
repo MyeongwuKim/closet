@@ -1,3 +1,4 @@
+import { confirmCredit } from './support/creditConfirmation'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { test, expect } from './support/fixture'
 import type { ClosetNativeBridge } from '../apps/web/src/native-bridge/types'
@@ -7,7 +8,7 @@ const walletFields = () => ({ capacity: 5, nextRefillAt: new Date(Date.now() + 6
 const session = { id: 'reward-session-test', mode: 'test', adUnitId: 'test-ad-unit', status: 'pending', watchedAt: null, validUntil: new Date(Date.now() + 30 * 60_000).toISOString() }
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-  test(`${viewport.width}px: 무료 소진 후 네이티브 광고 보상을 확인하고 같은 생성 요청을 재개한다`, async ({ page, mockApi }) => {
+  test(`${viewport.width}px: 무료 소진 후 광고로 충전하고 사용권 차감을 확인해야 생성을 시작한다`, async ({ page, mockApi }) => {
     await page.setViewportSize(viewport)
     let rewarded = false
     let consumed = false
@@ -69,6 +70,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(page.getByRole('button', { name: 'AI 룩북 만들기', exact: true })).toBeEnabled()
     expect(startCalls).toBe(0)
     await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+    await confirmCredit(page, 'preview')
     await expect(page.getByRole('heading', { name: 'AI 룩북 미리보기', exact: true })).toBeVisible()
     await expect(page.getByAltText('선택한 옷으로 생성한 AI 룩북 미리보기')).toHaveAttribute('src', imageUrl)
     const preview = page.getByRole('dialog', { name: 'AI 룩북 미리보기', exact: true })

@@ -1,3 +1,4 @@
+import { confirmCredit } from './support/creditConfirmation'
 import { createWardrobeItem, expect, test } from './support/fixture'
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
@@ -64,6 +65,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await page.screenshot({ path: testInfo.outputPath('request.png'), animations: 'disabled' })
     await sheet.getByText('이 옷으로 최대 3가지 코디 추천').click()
     try {
+      await confirmCredit(page, 'recommendation')
       await expect(sheet.getByText('오늘의 조합을 고르고 있어요')).toBeVisible()
       expect.soft((await sheet.boundingBox())!.height).toBeCloseTo(height, 0)
       await page.screenshot({ path: testInfo.outputPath('loading.png'), animations: 'disabled' })

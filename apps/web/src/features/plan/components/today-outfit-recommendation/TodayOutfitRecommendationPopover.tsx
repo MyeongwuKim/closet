@@ -166,6 +166,7 @@ export function TodayOutfitRecommendationPopover({
     sheetStage = 'result'
     stepContent = (
       <RecommendationResultStep
+        onCancelCredit={onResultBack ?? onClose}
         viewerId={meQuery.data.id}
         date={date}
         season={selectedSeason}

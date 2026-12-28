@@ -464,7 +464,7 @@ test('AI 후보에 기준 아이템을 전달하고 응답에도 같은 기준 �
   assert.ok(candidates.every(({ itemNumbers }) => itemNumbers.includes(baseItemNumber)))
   assert.equal(result.source, 'ai')
   assert.equal(result.headline, 'base-outer 중심 코디')
-  assert.match(result.summary, /겉에는 base-outer까지 매치했어요/)
+  assert.match(result.summary, /밝기가 비슷해/)
   assert.ok(result.reasons.some((reason) => reason.includes('무채색')))
   assert.ok(result.items.some((item) => item.id === baseItem.id))
 })
@@ -530,7 +530,7 @@ test('코디 후보를 한 번에 보내고 AI가 고른 옷 구성과 설명을
   const result = await todayOutfitRecommendationService.recommend(userId, requested)
   assert.equal(result.source, 'ai')
   assert.equal(result.headline, '무채색 · 듀크 코트 중심 코디')
-  assert.match(result.summary, /울 니트에 데님/)
+  assert.ok(result.reasons.some(reason => reason.includes('울 니트') && reason.includes('데님')))
   assert.ok(result.items.some(({ id }) => id === 'knit'))
   assert.ok(result.items.some(({ id }) => id === 'denim'))
   assert.deepEqual(await todayOutfitRecommendationService.recommend(userId, requested), result)
@@ -582,8 +582,47 @@ test('추천 카드에서는 실제 옷을 말하고 색 대비 설명에서도 
   ])
   const result = await todayOutfitRecommendationService.recommend(userId, { ...input, baseItemId: 'coat' })
   assert.equal(result.headline, '올리브 코트 중심 코디')
-  assert.equal(result.summary, '아이보리 니트에 브라운 팬츠, 겉에는 올리브 코트까지 매치했어요.')
-  assert.ok(result.reasons.includes('아이보리 니트에 더 짙은 브라운 팬츠까지 매치했어요.'))
+  assert.match(result.summary, /밝기 차이.*허리선/)
+  assert.ok(result.reasons.some(reason => reason.includes('아이보리 니트') && reason.includes('브라운 팬츠') && reason.includes('짙')))
+})
+
+test('풀오버와 코듀로이 팬츠에 코트를 고른 이유를 상품명 나열 대신 색과 질감으로 설명한다', async (t) => {
+  setupWardrobe(t, [
+    createItem('top', 'top', { name: '그레이니 풀오버 멜란지 그레이', colorHex: '#A4A4A4' }),
+    createItem('pants', 'bottom', { name: '코듀로이 세미와이드 팬츠', colorHex: '#353535',
+      fashionAttributes: { layerRole: 'single', silhouette: 'relaxed', pattern: 'solid', material: 'cotton',
+        texture: 'corduroy', warmth: 'medium', formality: 0.5, confidence: 0.9 },
+    }),
+    createItem('coat', 'outer', { name: '더플코트', colorHex: '#373737' }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, { ...input, baseItemId: 'coat' })
+  assert.equal(result.source, 'fallback')
+  assert.match(result.summary, /밝기 차이.*허리선/)
+  assert.ok(result.reasons.some(reason => reason.includes('풀오버') && reason.includes('팬츠')))
+  assert.ok(result.reasons.some(reason => reason.includes('코듀로이') && reason.includes('골')))
+  assert.ok(result.reasons.some(reason => reason.includes('더플코트')))
+  assert.equal(new Set([result.summary, ...result.reasons]).size, 4)
+  assert.doesNotMatch([result.summary, ...result.reasons].join(' '), /매치했어요|체형|슬림/)
+})
+
+test('패턴과 단색은 무늬를 살리는 이유를 설명하고 확인되지 않은 색과 핏은 단정하지 않는다', async (t) => {
+  setupWardrobe(t, [
+    createItem('top', 'top', { name: '체크 셔츠', colorMode: 'patterned' }),
+    createItem('pants', 'bottom', { name: '면바지', colorHex: null }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, input)
+  assert.match(result.summary, /무늬/)
+  assert.doesNotMatch([result.summary, ...result.reasons].join(' '), /무채색|밝기|톤온톤|슬림|색 정보가 부족/)
+})
+
+test('질감의 신뢰도가 낮거나 이름에서만 추정한 값이면 추천 이유에 쓰지 않는다', async (t) => {
+  const attributes = { layerRole: 'base', silhouette: 'regular', pattern: 'solid', material: 'cotton', warmth: 'medium', formality: 0.5 }
+  setupWardrobe(t, [
+    createItem('top', 'top', { name: '골지 상의', fashionAttributes: { ...attributes, confidence: 0.9 } }),
+    createItem('pants', 'bottom', { fashionAttributes: { ...attributes, layerRole: 'single', texture: 'corduroy', confidence: 0.4 } }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, input)
+  assert.doesNotMatch([result.summary, ...result.reasons].join(' '), /골지의 결|코듀로이/)
 })
 
 test('요청한 톤온톤 설명은 색의 차이를 설명하고 같은 핏과 레이어 구성을 반복하지 않는다', async (t) => {

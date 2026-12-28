@@ -1,6 +1,7 @@
 import { AiCreditActionButton } from '../../../lookbook/components/AiCreditActionButton'
 import { PreviewCreditSummary } from '../../../lookbook/components/PreviewCreditSummary'
 import { useState } from 'react'
+import { usePreviewCreditDialogStore } from '../../../lookbook/stores/usePreviewCreditDialogStore'
 import { Link } from 'react-router-dom'
 import type { Season, WardrobeItem, WeatherSnapshot } from '@closet/types'
 import {
@@ -30,6 +31,7 @@ import { WeatherSnapshotSummary } from '../../../weather/components/WeatherSnaps
 import { recommendationDayLabels, type RecommendationMode } from './recommendationFlow'
 
 interface TodayOutfitRecommendationResultProps {
+  onCancelCredit: () => void
   viewerId: string
   date: string
   season: Season
@@ -103,6 +105,7 @@ function RecommendationRefreshLoading({
 
 /** 계절·색감·기준 옷에 맞춘 조합과 설명을 표시한다. 재추천·일정 적용·코디북 저장을 제공하고 구성 편집과 긴 설명은 별도 팝업으로 연다. */
 export function TodayOutfitRecommendationResult({
+  onCancelCredit,
   viewerId,
   date,
   season,
@@ -139,6 +142,7 @@ export function TodayOutfitRecommendationResult({
     isSaving: isApplyingRecommendation,
     actions,
   } = useTodayOutfitRecommendationResult({
+    onCancelCredit,
     viewerId,
     date,
     season,
@@ -153,6 +157,8 @@ export function TodayOutfitRecommendationResult({
   const applyingToPlanner = isApplyingRecommendation || lookbookOffer.isApplying
   const isSaving = applyingToPlanner || Boolean(lookbookOffer.draft)
 
+  const awaitingCredit = usePreviewCreditDialogStore(state => state.request?.kind === 'recommendation' && state.request.purpose !== 'info')
+  if (recommendationQuery.isLoading && awaitingCredit) return null
   if (recommendationQuery.isLoading) {
     return <TodayOutfitRecommendationLoading dayLabel={dayLabel} fetching={recommendationQuery.fetchStatus === 'fetching'} />
   }
@@ -169,7 +175,7 @@ export function TodayOutfitRecommendationResult({
         <p className="mt-2 text-xs leading-5 text-muted" role="alert">
           {errorMessage}
         </p>
-        <AiCreditActionButton
+        <AiCreditActionButton confirmInQuery
           kind="recommendation"
           label="다시 시도"
           adLabel="광고 보고 추천받기"
@@ -241,7 +247,7 @@ export function TodayOutfitRecommendationResult({
         aria-busy={recommendationQuery.isFetching || lookbookOffer.isApplying}
         inert={Boolean(lookbookOffer.draft)}
       >
-        {recommendationQuery.isFetching ? (
+        {recommendationQuery.isFetching && !awaitingCredit ? (
           <RecommendationRefreshLoading
             items={
               refreshSourceItems.length > 0
@@ -345,7 +351,7 @@ export function TodayOutfitRecommendationResult({
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-1 border-t border-line/70">
           <PreviewCreditSummary kind="recommendation" />
           {hasOtherCombination ? (
-            <AiCreditActionButton
+            <AiCreditActionButton confirmInQuery
               kind="recommendation"
               hasCreditSummary
               label="다른 추천"

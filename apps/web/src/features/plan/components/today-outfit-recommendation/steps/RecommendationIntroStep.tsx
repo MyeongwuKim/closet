@@ -30,7 +30,7 @@ export function RecommendationIntroStep({
       </div>
       <div className="flex flex-col gap-2">
         <PreviewCreditSummary kind="recommendation" />
-        <AiCreditActionButton
+        <AiCreditActionButton confirmInQuery
           hasCreditSummary
           kind="recommendation"
           label={`${dayLabel} 날씨로 바로 추천`}

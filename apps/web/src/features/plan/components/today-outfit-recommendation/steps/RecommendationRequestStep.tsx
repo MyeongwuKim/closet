@@ -51,7 +51,7 @@ export function RecommendationRequestStep({ text, pickedId, onPick, onChange, on
       </div>
       {picked && !wardrobe.isError && <>
         <PreviewCreditSummary kind="recommendation" />
-        <AiCreditActionButton hasCreditSummary kind="recommendation" label="이 옷으로 최대 3가지 코디 추천" adLabel="광고 보고 추천받기"
+        <AiCreditActionButton confirmInQuery hasCreditSummary kind="recommendation" label="이 옷으로 최대 3가지 코디 추천" adLabel="광고 보고 추천받기"
           onClick={() => onSelect(picked)} className="min-h-12 w-full rounded-xl bg-brand-secondary text-sm font-bold text-ink" />
       </>}
     </section>

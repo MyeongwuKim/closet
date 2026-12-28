@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
-import type { AiCreditKind } from '@closet/types'
+import type { AiCreditKind, PreviewCredits } from '@closet/types'
 import { queryKeys } from '../../../lib/queryKeys'
 import { getPreviewCredits, previewCreditKeys } from './previewCreditQueries'
 import { usePreviewCreditDialogStore } from '../stores/usePreviewCreditDialogStore'
@@ -22,12 +22,26 @@ export async function requireAiCredit(client: QueryClient, ownerId: string, kind
   client.setQueryData(previewCreditKeys.balance(ownerId, kind), balance)
   if (balance.totalRemaining > 0) return true
 
+  await askCreditDialog(client, ownerId, kind, signal)
+  return false
+}
+
+/** 확인을 누른 요청만 진행한다. 충전 후에는 새 클릭이 필요하고, 확인 중 원래 화면이 닫히면 대기를 취소한다. */
+async function askCreditDialog(client: QueryClient, ownerId: string, kind: AiCreditKind, signal?: AbortSignal, balance?: number) {
   const dialog = usePreviewCreditDialogStore.getState()
-  const answer = dialog.ask(ownerId, 'generation', kind)
+  const answer = dialog.ask(ownerId, balance === undefined ? 'generation' : { confirmBalance: balance }, kind)
   const requestId = usePreviewCreditDialogStore.getState().request?.id
   const cancel = () => { if (requestId) dialog.resolve(requestId, false) }
   signal?.addEventListener('abort', cancel, { once: true })
-  await answer.finally(() => signal?.removeEventListener('abort', cancel))
+  const accepted = await answer.finally(() => signal?.removeEventListener('abort', cancel))
   assertActive(client, ownerId, signal)
-  return false
+  return accepted
+}
+
+/** 직전 조회 또는 iOS 접수 버튼에 표시한 잔액으로 확인한다. 실제 예약·차감은 서버가 담당한다. */
+export function confirmAiCredit(client: QueryClient, ownerId: string, kind: AiCreditKind, signal: AbortSignal) {
+  assertActive(client, ownerId, signal)
+  const balance = client.getQueryData<PreviewCredits>(previewCreditKeys.balance(ownerId, kind))?.totalRemaining
+  if (!balance || balance < 1) return false
+  return askCreditDialog(client, ownerId, kind, signal, balance)
 }

@@ -1,3 +1,4 @@
+import { confirmCredit } from './support/creditConfirmation'
 import { createWardrobeItem, expect, test } from './support/fixture'
 
 const dress = createWardrobeItem({ id: 'dress', name: '네이비 원피스', category: 'dress', subcategory: '원피스' })
@@ -55,6 +56,7 @@ test('추천한 원피스 한 벌을 코디 상세에서 오늘 일정에 담을
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
   await sheet.getByRole('button', { name: '봄', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
   await sheet.getByRole('button', { name: '추천 코디 구성 변경하기' }).click()
   const detail = page.getByRole('dialog', { name: '오늘의 추천 코디 상세' })
   await detail.getByRole('button', { name: '오늘 일정에 추가', exact: true }).click()

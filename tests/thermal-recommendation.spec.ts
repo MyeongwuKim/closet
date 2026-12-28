@@ -1,3 +1,4 @@
+import { confirmCredit } from './support/creditConfirmation'
 import { createWardrobeItem, expect, test } from './support/fixture'
 
 test('날씨 추천을 닫았다 다시 요청하면 같은 날짜의 앞선 조합을 제외한다', async ({ page, mockApi }, testInfo) => {
@@ -42,6 +43,7 @@ test('날씨 추천을 닫았다 다시 요청하면 같은 날짜의 앞선 조
   for (const attempt of [1, 2, 3]) {
     await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
     await sheet.getByRole('button', { name: '오늘 날씨로 바로 추천', exact: true }).click()
+    await confirmCredit(page, 'recommendation')
     const title = attempt === 3 ? '새로운 코디를 더 찾지 못했어요' : `날씨 추천 ${attempt}`
     await expect(sheet.getByRole('heading', { name: title, exact: true })).toBeVisible()
     if (attempt < 3) await page.keyboard.press('Escape')
@@ -118,6 +120,7 @@ test('오늘 날씨로 바로 추천하면 자동 색감과 개인 체감 근거
   expect(requests).toHaveLength(0)
   await page.screenshot({ path: testInfo.outputPath('weather-recommendation-intro.png'), animations: 'disabled' })
   await sheet.getByRole('button', { name: '오늘 날씨로 바로 추천', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
   await expect(sheet.getByText('체감을 반영한 코디', { exact: true })).toBeVisible()
   refreshWeather = true
   await page.clock.fastForward(601_000)
@@ -171,6 +174,9 @@ test('체감 근거가 중간에 바뀌면 최신 근거를 다시 읽고 이전
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
   await sheet.getByRole('button', { name: '현재 날씨로 받기', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
+  await expect.poll(() => requestedRevisions).toEqual(['old-context'])
+  await confirmCredit(page, 'recommendation')
   await expect(sheet.getByText('최신 체감으로 고른 코디', { exact: true })).toBeVisible()
   expect(requestedRevisions).toEqual(['old-context', 'fresh-context'])
 })
@@ -207,6 +213,7 @@ test('위치 권한이 없으면 날씨 없는 추천을 보내지 않고 직접
   expect(mockApi.operations).not.toContain('WeatherForecast')
   expect(chosenSeasons).toEqual([])
   await sheet.getByRole('button', { name: '봄', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
   await expect(sheet.getByRole('heading', { name: '봄 코디' })).toBeVisible()
   expect(chosenSeasons).toEqual(['spring'])
   await expect(sheet.getByRole('button', { name: '자동', exact: true })).toHaveCount(0)

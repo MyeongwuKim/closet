@@ -1,3 +1,4 @@
+import { confirmCredit } from './support/creditConfirmation'
 import { createOutfit, createWardrobeItem, expect, test } from './support/fixture'
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
@@ -377,6 +378,7 @@ test.describe('코디북', () => {
 
       await page.goto('/lookbook/new?items=item-1,item-2')
       await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+      await confirmCredit(page, 'preview')
       const preview = page.getByRole('dialog', { name: 'AI 룩북 미리보기', exact: true })
       const loadingPreview = page.getByRole('dialog', { name: 'AI가 룩북을 만들고 있어요', exact: true })
       const closePreview = loadingPreview.getByRole('button', { name: 'AI 룩북 미리보기 닫기' })

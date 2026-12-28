@@ -1,3 +1,4 @@
+import { AiCreditActionButton } from './AiCreditActionButton'
 import { RefreshCw, Sparkles, X } from 'lucide-react'
 
 interface SavedOutfitPreviewDialogProps {
@@ -77,13 +78,15 @@ export function SavedOutfitPreviewDialog({
           }`}
         >
           {onRegenerate && (
-            <button
-              type="button"
+            <AiCreditActionButton
+              label="AI 룩북 다시 만들기"
+              adLabel="광고 보고 다시 만들기"
+              hasCreditSummary
               onClick={onRegenerate}
               className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-3 text-xs font-bold"
             >
-              <RefreshCw size={14} /> AI 룩북 다시 만들기
-            </button>
+              <RefreshCw size={14} />
+            </AiCreditActionButton>
           )}
           <button
             type="button"

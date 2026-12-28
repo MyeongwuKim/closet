@@ -1,3 +1,4 @@
+import { confirmCredit, creditConfirmation } from './support/creditConfirmation'
 import type { Page } from '@playwright/test'
 import type { OutfitPreviewJob } from '../packages/types/src/index'
 import { readFileSync } from 'node:fs'
@@ -81,6 +82,16 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     const state = await installPreviewJobs(page, mockApi)
     await page.goto(`/plan/${date}`)
     await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+    const confirmation = creditConfirmation(page, 'preview')
+    await expect(confirmation.getByRole('button', { name: '만들기', exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(confirmation.getByText('보유 5개 → 사용 후 4개', { exact: true })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('preview-credit-confirm.png'), animations: 'disabled' })
+    expect(state.startCalls).toBe(0)
+    await confirmation.getByRole('button', { name: '취소', exact: true }).click()
+    await expect(confirmation).toHaveCount(0)
+    expect(state.startCalls).toBe(0)
+    await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+    await confirmCredit(page, 'preview')
     const progress = page.getByRole('dialog', { name: 'AI가 룩북을 만들고 있어요', exact: true })
     await expect(progress).toBeVisible()
     await expect(progress).toHaveAttribute('aria-busy', 'true')
@@ -110,6 +121,7 @@ test('진행 팝업을 닫고 다시 열거나 완료 이미지를 다시 봐도
   const state = await installPreviewJobs(page, mockApi)
   await page.goto(`/plan/${date}`)
   await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+  await confirmCredit(page, 'preview')
   await expect(page.getByRole('dialog', { name: 'AI가 룩북을 만들고 있어요', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'AI 룩북 미리보기 닫기', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'AI가 룩북을 만들고 있어요', exact: true })).toHaveCount(0)
@@ -131,6 +143,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const state = await installPreviewJobs(page, mockApi)
     await page.goto(`/plan/${date}`)
     await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+    await confirmCredit(page, 'preview')
     await expect.poll(() => state.startCalls).toBe(1)
     state.status = 'completed'
     const result = page.getByRole('dialog', { name: 'AI 룩북 미리보기', exact: true })
@@ -166,6 +179,7 @@ test('화면 밖에서 생성이 완료되어도 돌아오면 완료 이미지 �
   const state = await installPreviewJobs(page, mockApi)
   await page.goto(`/plan/${date}`)
   await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+  await confirmCredit(page, 'preview')
   await expect.poll(() => state.startCalls).toBe(1)
   await page.goto('/closet')
   state.status = 'completed'
@@ -227,6 +241,7 @@ test('삭제된 완료 이미지는 복원 기록을 해제하고 자동 재생�
   const state = await installPreviewJobs(page, mockApi)
   await page.goto(`/plan/${date}`)
   await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+  await confirmCredit(page, 'preview')
   await expect.poll(() => state.startCalls).toBe(1)
   await page.goto('/closet')
   state.status = 'completed'
@@ -242,6 +257,7 @@ test('2시간 뒤 로컬 기록과 알림 목록이 없어도 미저장 이미�
   const state = await installPreviewJobs(page, mockApi)
   await page.goto(`/plan/${date}`)
   await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+  await confirmCredit(page, 'preview')
   await expect.poll(() => state.startCalls).toBe(1)
   state.status = 'completed'
   const result = page.getByRole('dialog', { name: 'AI 룩북 미리보기', exact: true })
@@ -311,7 +327,13 @@ test('새 AI 룩북으로 저장한 뒤 목록·새로고침에서도 교체한 
     await page.getByRole('button', { name: 'AI 룩북 보기', exact: true }).click()
     const saved = page.getByRole('dialog', { name: 'AI 룩북', exact: true })
     await expect(saved.getByRole('img', { name: '기본 코디 AI 룩북 이미지', exact: true })).toHaveAttribute('src', oldImageUrl)
-    await saved.getByRole('button', { name: 'AI 룩북 다시 만들기', exact: true }).click()
+    const regenerate = saved.getByRole('button', { name: 'AI 룩북 다시 만들기', exact: true })
+    await regenerate.click()
+    await creditConfirmation(page, 'preview').getByRole('button', { name: '취소', exact: true }).click()
+    await expect(saved.getByRole('img', { name: '기본 코디 AI 룩북 이미지', exact: true })).toHaveAttribute('src', oldImageUrl)
+    expect(state.startCalls).toBe(0)
+    await regenerate.click()
+    await confirmCredit(page, 'preview')
     await expect.poll(() => state.startCalls).toBe(1)
     await expect(page.getByRole('dialog', { name: 'AI가 룩북을 만들고 있어요', exact: true })).toBeVisible()
     expect(mockApi.outfits[0].generations[0].imageAsset?.deliveryUrl).toBe(oldImageUrl)
@@ -383,15 +405,18 @@ for (const entryPoint of ['composer', 'detail', 'recommendation'] as const) {
       const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
       await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
       await sheet.getByRole('button', { name: '봄', exact: true }).click()
+      await confirmCredit(page, 'recommendation')
       await expect(sheet.getByText('영구 이미지 확인 코디', { exact: true })).toBeVisible()
       await sheet.getByRole('button', { name: '추천 코디 구성 변경하기', exact: true }).click()
       await page.getByRole('dialog', { name: '오늘의 추천 코디 상세', exact: true }).getByRole('button', { name: 'AI 룩북 보기', exact: true }).click()
     }
     const result = page.getByRole('dialog', { name: 'AI 룩북 미리보기', exact: true })
     await expect(result.getByRole('img', { name: '선택한 옷으로 생성한 AI 룩북 미리보기' })).toHaveAttribute('src', imageUrl)
+    await expect(creditConfirmation(page, 'preview')).toHaveCount(0)
     expect(state.startCalls).toBe(0)
     state.statusOnStart = 'processing'
     await result.getByRole('button', { name: '다시 만들기', exact: true }).click()
+    await confirmCredit(page, 'preview')
     await expect.poll(() => state.startCalls).toBe(1)
     await expect(page.getByRole('dialog', { name: 'AI가 룩북을 만들고 있어요', exact: true })).toBeVisible()
     state.status = 'completed'
@@ -405,6 +430,7 @@ test('화면 복귀와 새로고침 후 생성 과정 보기로 기존 팝업을
   const state = await installPreviewJobs(page, mockApi)
   await page.goto(`/plan/${date}`)
   await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+  await confirmCredit(page, 'preview')
   await expect.poll(() => state.startCalls).toBe(1)
   await page.goto('/closet')
   await page.goto(`/plan/${date}`)
@@ -472,13 +498,14 @@ for (const status of ['completed', 'failed'] as const) {
   })
 }
 
-test('생성 실패는 오류 팝업으로 안내하고 사용자가 다시 만들기를 누를 때만 새 요청을 보낸다', async ({ page, mockApi }) => {
+test('생성 실패는 오류 팝업으로 안내하고 사용자가 다시 만들기를 확인할 때만 새 요청을 보낸다', async ({ page, mockApi }) => {
   mockApi.plannerEntries = [plannerEntry()]
   const state = await installPreviewJobs(page, mockApi)
   state.credits = 4
   await page.goto(`/plan/${date}`)
   await expect(page.getByText('보유 4개 → 잔여 3개', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+  await confirmCredit(page, 'preview')
   const failure = page.getByRole('dialog', { name: '미리보기를 만들지 못했어요', exact: true })
   await expect.poll(() => state.startCalls).toBe(1)
   state.credits = 5
@@ -487,7 +514,13 @@ test('생성 실패는 오류 팝업으로 안내하고 사용자가 다시 만�
   await expect(failure.getByText('보유 5개 → 잔여 4개', { exact: true })).toBeVisible()
   expect(state.startCalls).toBe(1)
   state.statusOnStart = 'processing'
-  await failure.getByRole('button', { name: '다시 만들기', exact: true }).click()
+  const retry = failure.getByRole('button', { name: '다시 만들기', exact: true })
+  await retry.click()
+  await creditConfirmation(page, 'preview').getByRole('button', { name: '취소', exact: true }).click()
+  await expect(retry).toBeEnabled()
+  expect(state.startCalls).toBe(1)
+  await retry.click()
+  await confirmCredit(page, 'preview')
   await expect.poll(() => state.startCalls).toBe(2)
   await expect(page.getByRole('dialog', { name: 'AI가 룩북을 만들고 있어요', exact: true })).toBeVisible()
   expect(new Set(state.requestIds).size).toBe(2)
@@ -501,6 +534,7 @@ test('생성 팝업을 닫고 옷장을 둘러보다 완료 알림으로 결과�
   const state = await installPreviewJobs(page, mockApi)
   await page.goto(`/plan/${date}`)
   await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
+  await confirmCredit(page, 'preview')
   await page.getByRole('button', { name: '닫고 계속 둘러보기' }).click()
   await expect.poll(() => state.startCalls).toBe(1)
   await page.goto('/closet')

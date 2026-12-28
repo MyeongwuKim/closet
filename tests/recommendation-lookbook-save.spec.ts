@@ -1,3 +1,4 @@
+import { confirmCredit } from './support/creditConfirmation'
 import { createOutfit, createWardrobeItem, expect, test } from './support/fixture'
 
 test('오늘 날씨 추천으로 일정을 바꾼 뒤 코디북 이름·스타일·계절을 저장한다', async ({ page, mockApi }, testInfo) => {
@@ -49,6 +50,7 @@ test('오늘 날씨 추천으로 일정을 바꾼 뒤 코디북 이름·스타�
   await page.getByRole('button', { name: 'AI 코디 변경', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   await sheet.getByRole('button', { name: '오늘 날씨로 바로 추천', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
   await expect(sheet.getByRole('heading', { name: '맑은 날의 추천 코디' })).toBeVisible()
   await expect(sheet.getByRole('button', { name: '코디북에 저장', exact: true })).toBeEnabled()
   await sheet.getByRole('button', { name: '오늘 코디 바꾸기', exact: true }).click()
@@ -118,6 +120,7 @@ test('추천 상세의 공통 보드에서 바꾼 옷과 레이어를 날짜 코
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
   await sheet.getByRole('button', { name: '봄', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
   await sheet.getByRole('button', { name: '추천 코디 구성 변경하기' }).click()
 
   const detail = page.getByRole('dialog', { name: '오늘의 추천 코디 상세' })
@@ -186,6 +189,7 @@ for (const width of [390, 1440]) {
     const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
     await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
     await sheet.getByRole('button', { name: '겨울', exact: true }).click()
+    await confirmCredit(page, 'recommendation')
     const open = sheet.getByRole('button', { name: '코디북에 저장', exact: true })
     await expect(open).toBeInViewport()
     await page.screenshot({ path: testInfo.outputPath('direct.png'), animations: 'disabled' })

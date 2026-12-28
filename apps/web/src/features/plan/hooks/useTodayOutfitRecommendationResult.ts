@@ -6,7 +6,7 @@
  * 계절·색감·날씨를 포함해 추천을 요청하고 사용자가 확정하면
  * 선택한 아이템과 추천 당시 기온을 플래너에 함께 저장한다.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useWardrobeItemsQuery } from '../../closet/api/wardrobeQueries'
 import { getWardrobePreferenceKey } from '../../closet/utils/wardrobePreferences'
 import type {
@@ -40,6 +40,7 @@ import {
 } from '../utils/todayOutfitRecommendation'
 
 interface UseTodayOutfitRecommendationResultOptions {
+  onCancelCredit: () => void
   viewerId: string
   date: string
   season: Season
@@ -52,6 +53,7 @@ interface UseTodayOutfitRecommendationResultOptions {
 }
 
 export function useTodayOutfitRecommendationResult({
+  onCancelCredit,
   viewerId,
   date,
   season,
@@ -111,6 +113,8 @@ export function useTodayOutfitRecommendationResult({
   const [refresh, setRefresh] = useState<{
     scope: string; variation: number; excludedOuterItemIds: string[]; sourceItems: WardrobeItem[]; seenOutfits: string[][]; recentShoeItemIds: string[]
   } | null>(null)
+  // 다른 추천을 취소하면 기존 조합과 사용자가 선택한 탭까지 복원한다.
+  const previousSelection = useRef<{ refresh: typeof refresh; index: number } | null>(null)
   const variation = refresh?.scope === scope ? refresh.variation : 0
   const excludedOuterItemIds = refresh?.scope === scope ? refresh.excludedOuterItemIds : []
   const refreshSourceItems = refresh?.scope === scope ? refresh.sourceItems : []
@@ -124,6 +128,13 @@ export function useTodayOutfitRecommendationResult({
     variation,
     excludedOuterItemIds,
     {
+      onCancelCredit: () => {
+        const previous = previousSelection.current
+        if (!previous || refresh?.scope !== scope) return onCancelCredit()
+        setRefresh(previous.refresh)
+        selectChoice(previous.index)
+        previousSelection.current = null
+      },
       includeAlternatives,
       baseItemId,
       weather,
@@ -199,6 +210,7 @@ export function useTodayOutfitRecommendationResult({
 
     const currentItems = recommendation?.items ?? []
     const shown = [currentItems, ...choices.map(choice => choice.items)]
+    previousSelection.current = { refresh, index: choiceIndex }
     selectChoice(0)
     setRefresh({
       scope, variation: weather ? 0 : (variation + 1) % 21,
