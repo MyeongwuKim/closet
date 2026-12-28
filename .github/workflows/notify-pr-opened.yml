@@ -17,7 +17,7 @@ jobs:
       - name: Send PR opened notification
         shell: bash
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_PR_WEBHOOK_URL }}
           PROJECT: ${{ github.event.repository.name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
@@ -26,21 +26,25 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: |
           if [[ -z "$DISCORD_WEBHOOK_URL" ]]; then
-            echo "::warning::DISCORD_WEBHOOK_URL is not configured."
+            echo "::warning::DISCORD_PR_WEBHOOK_URL is not configured."
             exit 0
           fi
 
-          # Treat PR content as data: no shell interpolation of event expressions.
+          # 알림 미리보기에는 번호와 제목을 먼저 표시하고, 채널에는 배포 알림과 같은 형식의 카드를 붙인다.
           payload=$(jq -cn '
+            (env.PR_TITLE | gsub("[\r\n]+"; " ") | .[:500]) as $subject |
             {
-              flags: 4,
               allowed_mentions: {parse: []},
-              content: (
-                "🟣 [\(env.PROJECT)] PR 생성 #\(env.PR_NUMBER)\n" +
-                "작업: \(env.PR_TITLE | gsub("[\r\n]+"; " ") | .[:500])\n" +
-                "브랜치: \(env.HEAD_BRANCH[:160]) → \(env.BASE_BRANCH[:160])\n" +
-                "PR 바로가기 <\(env.PR_URL)>"
-              )
+              content: "🟣 PR #\(env.PR_NUMBER) · \($subject)",
+              embeds: [{
+                title: "[\(env.PROJECT)] 새 PR #\(env.PR_NUMBER)",
+                url: env.PR_URL,
+                color: 10181046,
+                fields: [
+                  {name: "브랜치", value: "\(env.HEAD_BRANCH[:160]) → \(env.BASE_BRANCH[:160])"},
+                  {name: "변경 내용", value: "[GitHub에서 PR 보기](\(env.PR_URL))"}
+                ]
+              }]
             }')
 
           if curl --disable --proto '=https' --silent --fail --url-query wait=true --max-time 15 \
