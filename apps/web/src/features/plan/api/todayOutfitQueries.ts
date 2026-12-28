@@ -251,6 +251,7 @@ export function useTodayOutfitRecommendationQuery(
               ) {
                 todayOutfitRecommendation(input: $input) {
                   ${recommendationFields}
+                  ${chat ? 'conversationScope' : ''}
                   ${includeAlternatives ? `alternatives { ${recommendationFields} }` : ''}
                 }
               }

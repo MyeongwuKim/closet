@@ -59,7 +59,7 @@ export function ConversationConfirmation({ turn, approval, items }: { turn: Conv
     : undefined
   const question = count
     ? `${count}벌 중 코디에 어울리는 옷을 고를게요.`
-    : turn.previous ? '이전 코디에서 이렇게 바꿔 볼까요?'
+    : turn.previous ? '이번엔 이 조건으로 골라볼까요?'
       : selected.length ? '이 옷을 중심으로 골라볼까요?' : '이 조건으로 코디를 골라볼까요?'
   return <ConversationReply leadIn={turn.leadIn} message={turn.message} history={turn.history} turnId={turn.turnId} onSend={text => turn.onSend(text)}>
     <p className="mb-3 w-fit rounded-2xl rounded-tl bg-canvas px-3 py-2.5 text-sm">{question}</p>

@@ -1,4 +1,4 @@
-import { isOutfitTip, outfitConversationInstructions, readOutfitConversation } from './outfit-conversation.js'
+import { conversationScopeInstructions, isOutfitTip, outfitConversationInstructions, readOutfitConversation } from './outfit-conversation.js'
 import { withRecommendationCredit } from '../preview-credits/recommendation-credit.service.js'
 import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
 import { isRecommendationText } from './recommendation-text.js'
@@ -297,6 +297,18 @@ async function requestOpenAiRecommendation(
     }),
   }
 
+  // 이전 코디가 없는 대화도 두 번째 발화부터는 앞선 요청에 대한 수정일 수 있다.
+  const needsScope = Boolean(chat && chat.messages.length > 1)
+  const properties = {
+    ...(needsScope && { conversationScope: { type: 'string', enum: ['new', 'continue'] } }),
+    candidateId: { type: 'string', ...(chat && { enum: candidateIds }) },
+    ...(chat && {
+      evidenceId: { type: 'string', enum: input.candidates.flatMap(choice => choice.evidence!.map(entry => entry.id)) },
+      tip: { type: 'string' },
+    }),
+  }
+  const required = Object.keys(properties)
+
   return aiExecutor.run(userId, 'today-recommendation', {
     version: COLOR_RULES_VERSION, model, reasoning, input, thermalContextRevision,
     ...(chat && { chatKey: chat.key }), ...(request?.candidateItemIds && { candidateItemIds: request.candidateItemIds }),
@@ -317,6 +329,7 @@ async function requestOpenAiRecommendation(
             role: 'system',
             content: [
               '후보 중 데일리 코디로 가장 자연스러운 완성 조합 하나를 골라 candidateId를 반환하세요.',
+              ...(needsScope ? conversationScopeInstructions : []),
               ...(chat ? outfitConversationInstructions : []),
               ...(request?.mood === 'masculine'
                 ? ['매니시한 분위기는 직선적인 실루엣, 테일러링, 워크웨어 디테일을 기준으로 비교하세요. 착용자의 성별은 추정하지 마세요.']
@@ -353,14 +366,8 @@ async function requestOpenAiRecommendation(
             schema: {
               type: 'object',
               additionalProperties: false,
-              required: chat ? ['candidateId', 'evidenceId', 'tip'] : ['candidateId'],
-              properties: {
-                candidateId: { type: 'string', ...(chat && { enum: candidateIds }) },
-                ...(chat && {
-                  evidenceId: { type: 'string', enum: input.candidates.flatMap(choice => choice.evidence!.map(entry => entry.id)) },
-                  tip: { type: 'string' },
-                }),
-              },
+              required,
+              properties,
             },
           },
         },
@@ -368,7 +375,7 @@ async function requestOpenAiRecommendation(
     }, { timeoutMs: AI_SELECTION_TIMEOUT_MS, attempts: 1 })
     const outputText = getOutputText(payload)
     if (!outputText) throw new Error('OpenAI today outfit selection is empty')
-    let parsed: { candidateId?: unknown; evidenceId?: unknown; tip?: unknown } | null
+    let parsed: { conversationScope?: unknown; candidateId?: unknown; evidenceId?: unknown; tip?: unknown } | null
     try {
       parsed = JSON.parse(outputText)
     } catch {
@@ -376,7 +383,8 @@ async function requestOpenAiRecommendation(
       throw new Error('OpenAI today outfit selection is malformed')
     }
     const index = typeof parsed?.candidateId === 'string' ? candidateIds.indexOf(parsed.candidateId) : -1
-    if (index < 0 || !parsed || Object.keys(parsed).length !== (chat ? 3 : 1)) {
+    if (index < 0 || !parsed || Object.keys(parsed).length !== required.length ||
+        !required.every(key => Object.hasOwn(parsed, key))) {
       throw new Error('OpenAI today outfit selection is invalid')
     }
     const selection = { model, candidateId: candidateIds[index] }
@@ -385,7 +393,13 @@ async function requestOpenAiRecommendation(
     if (!evidence || !isOutfitTip(parsed.tip, candidates[index].items, chat.messages)) {
       throw new Error('OpenAI conversation evidence or tip is invalid')
     }
-    return { ...selection, evidence: evidence.text, tip: parsed.tip }
+    const answer = { ...selection, evidence: evidence.text, tip: parsed.tip }
+    if (!needsScope) return answer
+    const scope = parsed.conversationScope
+    if (scope !== 'new' && scope !== 'continue') {
+      throw new Error('OpenAI conversation scope is invalid')
+    }
+    return { ...answer, conversationScope: scope }
   }, 10 * 60_000)
 }
 
@@ -824,7 +838,10 @@ export const todayOutfitRecommendationService = {
       }
     }
 
-    const primary = describeChoice(selectedCombination, aiModel)
+    const primary = {
+      ...describeChoice(selectedCombination, aiModel),
+      ...(chat && aiModel && result && 'conversationScope' in result && { conversationScope: result.conversationScope }),
+    }
     if (chat && aiModel && result && 'tip' in result && 'evidence' in result) {
       primary.summary = result.tip + ' ' + result.evidence
       primary.reasons = primary.reasons.filter(reason => reason !== result.evidence)

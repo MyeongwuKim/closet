@@ -18,7 +18,9 @@ interface ResultProps {
 
 /** 받은 후보 전환과 새 요청을 구분한다. 아래 입력창과 저장 버튼은 본문 스크롤에 가리지 않는다. */
 export function ConversationResult({ turn, selection, choices, disabled, onChoice, onDetails, onEdit }: ResultProps) {
-  const { request, previous } = turn
+  const scope = turn.selection ? undefined : choices[0]?.conversationScope
+  const request = turn.request
+  const previous = scope === 'new' || request.startsContext ? undefined : turn.previous
   const active = { request, choices, index: choices.findIndex(choice => choice.items === selection.items) }
   const send = (text: string) => turn.onSend(text, active)
   const before = previous?.choices[previous.index].items ?? []
@@ -30,7 +32,7 @@ export function ConversationResult({ turn, selection, choices, disabled, onChoic
   return <>
     <ConversationThread leadIn={turn.leadIn} message={turn.message} turnId={turn.turnId} history={turn.history}>
       <div className="flex items-center justify-between text-xs">
-        <span className="font-bold">추천 코디 {choices.length}개</span>
+        <span className="font-bold">{scope === 'new' ? '새 코디' : scope === 'continue' ? '이어서 추천한 코디' : '추천 코디'} {choices.length}개</span>
         <OutfitPalette items={selection.items} />
       </div>
       {choices.length > 1 && <div role="group" aria-label="추천 코디 선택" className="flex gap-1.5">

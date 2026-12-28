@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ClothingCategory, TodayOutfitRecommendation, WardrobeItem } from '@closet/types'
-import { applyForecastSeason, planConversation, type OutfitSelection } from '../src/features/plan/utils/conversationOutfit'
+import { applyForecastSeason, conversationMessages, newConversationRequest, planConversation, type OutfitSelection } from '../src/features/plan/utils/conversationOutfit'
 
 const date = '2026-12-28'
 
@@ -243,4 +243,57 @@ test('직접 고른 코트에 다른 옷을 추가하면 두 벌 모두 포함�
   const reset = planConversation('처음부터 데이트룩', wardrobe, date, null, undefined, undefined, draft.request)
   assert.equal(reset.kind, 'request')
   assert.deepEqual(reset.request.filters.requiredItemIds, [])
+})
+
+test('데이트 코디를 더 편하게 바꾸면 약속을 유지하고 독립 요청에는 이전 코트와 배색을 강제하지 않는다', () => {
+  const last = selection()
+  last.request.filters.occasion = 'date'
+  const tweak = planConversation('좀 더 편하게 해줘', wardrobe, date, null, last)
+  assert.equal(tweak.kind, 'request')
+  assert.equal(tweak.request.filters.occasion, 'date')
+  assert.deepEqual(tweak.request.anchors, [coat.id])
+  for (const message of ['편안한 룩 추천해줘', '편안한룩으로 해줘', '내일 출근룩 추천해줘']) {
+    const fresh = planConversation(message, wardrobe, date, null, last)
+    assert.equal(fresh.kind, 'request')
+    assert.equal(fresh.request.filters.occasion, message.includes('출근') ? 'work' : 'casual')
+    assert.deepEqual(fresh.request.filters.requiredItemIds, [])
+    assert.equal(fresh.request.scheme, 'auto')
+  }
+})
+
+test('확인 전에 새 룩을 요청해도 이전 상황과 옷을 강제하지 않는다', () => {
+  const first = planConversation('검정 아우터 데이트룩 추천해줘', wardrobe, date)
+  assert.equal(first.kind, 'request')
+  const next = planConversation('편안한 룩 추천해줘', wardrobe, date, null, undefined, undefined, first.request)
+  assert.equal(next.kind, 'request')
+  assert.equal(next.request.filters.occasion, 'casual')
+  assert.equal(next.request.filters.candidateItemIds, undefined)
+})
+
+test('처음부터 요청 후 확인 중에 조건을 추가해도 앞선 원문과 코디를 되살리지 않는다', () => {
+  const last = selection()
+  const reset = planConversation('처음부터 출근룩', wardrobe, date, null, last)
+  assert.equal(reset.kind, 'request')
+  const more = planConversation('좀 더 밝게', wardrobe, date, null, last, undefined, reset.request)
+  assert.equal(more.kind, 'request')
+  assert.equal(more.request.startsContext, 'reset')
+  assert.deepEqual(conversationMessages([last], more.request), ['처음부터 출근룩', '좀 더 밝게'])
+  assert.deepEqual(more.request.filters.requiredItemIds, [])
+})
+
+test('다른 약속을 말하면 이전 코트가 없어도 새 코디를 준비한다', () => {
+  const plan = planConversation('오늘 회사 면접이 있어', wardrobe.filter(item => item.id !== coat.id), date, null, selection())
+  assert.equal(plan.kind, 'request')
+  assert.equal(plan.request.filters.occasion, 'work')
+  assert.equal(plan.request.scheme, 'auto')
+  assert.deepEqual(plan.request.filters.requiredItemIds, [])
+})
+
+test('모델이 새 요청으로 판단하면 로컬에서 붙인 이전 조건과 확인 전 발화를 다음 요청에 넘기지 않는다', () => {
+  const last = selection()
+  const request = newConversationRequest({ ...last.request, leadIn: ['데이트룩'], message: '편안한 룩으로 해줘' }, wardrobe)
+  assert.deepEqual(request.anchors, [])
+  assert.equal(request.scheme, 'auto')
+  assert.equal(request.filters.occasion, 'casual')
+  assert.deepEqual(conversationMessages([last], request), ['편안한 룩으로 해줘'])
 })

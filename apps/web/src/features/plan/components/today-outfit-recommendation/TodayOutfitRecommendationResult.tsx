@@ -1,3 +1,4 @@
+import { conversationMessages } from '../../utils/conversationOutfit'
 import { useConversationApproval } from '../../hooks/useConversationApproval'
 import { ConversationConfirmation, ConversationReply, type ConversationTurn } from './ConversationConfirmation'
 import { ConversationResult } from './ConversationResult'
@@ -151,11 +152,8 @@ export function TodayOutfitRecommendationResult({
   } = useTodayOutfitRecommendationResult({
     filters: conversation?.request.filters,
     chat: conversation && !replay ? {
-      conversation: [
-        ...(conversation.history ?? []).filter(entry => 'choices' in entry).slice(-3).flatMap(({ request }) => [...(request.leadIn ?? []), request.message]),
-        ...(conversation.request.leadIn ?? []), conversation.message,
-      ].slice(-4),
-      previousItemIds: conversation.previous?.choices[conversation.previous.index].items.map(item => item.id),
+      conversation: conversationMessages((conversation.history ?? []).filter(entry => 'choices' in entry), conversation.request),
+      previousItemIds: conversation.request.startsContext ? undefined : conversation.previous?.choices[conversation.previous.index].items.map(item => item.id),
     } : undefined,
     confirmInline: conversation ? confirm : undefined,
     replay,

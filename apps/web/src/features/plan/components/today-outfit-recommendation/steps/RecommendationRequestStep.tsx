@@ -6,7 +6,7 @@ import { WeatherSnapshotSummary } from '../../../../weather/components/WeatherSn
 import { usePlannerWeekQuery } from '../../../api/plannerQueries'
 import { getCurrentWeekStart } from '../../../data/weeklyPlan'
 import { getKoreaPlannerTomorrow } from '../../../utils/plannerWear'
-import { applyForecastSeason, planConversation, type OutfitRequest, type OutfitSelection } from '../../../utils/conversationOutfit'
+import { applyForecastSeason, newConversationRequest, planConversation, type OutfitRequest, type OutfitSelection } from '../../../utils/conversationOutfit'
 import { TodayOutfitRecommendationResult } from '../TodayOutfitRecommendationResult'
 import { ConversationReply } from '../ConversationConfirmation'
 import { ConversationThread, type ThreadProps } from '../ConversationThread'
@@ -70,20 +70,20 @@ export function RecommendationRequestStep(props: RequestProps) {
 
 /** 화면을 닫으면 원문과 대화 내 선택은 폐기한다. 유료 요청은 조건을 바꿀 때만 새로 만들고 복원에는 받은 응답을 그대로 쓴다. */
 function Conversation({ text, initialItemId, onMessage, date, viewerId, weather, hasScheduledOutfit, onEdit, onOpenCloset, onOpenLookbook, onApplied, items }: RequestProps & { items: WardrobeItem[] }) {
-  function next(message: string, id: number, history: History, preferredId?: string, draft?: OutfitRequest, directItemId?: string): Turn {
-    const last = selections(history).at(-1)
+  function next(message: string, id: number, history: History, preferredId?: string, draft?: OutfitRequest, directItemId?: string, editReset = false): Turn {
+    const last = editReset ? undefined : selections(history).at(-1)
     const plan = planConversation(message, items, date, weather, last, preferredId, draft, id === 0 ? initialItemId : directItemId)
     const base = { id, message, history }
     switch (plan.kind) {
-      case 'request': return { ...base, request: plan.request }
+      case 'request': return { ...base, request: editReset ? { ...plan.request, startsContext: 'reset' } : plan.request }
       case 'choice': {
         if (!last) return { ...base, note: '먼저 추천을 받아주세요.' }
-        const request = { ...last.request, leadIn: undefined, pinned: plan.pinned ?? last.request.pinned }
+        const request = { ...last.request, startsContext: undefined, leadIn: undefined, pinned: plan.pinned ?? last.request.pinned }
         return { ...base, request, selection: { ...last, request, index: plan.index }, note: plan.note }
       }
       case 'previous': {
         const previous = selections(history).at(-2)
-        return previous ? { ...base, request: { ...previous.request, leadIn: undefined }, selection: previous, note: '이전 코디를 다시 열었어요.' }
+        return previous ? { ...base, request: { ...previous.request, startsContext: undefined, leadIn: undefined }, selection: previous, note: '이전 코디를 다시 열었어요.' }
           : { ...base, note: '아직 이전 코디가 없어요.' }
       }
       case 'weather': return { ...base, weatherDate: plan.tomorrow ? getKoreaPlannerTomorrow(date) : date }
@@ -96,13 +96,17 @@ function Conversation({ text, initialItemId, onMessage, date, viewerId, weather,
     onMessage(message)
     const reply = turn.note ?? (turn.weatherDate && conditions
       ? [turn.weatherDate, conditions.summary, '체감 ' + conditions.apparentTemperatureC + '°C'].join(' · ') : undefined)
+    if (selection && !turn.selection && selection.choices[0]?.conversationScope === 'new') {
+      selection = { ...selection, request: newConversationRequest(selection.request, items) }
+    }
     const entry = selection
       ? { ...selection, request: { ...selection.request, message: turn.message } }
       : !turn.request && reply ? { message: turn.message, reply } : undefined
     const history = entry ? [...turn.history, entry].slice(-12) : turn.history
     const selected = !turn.selection && turn.request?.candidates.length === 1 ? turn.request.filters.requiredItemIds[0] : undefined
     const draft = !selection && !turn.selection && !turn.editing ? turn.request : undefined
-    setTurn(next(message, turn.id + 1, history, preferredId ?? selected, draft, turn.editing ? turn.request?.directItemId : undefined))
+    setTurn(next(message, turn.id + 1, history, preferredId ?? selected, draft,
+      turn.editing ? turn.request?.directItemId : undefined, turn.editing && turn.request?.startsContext === 'reset'))
   }
   const back = () => {
     if (!previous) return onEdit(turn.request?.directItemId && turn.message === '이 옷으로 코디해 줘' ? '' : turn.message)
@@ -169,12 +173,15 @@ function Conversation({ text, initialItemId, onMessage, date, viewerId, weather,
     if (new Set(requiredItemIds).size !== requiredItemIds.length || request.pinned.some(pin => !requiredItemIds.includes(pin))) return
     setTurn({ ...turn, id: turn.id + 1, request: { ...request, anchors: request.anchors.map(substitute), filters: { ...request.filters, requiredItemIds } } })
   }
+  const previousAvailable = previous?.choices[previous.index].items.every(old =>
+    items.some(item => item.id === old.id && !item.archivedAt && item.classificationStatus === 'classified' && item.category && item.category !== 'other'))
   return <TodayOutfitRecommendationResult key={turn.id} viewerId={viewerId} date={targetDate} mode={tomorrow ? 'tomorrow' : 'today'}
     hasScheduledOutfit={tomorrow ? Boolean(week.data?.find(entry => entry.date === targetDate)?.itemIds.length) : hasScheduledOutfit} baseItemId={request.filters.requiredItemIds[0]}
     includeAlternatives season={request.season} colorScheme={request.scheme}
     weather={conditions?.date === targetDate && conditions.recommendedSeason === request.season ? conditions : null}
     onCancelCredit={back} onApplied={onApplied} onOpenLookbook={onOpenLookbook} onOpenCloset={onOpenCloset}
-    conversation={{ history: turn.history, leadIn: request.leadIn, turnId: turn.id, tomorrow, forecast: conditions?.recommendedSeason === request.season ? conditions : null, message: turn.message, request, selection: turn.selection, previous, note: turn.note, onSend: send, onPick: choose,
+    conversation={{ history: turn.history, leadIn: request.leadIn, turnId: turn.id, tomorrow, forecast: conditions?.recommendedSeason === request.season ? conditions : null, message: turn.message, request, selection: turn.selection,
+      previous: previousAvailable ? previous : undefined, note: turn.note, onSend: send, onPick: choose,
       onEdit: () => setTurn({ ...turn, editing: true }),
       onUnpin: selection => {
         const reset = { ...request, pinned: [], filters: { ...request.filters, requiredItemIds: request.filters.requiredItemIds.filter(id => !request.pinned.includes(id)) } }

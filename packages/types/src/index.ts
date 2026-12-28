@@ -272,6 +272,8 @@ export interface ThermalRecommendationContext {
 }
 
 export interface TodayOutfitRecommendation {
+  /** 두 문장 이상을 받은 모델이 판단한 현재 요청의 대화 범위. */
+  conversationScope?: 'new' | 'continue' | null
   /** 같은 기준 옷과 조건을 만족하는 추가 코디. 서버는 최대 두 개만 제공한다. */
   alternatives?: TodayOutfitRecommendation[] | null
   /** 현재 계절·날씨·제외 조건으로 추린 추천 후보 수. 이전 로컬 기록에는 없을 수 있다. */

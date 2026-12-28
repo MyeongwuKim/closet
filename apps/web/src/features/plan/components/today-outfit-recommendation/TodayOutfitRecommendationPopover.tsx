@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { WardrobeItem, WeatherSnapshot } from '@closet/types'
-import { ChevronLeft, History, X } from 'lucide-react'
+import { ChevronLeft, History, Plus, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { trapDialogFocus } from '../../../../lib/dialogFocus'
@@ -103,6 +103,12 @@ export function TodayOutfitRecommendationPopover({
   const editRequest = (text: string) => {
     setRequest(text)
     actions.showIntro()
+  }
+  // 뒤로가기와 달리 초안과 직접 고른 옷까지 비운다. 단계 전환 시 대화의 로컬 기록도 해제된다.
+  const startConversation = () => {
+    setDraft(undefined)
+    actions.showIntro()
+    closeButtonRef.current?.focus({ preventScroll: true })
   }
   const onResultBack = step === 'request' ? actions.showIntro : baseItem
     ? (baseItem.seasons.length > 1 ? actions.showSeasons : undefined)
@@ -235,17 +241,24 @@ export function TodayOutfitRecommendationPopover({
               {baseItem && <p className="truncate text-xs text-muted" title={baseItem.name}>{baseItem.name}</p>}
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
+            {step === 'request' && (
+              <button type="button" onClick={startConversation}
+                className="inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-xs font-bold whitespace-nowrap text-accent hover:bg-canvas">
+                <Plus aria-hidden size={15} className="max-[360px]:hidden" />
+                새 대화
+              </button>
+            )}
             {mode === 'today' && (
               <button
                 type="button"
                 ref={historyButtonRef}
                 onClick={() => setIsHistoryOpen(true)}
-                className="inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[11px] font-bold text-muted transition hover:border-ink hover:text-ink"
+                className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] font-bold text-muted transition hover:border-ink hover:text-ink"
                 aria-label="추천 기록 보기"
               >
                 <History size={14} />
-                기록
+                <span className={step === 'request' ? 'max-[360px]:hidden' : undefined}>기록</span>
               </button>
             )}
             <button

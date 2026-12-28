@@ -1308,6 +1308,8 @@ test('후속 코디는 직전 옷과 최근 대화로 한 번만 선택하고 �
     const prompt = JSON.parse(body.input[1].content)
     assert.equal(body.store, false)
     assert.equal(body.text.format.strict, true)
+    assert.equal(body.text.format.schema.required[0], 'conversationScope')
+    assert.deepEqual(body.text.format.schema.properties.conversationScope.enum, ['new', 'continue'])
     assert.deepEqual(prompt.conversation.slice(0, 1), ['전시회에 갈 거야'])
     assert.equal(body.input[0].content.includes(prompt.conversation[1]), false)
     const past = prompt.wardrobe.find((item: { 이름: string }) => item.이름 === '이전 상의')
@@ -1315,13 +1317,14 @@ test('후속 코디는 직전 옷과 최근 대화로 한 번만 선택하고 �
     const chosen = prompt.candidates[0]
     if (past) assert.ok(!chosen.itemNumbers.includes(past.number))
     evidence = chosen.evidence[0].text
-    return Response.json({ output_text: JSON.stringify({ candidateId: chosen.id, evidenceId: chosen.evidence[0].id, tip }) })
+    return Response.json({ output_text: JSON.stringify({ conversationScope: 'continue', candidateId: chosen.id, evidenceId: chosen.evidence[0].id, tip }) })
   })
   const request = {
     ...input, conversation: ['  전시회에 갈 거야 ', '딱딱한 건 부담스러워'], previousItemIds: ['past'], excludedItemIds: ['past'],
   }
   const result = await todayOutfitRecommendationService.recommend(userId, request)
   assert.equal(result.source, 'ai')
+  assert.ok('conversationScope' in result && result.conversationScope === 'continue')
   assert.ok(result.summary.includes(tip) && result.summary.includes(evidence))
   assert.ok(!result.reasons.includes(evidence))
   assert.equal(fetch.mock.callCount(), 1)
@@ -1396,7 +1399,7 @@ test('대화에서 직전 코디 전체를 고정한 경우에만 본 코디로 
     assert.equal(prompt.candidates.length, 1)
     const chosen = prompt.candidates[0]
     assert.deepEqual([...chosen.itemNumbers].sort(), [...prompt.previousItemNumbers].sort())
-    return Response.json({ output_text: JSON.stringify({ candidateId: chosen.id, evidenceId: chosen.evidence[0].id, tip }) })
+    return Response.json({ output_text: JSON.stringify({ conversationScope: 'continue', candidateId: chosen.id, evidenceId: chosen.evidence[0].id, tip }) })
   })
   const request = {
     ...input, includeAlternatives: true,
@@ -1446,6 +1449,8 @@ test('검정 외투 후보를 제한 전에 남겨 LLM이 데이트 동선에 �
     const body = JSON.parse(String(options.body))
     const prompt = JSON.parse(body.input[1].content)
     assert.match(body.input[0].content, /데이트/)
+    assert.deepEqual(body.text.format.schema.required, ['candidateId', 'evidenceId', 'tip'])
+    assert.equal(body.text.format.schema.properties.conversationScope, undefined)
     assert.deepEqual(prompt.conversation, [message])
     assert.equal(prompt.occasion, 'date')
     const matched = prompt.wardrobe.filter((item: { 요청옷후보: boolean }) => item.요청옷후보)
@@ -1483,4 +1488,61 @@ test('고정 후보군이 계절과 맞지 않거나 별도 필수 배색과 충
     assert.equal(result.ready, false)
   }
   assert.equal(reserve.mock.callCount(), 0)
+})
+
+test('직전 옷이 없는 대화도 한 번에 대화 범위와 추천을 받아 주 코디에만 범위를 표시한다', async t => {
+  setupWardrobe(t, [createItem('shirt', 'top', { name: '옥스퍼드 셔츠' }),
+    createItem('knit', 'top', { name: '니트' }), createItem('pants', 'bottom')])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const settle = t.mock.method(recommendationCreditRepository, 'settle', async () => true)
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const body = JSON.parse(String(options.body))
+    const prompt = JSON.parse(body.input[1].content)
+    assert.match(body.input[0].content, /conversationScope/)
+    assert.match(body.input[0].content, /신발만 바꿔/)
+    assert.deepEqual(prompt.previousItemNumbers, [])
+    assert.deepEqual(prompt.conversation, ['데이트룩 추천해줘', '내일 출근룩 추천해줘'])
+    const shirt = prompt.wardrobe.find((item: { 이름: string }) => item.이름 === '옥스퍼드 셔츠')
+    const chosen = prompt.candidates.find((entry: { itemNumbers: number[] }) => entry.itemNumbers.includes(shirt.number))
+    return Response.json({ output_text: JSON.stringify({
+      conversationScope: 'new', candidateId: chosen.id, evidenceId: chosen.evidence[0].id,
+      tip: '출근할 때는 셔츠 자락을 넣어 단정하게 입어 보세요.',
+    }) })
+  })
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, conversation: ['데이트룩 추천해줘', '내일 출근룩 추천해줘'], includeAlternatives: true, occasion: 'work',
+  })
+  assert.equal(result.source, 'ai')
+  assert.ok('conversationScope' in result && result.conversationScope === 'new')
+  assert.match(result.summary, /출근/)
+  assert.doesNotMatch(result.summary, /데이트/)
+  assert.ok('alternatives' in result && result.alternatives.length)
+  assert.ok(result.alternatives.every(choice => !('conversationScope' in choice)))
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(settle.mock.callCount(), 1)
+  assert.match(settle.mock.calls[0].arguments[3]!, /"conversationScope":"new"/)
+})
+
+test('대화 범위가 빠지거나 지원하지 않는 값이면 응답을 폐기하고 사용권을 반환한다', async t => {
+  setupWardrobe(t, [createItem('shirt', 'top', { name: '옥스퍼드 셔츠' }), createItem('pants', 'bottom')])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const settle = t.mock.method(recommendationCreditRepository, 'settle', async () => true)
+  const scopes = [undefined, 'renew', null, ['continue']]
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const chosen = JSON.parse(JSON.parse(String(options.body)).input[1].content).candidates[0]
+    return Response.json({ output_text: JSON.stringify({
+      conversationScope: scopes.shift(), candidateId: chosen.id,
+      evidenceId: chosen.evidence[0].id, tip: '셔츠 소매를 접어 보세요.',
+    }) })
+  })
+  const count = scopes.length
+  for (let i = 0; i < count; i++) {
+    const result = await todayOutfitRecommendationService.recommend(userId, {
+      ...input, conversation: ['데이트룩 추천해줘', '좀 더 편하게 해줘'],
+    })
+    assert.equal(result.source, 'fallback')
+    assert.ok(!('conversationScope' in result))
+    assert.equal(settle.mock.calls[i].arguments[3], null)
+  }
+  assert.equal(fetch.mock.callCount(), count)
 })

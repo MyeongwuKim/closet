@@ -10,6 +10,8 @@ import { parseConversationIntent } from './conversationIntent'
 
 export interface OutfitRequest {
   message: string
+  /** 새 맥락의 첫 요청부터만 다음 모델 호출에 포함한다. 화면에는 이전 대화도 남는다. */
+  startsContext?: 'reset' | 'new'
   /** 확인 카드에서 이어 적은 앞선 요청들. 수정하거나 취소한 문장은 제외한다. */
   leadIn?: string[]
   date: string
@@ -38,6 +40,27 @@ type Plan =
   | { kind: 'previous' }
   | { kind: 'weather'; tomorrow: boolean }
   | { kind: 'notice'; note: string; suggestions?: WardrobeItem[] }
+
+export function conversationMessages(history: OutfitSelection[], request: OutfitRequest) {
+  const messages: string[] = []
+  for (const entry of [...history.map(selection => selection.request), request]) {
+    if (entry.startsContext) messages.length = 0
+    if (entry.startsContext !== 'new') messages.push(...(entry.leadIn ?? []))
+    messages.push(entry.message)
+  }
+  return messages.slice(-4)
+}
+
+// 모델이 새 요청으로 판단하면 다음 발화에 넘길 조건도 마지막 문장만으로 다시 구성한다.
+export function newConversationRequest(request: OutfitRequest, items: WardrobeItem[]) {
+  const plan = planConversation(request.message, items, request.date, null, undefined,
+    request.filters.requiredItemIds[0], undefined, request.directItemId)
+  const clean = plan.kind === 'request' ? plan.request : {
+    ...request, anchors: [], pinned: [], candidates: [], preferredColor: undefined, scheme: 'auto' as const,
+    filters: { requiredItemIds: [], excludedItemIds: [], strictColorScheme: false },
+  }
+  return { ...clean, date: request.date, season: request.season, leadIn: request.leadIn, startsContext: 'new' as const }
+}
 
 const occasionNames = { date: '데이트룩', work: '출근룩', casual: '캐주얼', weekend: '주말' }
 
@@ -68,19 +91,25 @@ export function planConversation(
   last?: OutfitSelection, preferredId?: string, draft?: OutfitRequest, directItemId?: string,
 ): Plan {
   const compact = message.replace(/\s+/g, '')
-  const extend = draft && !/처음부터|새로시작|다시처음/.test(compact) &&
+  const reset = /처음부터|새로시작|다시처음/.test(compact)
+  const startsContext = reset || draft?.startsContext === 'reset' ? 'reset' : undefined
+  if (startsContext) last = undefined
+  // 모델 판단 전에 후보를 좁힐 때는 독립적인 요청에 예전 옷이나 배색을 강제하지 않는다.
+  const relative = /^(좀)?더|좀더|다른겉옷|아까|그대로|유지|고정|바꿔|바꾸|교체|이코디|이조합|여기서|이대로|지금보다|말고|대신/.test(compact)
+  const standalone = !relative && /룩|코디추천|추천해|코디해|골라줘|뭐입|새로운코디|면접|회사|직장|출근|소개팅|데이트|나들이/.test(compact)
+  const extend = draft && !reset &&
     compact.replace(/[.!?]/g, '') !== draft.message.replace(/[\s.!?]/g, '')
   const leadIn = extend ? [...(draft.leadIn ?? []), draft.message].slice(-3) : []
   const targetDate = message.includes('내일') ? getKoreaPlannerTomorrow(date)
-    : message.includes('오늘') ? date : (extend ? draft.date : undefined) ?? last?.request.date ?? date
+    : message.includes('오늘') ? date : (standalone ? date : (extend ? draft.date : undefined) ?? last?.request.date ?? date)
   const available = items.filter(item => !item.archivedAt && item.category && item.category !== 'other' &&
     item.classificationStatus === 'classified' && !isWardrobeRecommendationPaused(item, targetDate))
   const latest = parseConversationIntent(message, available)
   const append = leadIn.length > 0 && (!latest.garments.length || Boolean(draft?.directItemId)) && !latest.excludedItemIds.length &&
     (latest.action === 'unknown' || latest.action === 'recommend')
-  const intent = append ? parseConversationIntent([...leadIn, message].join(' '), available) : latest
+  const intent = append && !standalone ? parseConversationIntent([...leadIn, message].join(' '), available) : latest
   // 목록에서 직접 선택한 상품은 이름에 포함된 계절·색 단어로 다시 찾아 바꾸지 않는다.
-  const pickedId = /처음부터|새로시작|다시처음/.test(compact) ? undefined : directItemId ?? draft?.directItemId
+  const pickedId = reset ? undefined : directItemId ?? draft?.directItemId
   if (pickedId) {
     const picked = available.find(item => item.id === pickedId)
     if (!picked) return { kind: 'notice', note: '선택한 옷을 찾을 수 없어요. 옷장에서 다시 골라 주세요.' }
@@ -119,8 +148,9 @@ export function planConversation(
   const targets = current.filter(item => garments.some(g => g.category ? wardrobeItemHasCategory(item, g.category) : g.itemIds.includes(item.id)))
   const replace = action === 'replace' ? targets : []
   const byId = new Map(available.map(item => [item.id, item]))
-  const previous = last?.request
-  if (current.some(item => !byId.has(item.id))) return notice('옷장이 바뀌었어요. 새 코디를 요청해 주세요.')
+  const inherit = action === 'keep' || action === 'replace' || (!standalone && (relative || Boolean(draft) || Boolean(last?.request.pinned.length)))
+  const previous = inherit ? last?.request : undefined
+  if (previous && current.some(item => !byId.has(item.id))) return notice('옷장이 바뀌었어요. 새 코디를 요청해 주세요.')
   const excludedItemIds = [...new Set([...intent.excludedItemIds, ...replace.map(item => item.id)])]
   const pool = (ids: string[]) => ids.flatMap(id => {
     const item = byId.get(id)
@@ -156,7 +186,9 @@ export function planConversation(
   }
   const scheme = intent.colorScheme ?? previous?.scheme ?? 'auto'
   const mood = intent.mood === null ? undefined : intent.mood ?? previous?.filters.mood
-  const occasion = intent.occasion ?? previous?.filters.occasion
+  const priorOccasion = previous?.filters.occasion
+  const occasion = relative && intent.occasion === 'casual' && (priorOccasion === 'date' || priorOccasion === 'work')
+    ? priorOccasion : intent.occasion ?? priorOccasion
   const brightness = intent.brightness ?? previous?.filters.brightness
   const keepOutfit = last && /그대로입|이대로입|이코디로|이조합으로|그대로두/.test(compact)
     && !replace.length && !garments.length && !intent.excludedItemIds.length
@@ -186,7 +218,7 @@ export function planConversation(
   const labels = [...garments.slice(pickedId ? 1 : 0).map(g => g.label), preferredColor, mood && '남성적', scheme !== 'auto' && getColorSchemeLabel(scheme),
     occasion && occasionNames[occasion], brightness && (brightness === 'lighter' ? '더 밝게' : '더 어둡게')].filter((s): s is string => Boolean(s))
   return { kind: 'request', request: {
-    date: targetDate, message, directItemId: pickedId, ...(append && { leadIn }), season, explicitSeason: intent.season, preferredColor, scheme, candidates: options, labels, pinned: pins,
+    date: targetDate, message, startsContext, directItemId: pickedId, ...(append && { leadIn }), season, explicitSeason: intent.season, preferredColor, scheme, candidates: options, labels, pinned: pins,
     anchors: keepOutfit ? anchors : replace.length ? anchors.filter(id => !excludedItemIds.includes(id))
       : [...new Set([...selected.map(item => item.id), ...fixed])],
     filters: { requiredItemIds, excludedItemIds, strictColorScheme: scheme !== 'auto', occasion, brightness, mood,

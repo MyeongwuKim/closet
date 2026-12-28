@@ -300,3 +300,97 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
     await snap('result')
   })
 }
+
+test('320px: 새 대화는 팝업을 유지하고 이전 메시지와 직접 고른 옷을 다음 요청에서 제외한다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  mockApi.wardrobeItems = mockApi.wardrobeItems.map(item => ({ ...item, seasons: ['spring', 'summer', 'autumn', 'winter'] }))
+  const shirt = mockApi.wardrobeItems[0]
+  const requests: Record<string, unknown>[] = []
+  await page.route('**/graphql', async route => {
+    const { query, variables } = route.request().postDataJSON()
+    if (!query.includes('query TodayOutfitRecommendation')) return route.fallback()
+    const { input } = variables
+    requests.push(input)
+    await route.fulfill({ json: { data: { todayOutfitRecommendation: {
+      date: input.date, season: input.season, ready: true, combinationCount: 1, items: mockApi.wardrobeItems,
+      headline: '셔츠와 팬츠', summary: '셔츠 소매를 한 번 접어 보세요.', reasons: [], profileSummary: [],
+      style: null, source: 'ai', model: 'fixture', alternatives: [], colorSchemeApplied: false,
+    } } } })
+  })
+  await page.goto('/#/plan')
+  await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+  const button = (name: string) => sheet.getByRole('button', { name, exact: true })
+  const input = sheet.getByRole('textbox', { name: '코디 요청' })
+  const start = button('새 대화')
+  await expect(start).toHaveCount(0)
+  await input.fill('출근룩으로 입을래')
+  await button('옷 선택').click()
+  await button(shirt.name).click()
+  await button('추천받기').click()
+  await expect(button(shirt.name + ' 바꾸기')).toBeVisible()
+  expect(requests[0]).toMatchObject({ requiredItemIds: [shirt.id] })
+  await input.fill('좀 더 밝게')
+  await input.press('Enter')
+  await expect(button('추천받기')).toBeVisible()
+  await expect(start).toBeInViewport({ ratio: 1 })
+  const title = await sheet.locator('header h2').boundingBox()
+  expect(title!.x + title!.width).toBeLessThanOrEqual((await start.boundingBox())!.x)
+  await page.screenshot({ path: testInfo.outputPath('new-conversation.png'), animations: 'disabled' })
+  await input.fill('작성 중인 문장')
+  await start.click()
+  await expect(sheet.getByRole('heading', { name: '오늘 뭐 입지?' })).toBeVisible()
+  await expect(input).toHaveValue('')
+  await expect(start).toHaveCount(0)
+  expect(requests).toHaveLength(1)
+  const message = '주말에 전시 보러 갈래'
+  await input.fill(message)
+  await input.press('Enter')
+  await expect(button('이전 대화')).toHaveCount(0)
+  await button('추천받기').click()
+  await expect(button(shirt.name + ' 바꾸기')).toBeVisible()
+  expect(requests).toHaveLength(2)
+  expect(requests[1]).toMatchObject({ conversation: [message], requiredItemIds: [] })
+  expect(requests[1].previousItemIds).toBeUndefined()
+  expect(requests[1].baseItemId).toBeUndefined()
+})
+
+test('데이트룩을 조정한 뒤 모델이 새 요청으로 구분하면 그 이전 맥락은 다시 보내지 않는다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const messages = ['데이트룩 추천해줘', '좀 더 편하게 해줘', '편안한 룩 추천해줘', '좀 더 밝게 해줘']
+  const scopes = [null, 'continue', 'new', 'continue']
+  const requests: Record<string, unknown>[] = []
+  await page.route('**/graphql', async route => {
+    const { query, variables } = route.request().postDataJSON()
+    if (!query.includes('query TodayOutfitRecommendation')) return route.fallback()
+    expect(query).toContain('conversationScope')
+    const index = requests.length
+    requests.push(variables.input)
+    await route.fulfill({ json: { data: { todayOutfitRecommendation: {
+      date: variables.input.date, season: variables.input.season, ready: true, combinationCount: 1,
+      conversationScope: scopes[index], items: mockApi.wardrobeItems, headline: '셔츠와 팬츠',
+      summary: ['데이트에는 셔츠를 입어 보세요.', '많이 걷는 데이트라면 운동화가 편해요.', '편하게 입을 땐 셔츠를 열어 입어 보세요.', '밝은 상의를 골랐어요.'][index],
+      reasons: [], profileSummary: [], style: null, source: 'ai', model: 'fixture', alternatives: [], colorSchemeApplied: false,
+    } } } })
+  })
+  await page.goto('/#/plan')
+  await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+  for (const [index, message] of messages.entries()) {
+    const field = sheet.getByRole('textbox', { name: '코디 요청' })
+    await field.fill(message)
+    await field.press('Enter')
+    const approve = sheet.getByRole('button', { name: '추천받기', exact: true })
+    await expect(approve).toBeVisible()
+    expect(requests).toHaveLength(index)
+    await approve.click()
+    await expect(sheet.getByText(['추천 코디 1개', '이어서 추천한 코디 1개', '새 코디 1개', '이어서 추천한 코디 1개'][index], { exact: true })).toBeVisible()
+    if (index === 2) await page.screenshot({ path: testInfo.outputPath('fresh.png'), animations: 'disabled' })
+  }
+  expect(requests[1]).toMatchObject({ occasion: 'date', conversation: messages.slice(0, 2) })
+  expect(requests[2]).toMatchObject({ occasion: 'casual', conversation: messages.slice(0, 3) })
+  expect(requests[3]).toMatchObject({ occasion: 'casual', conversation: messages.slice(2) })
+  await expect(sheet.getByText(messages[0], { exact: true })).toHaveCount(1)
+})

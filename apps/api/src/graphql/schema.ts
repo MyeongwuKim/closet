@@ -524,6 +524,7 @@ export const typeDefs = `#graphql
   }
 
   type TodayOutfitRecommendation {
+    conversationScope: String
     alternatives: [TodayOutfitRecommendation!]
     combinationCount: Int!
     previousDayRepeatOnly: Boolean
