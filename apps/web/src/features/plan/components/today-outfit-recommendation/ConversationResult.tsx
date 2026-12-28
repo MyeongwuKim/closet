@@ -67,6 +67,8 @@ export function ConversationResult({ turn, selection, choices, disabled, onChoic
         <button className={actionClass} onClick={() => send('좀 더 밝게')}>더 밝게</button>
       </div>
     </div>
-    <ConversationComposer onSend={send} disabled={disabled} placeholder="바꾸고 싶은 부분을 알려주세요" />
+    <div className="order-last shrink-0 pt-1">
+      <ConversationComposer onSend={send} disabled={disabled} placeholder="바꾸고 싶은 부분을 알려주세요" />
+    </div>
   </>
 }

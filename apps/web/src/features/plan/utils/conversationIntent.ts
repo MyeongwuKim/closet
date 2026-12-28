@@ -17,6 +17,9 @@ export interface ConversationIntent {
   garments: ConversationGarment[]
   excludedItemIds: string[]
   colorScheme?: TodayOutfitColorScheme
+  preferredColor?: string
+  /** null이면 이전 요청의 분위기를 해제한다. */
+  mood?: 'masculine' | null
   occasion?: 'casual' | 'work' | 'weekend'
   brightness?: 'lighter' | 'darker'
   season?: Season
@@ -127,6 +130,14 @@ export function parseConversationIntent(text: string, items: WardrobeItem[]): Co
     return intent
   }
 
+  // ‘검정색으로’는 ‘검정 코트’와 달리 옷의 종류나 특정 상품을 고정하지 않는다.
+  const colors = garments.filter(garment => garment.category === null)
+  if (colors.length === 1) {
+    intent.preferredColor = colors[0].label
+    garments.splice(garments.indexOf(colors[0]), 1)
+  }
+  const mood = rest.match(/(?:남성적|남자답|남자다운|매니시|매니쉬|매스큘린|머스큘린|masculine|mannish)(?:인|한|게)?(?:느낌|스타일|분위기|룩)?(?:은|는|을|를)?(말고|빼고|제외|빼줘|없이)?/)
+  if (mood) intent.mood = mood[1] ? null : 'masculine'
   if (/무채색|모노톤|흑백/.test(rest)) intent.colorScheme = 'achromatic'
   else if (rest.includes('톤온톤')) intent.colorScheme = 'tone-on-tone'
   else if (rest.includes('톤인톤')) intent.colorScheme = 'tone-in-tone'
@@ -143,7 +154,7 @@ export function parseConversationIntent(text: string, items: WardrobeItem[]): Co
 
   if (garments.length && /바꿔|바꾸|교체|말고|대신|다른/.test(rest)) intent.action = 'replace'
   else if (garments.length && /유지|고정|그대로/.test(rest)) intent.action = 'keep'
-  else if (garments.length || excludedItemIds.length || intent.colorScheme || intent.occasion || intent.brightness || intent.season ||
+  else if (garments.length || excludedItemIds.length || intent.preferredColor || intent.mood !== undefined || intent.colorScheme || intent.occasion || intent.brightness || intent.season ||
     /코디추천|추천해|코디해|골라줘|뭐입|날씨에맞|날씨로추천|다시추천|다른코디/.test(rest)) intent.action = 'recommend'
   return intent
 }

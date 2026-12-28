@@ -2,6 +2,7 @@ import type { Season, TodayOutfitRecommendation, WardrobeItem, WeatherSnapshot }
 import { isWardrobeRecommendationPaused } from '@closet/types/wardrobe-preferences'
 import { wardrobeItemHasCategory } from '../../closet/utils/wardrobeCategories'
 import type { ConversationFilters } from '../api/todayOutfitQueries'
+import { matchRequest } from '../components/today-outfit-recommendation/matchRequest'
 import { getSeasonForDate } from '../components/today-outfit-recommendation/recommendationFlow'
 import { getColorSchemeLabel, type ColorScheme } from '../data/colorSchemes'
 import { getKoreaPlannerTomorrow } from './plannerWear'
@@ -11,6 +12,7 @@ export interface OutfitRequest {
   message: string
   date: string
   explicitSeason?: Season
+  preferredColor?: string
   /** 다음 요청에도 유지할 명시 조건. 이번 한 벌만 교체하려고 임시 고정한 옷과 구분한다. */
   anchors: string[]
   season: Season
@@ -35,6 +37,16 @@ type Plan =
   | { kind: 'notice'; note: string; suggestions?: WardrobeItem[] }
 
 const occasionNames = { work: '출근룩', casual: '캐주얼', weekend: '주말' }
+
+// 신발과 소품만 지정한 색인 코디는 제외한다. 계절이나 보류 설정이 달라지면 다시 찾는다.
+function colorMatches(color: string, items: WardrobeItem[], date: string, excluded: string[]) {
+  return matchRequest(color, items).filter(item => item.category !== 'shoes' && item.category !== 'accessory' &&
+    !isWardrobeRecommendationPaused(item, date) && !excluded.includes(item.id))
+}
+
+function colorIds(matches: WardrobeItem[], season: Season) {
+  return [...new Set(matches.filter(item => item.seasons.includes(season)).map(item => item.id))].slice(0, 200)
+}
 
 /** 같은 코디 안에서 지정한 옷만 바뀐 경우에만 무료 교체로 표시한다. */
 function alternativeIndex(selection: OutfitSelection, replace: WardrobeItem[], wanted: string[]) {
@@ -89,31 +101,40 @@ export function planConversation(
     return { kind: 'notice', note: '“' + garment.label + '”에 맞는 옷이 없어요. 다른 옷으로 찾아볼까요?',
       suggestions: pool(garment.alternativeIds).slice(0, 3) }
   }
+  // ‘검정 말고’처럼 이전 색 후보를 전부 제외한 요청에는 그 색을 다시 요구하지 않는다.
+  const clearColor = previous?.filters.preferredColorItemIds?.every(id => intent.excludedItemIds.includes(id))
+  const preferredColor = intent.preferredColor ?? (clearColor ? undefined : previous?.preferredColor)
+  const matches = preferredColor ? colorMatches(preferredColor, available, targetDate, excludedItemIds) : undefined
+  if (matches && !matches.length) return notice('“' + preferredColor + '”에 맞는 옷이 없어요. 다른 색으로 찾아볼까요?')
+  const changedStyle = intent.mood !== undefined || intent.preferredColor || intent.occasion || intent.brightness || intent.colorScheme || intent.season
   let pins = previous?.pinned ?? []
   if (action === 'keep' && last) {
     const fixed = targets.filter(item => garments.some(g => g.itemIds.includes(item.id)))
     if (!fixed.length) return notice('지금 코디에 고정할 옷이 없어요.')
     pins = [...new Set([...pins, ...fixed.map(item => item.id)])]
-    if (!intent.occasion && !intent.brightness && !intent.colorScheme) {
+    if (!changedStyle) {
       return { kind: 'choice', index: last.index, pinned: pins,
         note: fixed.map(item => item.name).join(', ') + ' 고정 · 다음 추천에도 포함할게요.' }
     }
   }
   if (targets.some(item => pins.includes(item.id) && (action === 'replace' || !garments.some(g => g.itemIds.includes(item.id))))) return notice('고정한 옷이에요. 고정을 풀고 다시 요청해 주세요.')
-  if (last && targetDate === last.request.date && replace.length === 1 && garments.length === 1 && !intent.occasion && !intent.colorScheme && !intent.brightness && !intent.season) {
+  if (last && targetDate === last.request.date && replace.length === 1 && garments.length === 1 && !changedStyle) {
     const index = alternativeIndex(last, replace, garments[0].itemIds)
     if (index >= 0 && last.choices[index].items.every(item => byId.has(item.id) && !excludedItemIds.includes(item.id))) return { kind: 'choice', index, note: '기존 추천에서 바꿨어요. 사용권은 그대로예요.' }
   }
   const scheme = intent.colorScheme ?? previous?.scheme ?? 'auto'
+  const mood = intent.mood === null ? undefined : intent.mood ?? previous?.filters.mood
   const occasion = intent.occasion ?? previous?.filters.occasion
   const brightness = intent.brightness ?? previous?.filters.brightness
   const fixed = replace.length ? current.filter(item => !replace.includes(item)).map(item => item.id)
     : (previous?.anchors ?? []).filter(id => !targets.some(item => item.id === id))
   const seasons = intent.season ? [intent.season] : [...new Set([
     previous?.season ?? (weather?.date === targetDate ? weather.recommendedSeason : getSeasonForDate(targetDate)),
+    ...(matches?.flatMap(item => item.seasons) ?? []),
     ...candidates.flatMap(list => list.flatMap(item => item.seasons)),
   ])]
-  const season = seasons.find(value => candidates.every(group => group.some(item => item.seasons.includes(value))) &&
+  const season = seasons.find(value => (!matches || matches.some(item => item.seasons.includes(value))) &&
+    candidates.every(group => group.some(item => item.seasons.includes(value))) &&
     [...fixed, ...pins].every(id => byId.get(id)?.seasons.includes(value)))
   if (!season) return notice('같은 계절에 입을 수 있는 조합이 없어요. 다른 옷을 골라 주세요.')
   const options = candidates.map(group => group.filter(item => item.seasons.includes(season)))
@@ -123,13 +144,14 @@ export function planConversation(
   if (requiredItemIds.length > 5 || excludedItemIds.length > 10 || requiredItemIds.some(id => excludedItemIds.includes(id))) {
     return notice('함께 적용하기 어려운 조건이에요. 꼭 입고 싶은 옷부터 알려주세요.')
   }
-  const labels = [...garments.map(g => g.label), scheme !== 'auto' && getColorSchemeLabel(scheme),
+  const labels = [...garments.map(g => g.label), preferredColor, mood && '남성적', scheme !== 'auto' && getColorSchemeLabel(scheme),
     occasion && occasionNames[occasion], brightness && (brightness === 'lighter' ? '더 밝게' : '더 어둡게')].filter((s): s is string => Boolean(s))
   return { kind: 'request', request: {
-    date: targetDate, message, season, explicitSeason: intent.season, scheme, candidates: options, labels, pinned: pins,
+    date: targetDate, message, season, explicitSeason: intent.season, preferredColor, scheme, candidates: options, labels, pinned: pins,
     anchors: replace.length ? (previous?.anchors ?? []).filter(id => !excludedItemIds.includes(id))
       : [...new Set([...selected.map(item => item.id), ...fixed])],
-    filters: { requiredItemIds, excludedItemIds, strictColorScheme: scheme !== 'auto', occasion, brightness },
+    filters: { requiredItemIds, excludedItemIds, strictColorScheme: scheme !== 'auto', occasion, brightness, mood,
+      ...(matches && { preferredColorItemIds: colorIds(matches, season) }) },
   } }
 }
 
@@ -137,5 +159,11 @@ export function planConversation(
 export function applyForecastSeason(request: OutfitRequest, season: Season, items: WardrobeItem[]): OutfitRequest {
   if (request.explicitSeason || request.season === season || !request.filters.requiredItemIds.every(id =>
     items.some(item => item.id === id && item.seasons.includes(season)))) return request
-  return { ...request, season, candidates: request.candidates.map(group => group.filter(item => item.seasons.includes(season))) }
+  let filters = request.filters
+  if (request.preferredColor) {
+    const preferredColorItemIds = colorIds(colorMatches(request.preferredColor, items, request.date, filters.excludedItemIds), season)
+    if (!preferredColorItemIds.length) return request
+    filters = { ...filters, preferredColorItemIds }
+  }
+  return { ...request, season, filters, candidates: request.candidates.map(group => group.filter(item => item.seasons.includes(season))) }
 }

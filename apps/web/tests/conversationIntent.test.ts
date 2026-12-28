@@ -130,3 +130,15 @@ test('거절한 색이나 옷은 대체 제안에서도 제외한다', () => {
   assert.ok(request.garments[0].alternativeIds.length)
   assert.ok(request.garments[0].alternativeIds.every(id => !request.excludedItemIds.includes(id)))
 })
+
+test('색만 지정하면 종류를 정하지 않고 남성적인 분위기를 상황과 독립적으로 읽는다', () => {
+  const request = parse('검정색으로 해서 남성적 코디해줘')
+  assert.equal(request.action, 'recommend')
+  assert.equal(request.preferredColor, '검정색')
+  assert.equal(request.mood, 'masculine')
+  assert.deepEqual(request.garments, [])
+  assert.equal(parse('매니시한 느낌으로').action, 'recommend')
+  assert.equal(parse('매니쉬한 출근룩').mood, 'masculine')
+  assert.equal(parse('매니쉬한 출근룩').occasion, 'work')
+  assert.equal(parse('검정색 코트로 남성적으로').preferredColor, undefined)
+})

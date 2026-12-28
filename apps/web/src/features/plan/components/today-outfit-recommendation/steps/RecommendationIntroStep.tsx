@@ -61,7 +61,7 @@ export function RecommendationIntroStep({
         </div>
         <div className="recommendation-intro__intro self-start rounded-2xl rounded-tl bg-canvas px-4 py-2.5">
           <h3 className="text-base font-semibold">{dayLabel} 뭐 입지?</h3>
-          <p className="mt-0.5 text-sm text-muted">옷장에 있는 옷으로 맞춰 볼게요.</p>
+          <p className="mt-0.5 text-sm text-muted">색이나 분위기만 말해도 돼요.</p>
         </div>
         <div className="recommendation-intro__examples my-auto flex flex-col items-end gap-2">
           <p className="recommendation-intro__hint text-xs text-muted">이렇게 말해 보세요</p>
@@ -89,8 +89,8 @@ export function RecommendationIntroStep({
         </div>
         <PreviewCreditSummary kind="recommendation" />
       </div>
-      <ConversationComposer ref={composer} initialText={initialText} examples={prompts} onSend={onSend} />
       <p className="text-center text-[11px] text-muted">추천받기를 눌러야 사용권이 차감돼요.</p>
+      <ConversationComposer ref={composer} initialText={initialText} examples={prompts} onSend={onSend} />
     </section>
   )
 }

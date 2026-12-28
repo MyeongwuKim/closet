@@ -133,3 +133,49 @@ test('내일 예보를 반영하고 후속 질문에서도 내일 날짜와 명�
   assert.deepEqual(planConversation('입어도 될까?', wardrobe, date, null, last), { kind: 'weather', tomorrow: true })
   assert.deepEqual(planConversation('오늘 입어도 될까?', wardrobe, date, null, last), { kind: 'weather', tomorrow: false })
 })
+
+test('색 중심 요청은 사용 가능한 옷 중 하나 이상을 포함하되 특정 옷을 고정하지 않는다', () => {
+  const items: WardrobeItem[] = [coat, shirt, { ...pants, colorName: '그레이' }, { ...parka, wearAvoidanceReason: 'fit_issue' },
+    { ...knit, archivedAt: date }, { ...slacks, seasons: ['summer'] },
+    item('boots', '부츠', 'shoes', '부츠'), item('bag', '가방', 'accessory', '가방')]
+  const result = planConversation('검정색으로 해서 남성적 코디해줘', items, date)
+  assert.equal(result.kind, 'request')
+  assert.deepEqual(result.request.labels, ['검정색', '남성적'])
+  assert.deepEqual(result.request.filters.requiredItemIds, [])
+  assert.deepEqual(result.request.filters.preferredColorItemIds, ['coat', 'shirt'])
+  assert.equal(result.request.filters.mood, 'masculine')
+  assert.deepEqual(applyForecastSeason(result.request, 'summer', items).filters.preferredColorItemIds, ['slacks'])
+  assert.equal(applyForecastSeason(result.request, 'spring', items).season, 'winter')
+  const last = { request: result.request, index: 0, choices: [choice(coat, shirt, pants)] }
+  const next = planConversation('더 밝게', items, date, null, last)
+  assert.equal(next.kind, 'request')
+  assert.deepEqual(next.request.filters.preferredColorItemIds, ['coat', 'shirt'])
+  assert.equal(next.request.filters.mood, 'masculine')
+  const casual = planConversation('남성적인 느낌 말고 캐주얼하게', items, date, null, last)
+  assert.equal(casual.kind, 'request')
+  assert.equal(casual.request.filters.mood, undefined)
+  assert.equal(casual.request.filters.occasion, 'casual')
+  const changed = planConversation('검정색 말고 더 밝게', items, date, null, last)
+  assert.equal(changed.kind, 'request')
+  assert.equal(changed.request.filters.preferredColorItemIds, undefined)
+  assert.ok(changed.request.filters.excludedItemIds.includes(coat.id))
+  assert.equal(changed.request.filters.brightness, 'lighter')
+  const missing = planConversation('화이트로 매니시하게', items, date)
+  assert.equal(missing.kind, 'notice')
+  assert.match(missing.note, /화이트/)
+})
+
+test('기존 무료 후보가 있어도 분위기를 새로 지정하면 확인을 준비한다', () => {
+  const plan = planConversation('바지만 남성적인 느낌으로 바꿔줘', wardrobe, date, null, selection())
+  assert.equal(plan.kind, 'request')
+  assert.equal(plan.request.filters.mood, 'masculine')
+  assert.ok(!('preferredColorItemIds' in plan.request.filters))
+})
+
+test('같은 색 의류가 많아도 중복 없이 최대 200개만 전달한다', () => {
+  const many = Array.from({ length: 201 }, (_, index) => ({ ...coat, id: 'coat-' + index }))
+  const plan = planConversation('블랙으로', [coat, coat, ...many], date)
+  assert.equal(plan.kind, 'request')
+  assert.equal(plan.request.filters.preferredColorItemIds?.length, 200)
+  assert.equal(new Set(plan.request.filters.preferredColorItemIds).size, 200)
+})

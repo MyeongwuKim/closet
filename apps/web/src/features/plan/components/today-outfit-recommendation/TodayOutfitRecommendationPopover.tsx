@@ -7,6 +7,7 @@ import { trapDialogFocus } from '../../../../lib/dialogFocus'
 import { ClosetItemVisual } from '../../../closet/components/ClosetItemVisual'
 import { useTodayOutfitRecommendationFlow } from '../../hooks/useTodayOutfitRecommendationFlow'
 import { RecommendationHistoryDialog } from './RecommendationHistoryDialog'
+import { ConversationReply } from './ConversationConfirmation'
 import { RecommendationPlannerStatus } from './RecommendationPlannerStatus'
 import { useKeyboardViewport } from '../../../lookbook/hooks/useKeyboardViewport'
 import { RecommendationRequestStep } from './steps/RecommendationRequestStep'
@@ -116,7 +117,9 @@ export function TodayOutfitRecommendationPopover({
     )
   } else if (step === 'request') {
     sheetStage = 'waiting'
-    stepContent = <RecommendationPlannerStatus dayLabel={dayLabel} isError={meQuery.isError || plannerWeekQuery.isError}
+    stepContent = request && !meQuery.isError && !plannerWeekQuery.isError
+      ? <ConversationReply message={request} status="일정을 확인하고 있어요" />
+      : <RecommendationPlannerStatus dayLabel={dayLabel} isError={meQuery.isError || plannerWeekQuery.isError}
       isRetrying={meQuery.isFetching || plannerWeekQuery.isFetching}
       onRetry={() => { void meQuery.refetch(); void plannerWeekQuery.refetch() }} />
   } else if (step === 'intro') {

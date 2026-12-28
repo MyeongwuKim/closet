@@ -37,16 +37,29 @@ export interface OutfitCombination<T extends StyleRuleItem> {
   warmthPenalty: number
 }
 
-/** 대화에서 지정한 옷과 색감은 필수 조건이며 상황과 밝기는 순위에만 반영한다. */
+/** 대화에서 지정한 옷과 색감은 필수 조건이며 상황·분위기·밝기는 순위에만 반영한다. */
 export interface OutfitRequestPreferences {
   requiredItemIds: string[]
+  preferredColorItemIds?: string[]
+  mood?: 'masculine'
   excludedItemIds: string[]
   strictColorScheme: boolean
   occasion?: 'work' | 'casual' | 'weekend'
   brightness?: 'lighter' | 'darker'
 }
 
-/** 상황별 격식 차이와 실제 명도로 우선순위를 보정한다. 신발·소품이 많아도 색상 요청을 대신 충족하지 않는다. */
+// 착용자의 특성과 무관하게 옷에 드러나는 직선적인 핏과 테일러링·워크웨어 요소를 비교한다.
+function getMannishStyleScore(item: StyleRuleItem) {
+  if (item.category === 'shoes' || item.category === 'accessory') return 0
+  const text = (item.name + (item.subcategory ?? '')).toLowerCase().replace(/\s+/g, '')
+  const structured = /테일러|블레이저|슬랙스|옥스퍼드|워크셔츠|워크웨어|워크재킷|워크자켓|트러커|카고|스트레이트|일자핏|straight|blazer|workwear/.test(text)
+  const { silhouette, material } = getFashionAttributes(item)
+  const roomy = silhouette === 'relaxed' || silhouette === 'oversized'
+  const sturdy = material === 'denim' || material === 'leather'
+  return (structured ? 1 : 0) + (roomy ? 0.25 : 0) + (sturdy ? 0.25 : 0)
+}
+
+/** 격식·명도·스타일을 개별 의류 점수에 반영한다. */
 function getRequestScore(item: StyleRuleItem, request: OutfitRequestPreferences) {
   const { occasion, brightness } = request
   const target = occasion === 'work' ? 0.75 : occasion === 'weekend' ? 0.35 : 0.2
@@ -54,7 +67,8 @@ function getRequestScore(item: StyleRuleItem, request: OutfitRequestPreferences)
   const lightness = brightness && item.category !== 'shoes' && item.category !== 'accessory'
     ? getItemLightness(item) : undefined
   const shade = lightness === undefined ? 0 : brightness === 'lighter' ? lightness : 1 - lightness
-  return (formality + shade) * 4
+  const style = request.mood === 'masculine' ? getMannishStyleScore(item) : 0
+  return (formality + shade + style) * 4
 }
 
 const layerRoles = new Set(['base', 'mid', 'outer', 'single', 'unknown'])
@@ -424,6 +438,7 @@ function sortPool<T extends StyleRuleItem>(
   repeatRanks?: ReadonlyMap<string, number>,
   pinned: ReadonlySet<string> = new Set(),
   requestScores?: ReadonlyMap<string, number>,
+  colorMatches?: ReadonlySet<string>,
 ) {
   const baseItem = wardrobeItems.find((item) => item.id === baseItemId)
   const colorScores = new Map<string, number>()
@@ -442,6 +457,7 @@ function sortPool<T extends StyleRuleItem>(
     .sort((left, right) =>
       Number(right.id === baseItemId) - Number(left.id === baseItemId) ||
       Number(pinned.has(right.id)) - Number(pinned.has(left.id)) ||
+      (colorMatches ? Number(colorMatches.has(right.id)) - Number(colorMatches.has(left.id)) : 0) ||
       scores.get(right.id)! - scores.get(left.id)!,
     )
   // 기존 색·궁합 후보 외에 최근에 덜 나온 옷도 남겨 조합별로 비교한다.
@@ -637,12 +653,20 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
     ? items
     : items.filter((item) => isWeatherCompatibleCombination([item], apparentTemperatureC, baseItemId))
   for (const id of pinned) if (!availableItems.some(item => item.id === id)) return []
-  const requestScores = request && (request.occasion || request.brightness)
-    ? new Map(availableItems.map(item => [item.id, getRequestScore(item, request)]))
+  // 색만 지정한 경우 한 벌을 고정하지 않고, 해당 색 의류를 포함한 조합끼리 비교한다.
+  const colorMatches = request?.preferredColorItemIds && new Set(request.preferredColorItemIds)
+  if (colorMatches) {
+    for (const item of availableItems) {
+      if (item.category === 'shoes' || item.category === 'accessory') colorMatches.delete(item.id)
+    }
+    if (!availableItems.some(item => colorMatches.has(item.id))) return []
+  }
+  const requestScores = request && (request.occasion || request.brightness || request.mood || colorMatches)
+    ? new Map(availableItems.map(item => [item.id, getRequestScore(item, request) + (colorMatches?.has(item.id) ? 4 : 0)]))
     : undefined
   // 역할별 후보 수를 제한하기 전에 사용자가 고정한 옷을 앞에 둔다.
   const pool = (options: T[], ranks?: ReadonlyMap<string, number>) =>
-    sortPool(options, availableItems, baseItemId, colorScheme, thermalContext, ranks, pinned, requestScores)
+    sortPool(options, availableItems, baseItemId, colorScheme, thermalContext, ranks, pinned, requestScores, colorMatches)
   const tops = pool(availableItems.filter((item) => {
     const role = getFashionAttributes(item).layerRole
     return includesCategory(item, 'top') && role !== 'outer' && role !== 'mid'
@@ -661,6 +685,7 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
   let warmestRank = Number.POSITIVE_INFINITY
 
   const push = (selectedItems: T[]) => {
+    if (colorMatches && !selectedItems.some(item => colorMatches.has(item.id))) return
     for (const id of pinned) if (!selectedItems.some((item) => item.id === id)) return
     const uniqueItems = [...new Map(selectedItems.map((item) => [item.id, item])).values()]
     if (uniqueItems.length !== selectedItems.length || uniqueItems.length > 5) return

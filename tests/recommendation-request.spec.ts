@@ -67,9 +67,16 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(picked).toHaveAttribute('aria-pressed', 'true')
     expect(requests).toHaveLength(0)
     await page.screenshot({ path: testInfo.outputPath('request.png'), animations: 'disabled' })
+    const message = sheet.getByText('검은색아우터 중심으로 코디좀해주셈!', { exact: true })
+    const messageY = (await message.boundingBox())!.y
+    const inputY = (await input.boundingBox())!.y
     await sheet.getByRole('button', { name: '추천받기', exact: true }).click()
     try {
-      await expect(sheet.getByText('오늘의 조합을 고르고 있어요')).toBeVisible()
+      await expect(message).toBeInViewport({ timeout: 2000 })
+      await expect(sheet.getByRole('status').filter({ hasText: '코디를 고르고 있어요' })).toBeVisible()
+      await expect(input).toBeDisabled()
+      expect((await message.boundingBox())!.y).toBeCloseTo(messageY, 0)
+      expect((await input.boundingBox())!.y).toBeCloseTo(inputY, 0)
       expect.soft((await sheet.boundingBox())!.height).toBeCloseTo(height, 0)
       await page.screenshot({ path: testInfo.outputPath('loading.png'), animations: 'disabled' })
     } finally {
@@ -77,6 +84,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     }
     await sheet.getByRole('button', { name: '코디 2', exact: true }).click()
     await expect(sheet.getByText('니트와 재킷', { exact: true })).toBeVisible()
+    await expect(input).toBeEnabled()
+    expect((await message.boundingBox())!.y).toBeCloseTo(messageY, 0)
+    expect((await input.boundingBox())!.y).toBeCloseTo(inputY, 0)
     expect.soft((await sheet.boundingBox())!.height).toBeCloseTo(height, 0)
     await expect.soft(sheet.getByRole('button', { name: '설명 전체 보기' })).toBeInViewport({ ratio: 1, timeout: 1000 })
     await page.screenshot({ path: testInfo.outputPath('choices.png'), animations: 'disabled' })

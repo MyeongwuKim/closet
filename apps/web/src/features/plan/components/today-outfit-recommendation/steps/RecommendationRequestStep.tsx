@@ -8,7 +8,7 @@ import { getCurrentWeekStart } from '../../../data/weeklyPlan'
 import { getKoreaPlannerTomorrow } from '../../../utils/plannerWear'
 import { applyForecastSeason, planConversation, type OutfitRequest, type OutfitSelection } from '../../../utils/conversationOutfit'
 import { TodayOutfitRecommendationResult } from '../TodayOutfitRecommendationResult'
-import { RequestBubble } from '../ConversationConfirmation'
+import { ConversationReply, RequestBubble } from '../ConversationConfirmation'
 import { ConversationComposer } from './ConversationComposer'
 
 interface RequestProps {
@@ -56,7 +56,7 @@ function WeatherReply({ date, selection }: { date: string; selection?: OutfitSel
 export function RecommendationRequestStep(props: RequestProps) {
   const wardrobe = useWardrobeItemsQuery(true)
   if (wardrobe.isError) return <button className="min-h-11" onClick={() => void wardrobe.refetch()}>옷장 다시 불러오기</button>
-  if (!wardrobe.data) return <p role="status">옷장을 확인하고 있어요.</p>
+  if (!wardrobe.data) return <ConversationReply message={props.text} status="옷장을 확인하고 있어요" />
   return <Conversation {...props} items={wardrobe.data} />
 }
 
@@ -129,7 +129,7 @@ function Conversation({ text, onMessage, date, viewerId, weather, hasScheduledOu
   )
   if (tomorrow && week.isError) return <button className="min-h-11" onClick={() => void week.refetch()}>내일 일정 다시 불러오기</button>
   if (tomorrow && (!week.data || (!turn.selection && !conditions && !forecast.errorMessage))) {
-    return <p role="status">내일 일정과 예보를 확인하고 있어요.</p>
+    return <ConversationReply message={turn.message} status="내일 일정과 예보를 확인하고 있어요" />
   }
   const choose = (id: string) => {
     const group = request.candidates.find(list => list.some(item => item.id === id))

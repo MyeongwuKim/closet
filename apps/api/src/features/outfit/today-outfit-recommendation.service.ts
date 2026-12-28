@@ -52,6 +52,8 @@ import {
 
 export interface TodayOutfitRecommendationInput {
   requiredItemIds?: string[] | null
+  preferredColorItemIds?: string[] | null
+  mood?: string | null
   excludedItemIds?: string[] | null
   occasion?: string | null
   brightness?: string | null
@@ -265,12 +267,14 @@ async function requestOpenAiRecommendation(
       세부종류: item.subcategory,
       색: item.colorDetailName || item.colorName,
       관찰속성: getRecommendationAttributes(item),
+      요청색상일치: request?.preferredColorItemIds?.includes(item.id),
     })
   }
   const candidateIds = candidates.map(({ id }) => id)
   const input = {
     season: seasonLabels[season],
     occasion: request?.occasion,
+    mood: request?.mood,
     brightness: request?.brightness,
     apparentTemperatureC: weather?.apparentTemperatureC,
     precipitationProbability: weather?.precipitationProbability,
@@ -299,6 +303,12 @@ async function requestOpenAiRecommendation(
             role: 'system',
             content: [
               '후보 중 데일리 코디로 가장 자연스러운 완성 조합 하나를 골라 candidateId를 반환하세요.',
+              ...(request?.mood === 'masculine'
+                ? ['매니시한 분위기는 직선적인 실루엣, 테일러링, 워크웨어 디테일을 기준으로 비교하세요. 착용자의 성별은 추정하지 마세요.']
+                : []),
+              ...(request?.preferredColorItemIds
+                ? ['요청색상일치가 참인 의류가 코디의 중심이 되는 후보를 우선하세요.']
+                : []),
               ...(request?.occasion || request?.brightness
                 ? ['명시한 착용 상황(occasion)과 더 밝게 또는 어둡게 입으려는 요청(brightness)을 우선 반영하세요.']
                 : []),
@@ -541,14 +551,18 @@ function parseRequestPreferences(
 ): OutfitRequestPreferences | undefined {
   const required = input.requiredItemIds ?? []
   const excluded = input.excludedItemIds ?? []
+  const mood = input.mood ?? undefined
+  const preferred = input.preferredColorItemIds ?? undefined
   const occasion = input.occasion ?? undefined
   const brightness = input.brightness ?? undefined
   if (!required.length && !excluded.length && !input.strictColorScheme &&
-      occasion === undefined && brightness === undefined) return undefined
+      occasion === undefined && brightness === undefined && !preferred && mood === undefined) return undefined
   const owned = new Set(items.map(item => item.id))
   const invalidIds = (ids: string[], max: number) => ids.length > max || new Set(ids).size !== ids.length ||
     ids.some(id => !owned.has(id))
   if (invalidIds(required, 5) || invalidIds(excluded, 10) ||
+      (preferred && (!preferred.length || invalidIds(preferred, 200))) ||
+      (mood !== undefined && mood !== 'masculine') ||
       new Set([...required, ...(input.baseItemId ? [input.baseItemId] : [])]).size > 5 ||
       excluded.some(id => required.includes(id) || id === input.baseItemId) ||
       (occasion !== undefined && occasion !== 'work' && occasion !== 'weekend' && occasion !== 'casual') ||
@@ -557,6 +571,8 @@ function parseRequestPreferences(
   }
   return {
     requiredItemIds: [...required].sort(),
+    preferredColorItemIds: preferred && [...preferred].sort(),
+    mood,
     excludedItemIds: [...excluded].sort(),
     strictColorScheme: input.strictColorScheme === true,
     occasion,
@@ -680,6 +696,9 @@ export const todayOutfitRecommendationService = {
       } : request?.strictColorScheme && colorScheme !== 'auto' ? {
         headline: `${colorSchemeLabels[colorScheme]} 코디를 찾지 못했어요`,
         summary: `지금 조건에 맞는 ${colorSchemeLabels[colorScheme]} 조합이 없어요. 색감이나 고정한 옷을 바꿔 보세요.`,
+      } : request?.preferredColorItemIds ? {
+        headline: '요청한 색으로 맞출 수 있는 코디가 없어요',
+        summary: '다른 색이나 계절로 바꿔 보세요.',
       } : request?.requiredItemIds.length || request?.excludedItemIds.length ? {
         headline: '선택한 조건에 맞는 코디가 없어요',
         summary: '고정한 옷이나 제외한 옷, 계절을 바꿔 보세요.',

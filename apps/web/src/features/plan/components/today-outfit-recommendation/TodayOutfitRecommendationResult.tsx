@@ -1,5 +1,5 @@
 import { useConversationApproval } from '../../hooks/useConversationApproval'
-import { ConversationConfirmation, type ConversationTurn } from './ConversationConfirmation'
+import { ConversationConfirmation, ConversationReply, type ConversationTurn } from './ConversationConfirmation'
 import { ConversationResult } from './ConversationResult'
 import { AiCreditActionButton } from '../../../lookbook/components/AiCreditActionButton'
 import { PreviewCreditSummary } from '../../../lookbook/components/PreviewCreditSummary'
@@ -124,7 +124,7 @@ export function TodayOutfitRecommendationResult({
   onOpenLookbook,
   onApplied,
 }: TodayOutfitRecommendationResultProps) {
-  const { approval, confirm } = useConversationApproval()
+  const { approval, confirm, accepted } = useConversationApproval()
   const replay = conversation?.selection?.choices[0]
   const dayLabel = recommendationDayLabels[mode]
   const closetItems = useClosetStore((state) => state.items)
@@ -172,14 +172,17 @@ export function TodayOutfitRecommendationResult({
   if (approval && conversation) {
     return <ConversationConfirmation turn={conversation} approval={approval} items={recommendationQuery.wardrobeItems} />
   }
+  if (conversation && recommendationQuery.isLoading) {
+    return <ConversationReply message={conversation.message} status={accepted ? '코디를 고르고 있어요' : '옷장을 확인하고 있어요'} />
+  }
   if (recommendationQuery.isLoading && awaitingCredit) return null
   if (recommendationQuery.isLoading) {
     return <TodayOutfitRecommendationLoading dayLabel={dayLabel} fetching={recommendationQuery.fetchStatus === 'fetching'} />
   }
 
   if (recommendationQuery.isError || !recommendation) {
-    return (
-      <section className="flex h-full flex-col items-center justify-center rounded-2xl border border-line bg-surface p-5 text-center">
+    const failure = (
+      <section className={conversation ? "rounded-2xl bg-canvas p-4" : "flex h-full flex-col items-center justify-center rounded-2xl border border-line bg-surface p-5 text-center"}>
         <p className="text-sm font-black">
           {baseItemId
             ? '이 옷에 맞는 코디를 불러오지 못했어요'
@@ -206,12 +209,13 @@ export function TodayOutfitRecommendationResult({
         </AiCreditActionButton>}
       </section>
     )
+    return conversation ? <ConversationReply message={conversation.message} onSend={conversation.onSend}>{failure}</ConversationReply> : failure
   }
 
   if (!recommendation.ready) {
     const actionClass = 'mt-4 flex w-full items-center justify-center gap-1 rounded-xl bg-ink px-4 py-3 text-sm font-bold text-white'
-    return (
-      <section className="flex h-full flex-col justify-center rounded-2xl border border-line bg-surface p-4">
+    const unavailable = (
+      <section className={conversation ? "rounded-2xl border border-line p-4" : "flex h-full flex-col justify-center rounded-2xl border border-line bg-surface p-4"}>
         <div className="flex items-start gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-sage">
             <Sparkles size={20} />
@@ -245,6 +249,7 @@ export function TodayOutfitRecommendationResult({
         )}
       </section>
     )
+    return conversation ? <ConversationReply message={conversation.message} onSend={conversation.onSend}>{unavailable}</ConversationReply> : unavailable
   }
 
   const look = { items: recommendation.items, name: formatRecommendationHeadline(recommendation.headline), season, style: recommendation.style }
@@ -260,7 +265,7 @@ export function TodayOutfitRecommendationResult({
     <>
       <section
         key={`${recommendation.headline}:${recommendation.items.map((item) => item.id).join(',')}`}
-        className="flex h-full min-h-0 flex-col overflow-hidden bg-surface"
+        className={`flex h-full min-h-0 flex-col overflow-hidden bg-surface ${conversation ? 'pb-[env(safe-area-inset-bottom)]' : ''}`}
         aria-busy={recommendationQuery.isFetching || lookbookOffer.isApplying}
         inert={Boolean(lookbookOffer.draft)}
       >

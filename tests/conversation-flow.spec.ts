@@ -99,3 +99,55 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     expect(JSON.stringify(requests)).not.toContain('패딩')
   })
 }
+
+test('옷을 지정하지 않아도 대화 안에서 검정색과 남성적인 분위기를 확인한 뒤 추천한다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const seasons = ['spring', 'summer', 'autumn', 'winter']
+  const top = { ...mockApi.wardrobeItems[0], name: '옥스퍼드 셔츠', colorName: '화이트', seasons }
+  const pants = { ...mockApi.wardrobeItems[1], name: '스트레이트 슬랙스', colorName: '블랙', colorHex: '#151515', seasons }
+  const coat = createWardrobeItem({ id: 'coat', category: 'outer', name: '테일러드 재킷', colorName: '블랙', colorHex: '#191919', seasons })
+  mockApi.wardrobeItems = [top, pants, coat]
+  const requests: unknown[] = []
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await page.goto('/#/plan')
+  await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+  const input = sheet.getByRole('textbox', { name: '코디 요청' })
+  await expect(input).toBeVisible()
+  await input.click({ trial: true })
+  const inputY = (await input.boundingBox())!.y
+  await page.route('**/graphql', async route => {
+    const { query, variables } = route.request().postDataJSON()
+    if (query.includes('query PreviewCredits')) await gate
+    if (!query.includes('query TodayOutfitRecommendation')) return route.fallback()
+    const { input } = variables
+    requests.push(input)
+    await route.fulfill({ json: { data: { todayOutfitRecommendation: {
+      date: input.date, season: input.season, ready: true, combinationCount: 1, headline: '검정 재킷과 슬랙스',
+      summary: '재킷의 어깨선과 일자로 떨어지는 바지선이 이어져요.', items: [top, pants, coat],
+      reasons: [], profileSummary: [], style: null, source: 'ai', model: 'fixture', alternatives: [], colorSchemeApplied: false,
+    } } } })
+  })
+  const text = '검정색으로 해서 남성적 코디해줘'
+  await input.fill(text)
+  await input.press('Enter')
+  try {
+    await expect(sheet.getByText(text)).toBeVisible()
+    await expect(input).toBeDisabled()
+    expect((await input.boundingBox())!.y).toBeCloseTo(inputY, 0)
+    await page.screenshot({ path: testInfo.outputPath('pending.png') })
+  } finally {
+    release()
+  }
+  await expect(sheet.getByRole('heading', { name: /검정색 · 남성적/ })).toBeVisible()
+  await expect(sheet.getByText(/직선적인 핏/)).toBeVisible()
+  expect(requests).toHaveLength(0)
+  await page.screenshot({ path: testInfo.outputPath('mood.png') })
+  await sheet.getByRole('button', { name: '추천받기', exact: true }).click()
+  await expect(sheet.getByRole('heading', { name: '검정 재킷과 슬랙스' })).toBeVisible()
+  expect(requests).toEqual([expect.objectContaining({
+    mood: 'masculine', requiredItemIds: [], preferredColorItemIds: expect.arrayContaining([coat.id, pants.id]),
+  })])
+  await page.screenshot({ path: testInfo.outputPath('styled.png') })
+})
