@@ -13,7 +13,7 @@ import { requestAiJson } from '../../lib/ai/ai-http.js'
  * 선호 스타일·핏을 읽지 않고 기준 옷·계절·기온을 유지하면서 색감에 맞는 조합을 만든 뒤 AI가 전체 착장의 스타일을 비교한다.
  * 실제 착용일 평균 기온과 비슷한 예보가 있으면 체감 이력으로 보온성 순위를 보정한다.
  * 전날 플래너·추천 기록의 핵심 조합은 제외하고 조건이 맞는 범위에서 최근 신발의 반복도 줄인다.
- * 색감에 맞는 조합이 없으면 일반 추천으로 돌아가고 colorSchemeApplied로 그 결과를 구분한다.
+ * 대화에서 고정한 옷과 필수 색감은 조합 단계에서 지킨다. 일반 추천은 지정한 색감이 없으면 기본 배색을 허용한다.
  * AI는 후보 번호만 반환하고, 서버는 선택된 옷과 계산된 근거로 결과를 만든다.
  * AI 선택에 실패하면 서버 순위와 날씨 맥락을 포함한 결과를 반환한다.
  * 완성할 조합이 없으면 ready=false와 부족한 구성 설명을 반환한다.
@@ -47,9 +47,15 @@ import {
   getOutfitReuseRank,
   preferWarmthFits,
   type OutfitCombination,
+  type OutfitRequestPreferences,
 } from './outfit-style-rules.js'
 
-interface TodayOutfitRecommendationInput {
+export interface TodayOutfitRecommendationInput {
+  requiredItemIds?: string[] | null
+  excludedItemIds?: string[] | null
+  occasion?: string | null
+  brightness?: string | null
+  strictColorScheme?: boolean | null
   includeAlternatives?: boolean | null
   date: string
   season: Season
@@ -240,6 +246,7 @@ async function requestOpenAiRecommendation(
   season: Season,
   weather: WeatherSnapshot | null | undefined,
   thermalContextRevision?: string,
+  request?: OutfitRequestPreferences,
 ) {
   const apiKey = process.env.OPENAI_API_KEY?.trim()
   if (!apiKey) return null
@@ -263,6 +270,8 @@ async function requestOpenAiRecommendation(
   const candidateIds = candidates.map(({ id }) => id)
   const input = {
     season: seasonLabels[season],
+    occasion: request?.occasion,
+    brightness: request?.brightness,
     apparentTemperatureC: weather?.apparentTemperatureC,
     precipitationProbability: weather?.precipitationProbability,
     baseItemNumber: baseItem ? itemNumbers.get(baseItem.id) : undefined,
@@ -290,6 +299,9 @@ async function requestOpenAiRecommendation(
             role: 'system',
             content: [
               '후보 중 데일리 코디로 가장 자연스러운 완성 조합 하나를 골라 candidateId를 반환하세요.',
+              ...(request?.occasion || request?.brightness
+                ? ['명시한 착용 상황(occasion)과 더 밝게 또는 어둡게 입으려는 요청(brightness)을 우선 반영하세요.']
+                : []),
               '서버가 선별한 구성에서 기준 옷이 있으면 그 옷을 중심으로 관찰된 소재와 핏, 겹쳐 입었을 때의 실루엣, 신발까지 포함한 격식과 배색의 조화를 비교하세요.',
               '색이 비슷하다는 이유만으로 스타일이 충돌하는 조합을 고르지 마세요. 예를 들어 후드와 플리스 조거를 함께 입은 조합에 구두까지 붙이면 단정한 코트 중심 데일리 코디로서는 우선순위를 낮추세요.',
               '무채색이라는 이유만으로 우선하지 말고 유채색도 실제 명도·채도와 배색이 자연스러운지 비교하세요. 다양성을 위해 어색한 배색을 고르지 마세요.',
@@ -522,6 +534,46 @@ function normalizeWeatherSnapshot(
   }
 }
 
+/** 원문 대신 구조화된 조건만 받는다. 고정과 제외는 소유권을 확인한 옷으로 제한하고 입력 순서 차이는 제거한다. */
+function parseRequestPreferences(
+  input: TodayOutfitRecommendationInput,
+  items: WardrobeItemWithImages[],
+): OutfitRequestPreferences | undefined {
+  const required = input.requiredItemIds ?? []
+  const excluded = input.excludedItemIds ?? []
+  const occasion = input.occasion ?? undefined
+  const brightness = input.brightness ?? undefined
+  if (!required.length && !excluded.length && !input.strictColorScheme &&
+      occasion === undefined && brightness === undefined) return undefined
+  const owned = new Set(items.map(item => item.id))
+  const invalidIds = (ids: string[], max: number) => ids.length > max || new Set(ids).size !== ids.length ||
+    ids.some(id => !owned.has(id))
+  if (invalidIds(required, 5) || invalidIds(excluded, 10) ||
+      new Set([...required, ...(input.baseItemId ? [input.baseItemId] : [])]).size > 5 ||
+      excluded.some(id => required.includes(id) || id === input.baseItemId) ||
+      (occasion !== undefined && occasion !== 'work' && occasion !== 'weekend' && occasion !== 'casual') ||
+      (brightness !== undefined && brightness !== 'lighter' && brightness !== 'darker')) {
+    throw new ServiceError('고정할 옷과 제외할 옷, 요청 조건을 다시 확인해 주세요.', 'INVALID_OUTFIT_RECOMMENDATION')
+  }
+  return {
+    requiredItemIds: [...required].sort(),
+    excludedItemIds: [...excluded].sort(),
+    strictColorScheme: input.strictColorScheme === true,
+    occasion,
+    brightness,
+  }
+}
+
+/** 무료 하의 교체용으로 신발·소품을 포함해 하의 한 벌만 다른 완성 코디를 찾는다. */
+function changesOnlyBottom(selected: TodayOutfitCombination, candidate: TodayOutfitCombination) {
+  if (selected.items.length !== candidate.items.length) return false
+  const bottom = selected.items.find(item => item.category === 'bottom')
+  if (!bottom) return false
+  const keep = selected.items.filter(item => item !== bottom)
+  return keep.every(item => candidate.items.includes(item)) &&
+    candidate.items.some(item => !selected.items.includes(item) && item.category === 'bottom')
+}
+
 export const todayOutfitRecommendationService = {
   async recommend(userId: string, input: TodayOutfitRecommendationInput) {
     parseDateOnly(input.date, '추천 날짜')
@@ -539,10 +591,12 @@ export const todayOutfitRecommendationService = {
     const wardrobeItems = await wardrobeRepository.findMany(userId, {})
     const classifiedItems = wardrobeItems.filter(
       (item): item is WardrobeItemWithImages =>
+        item.userId === userId && !item.archivedAt &&
         item.classificationStatus === 'classified' &&
         Boolean(item.category) &&
         item.category !== 'other',
     )
+    const request = parseRequestPreferences(input, classifiedItems)
     const baseItemId = input.baseItemId ?? undefined
     const baseItem = classifiedItems.find(
       (item) => item.id === baseItemId && item.userId === userId && !item.archivedAt,
@@ -554,11 +608,11 @@ export const todayOutfitRecommendationService = {
       )
     }
     const seasonalItems = classifiedItems.filter((item) =>
-      isSeasonSuitable(item, season) && (item.id === baseItemId || !isWardrobeRecommendationPaused(item, input.date)),
+      !request?.excludedItemIds.includes(item.id) && isSeasonSuitable(item, season) && (item.id === baseItemId || !isWardrobeRecommendationPaused(item, input.date)),
     )
     const recommendationItems = excludeOuterItems(
       seasonalItems,
-      (input.excludedOuterItemIds ?? []).slice(0, 10),
+      (input.excludedOuterItemIds ?? []).slice(0, 10).filter(id => !request?.requiredItemIds.includes(id)),
       baseItemId,
     )
     const indexOutfits = (outfits: string[][] | null | undefined) => new Map(
@@ -599,6 +653,7 @@ export const todayOutfitRecommendationService = {
       thermalContext ?? undefined,
       excluded,
       repeats,
+      request,
     )
     const combinations = buildCombinations(new Set([...previousDayOutfitKeys, ...seenOutfits.keys()]))
     const hasRequestedColor = (results: TodayOutfitCombination[]) =>
@@ -622,6 +677,12 @@ export const todayOutfitRecommendationService = {
         previousDayRepeatOnly: true,
         headline: '전날과 다른 코디를 찾지 못했어요',
         summary: '현재 조건에서 전날과 다른 조합이 없어요. 색감이나 기준 옷을 바꿔보세요.',
+      } : request?.strictColorScheme && colorScheme !== 'auto' ? {
+        headline: `${colorSchemeLabels[colorScheme]} 코디를 찾지 못했어요`,
+        summary: `지금 조건에 맞는 ${colorSchemeLabels[colorScheme]} 조합이 없어요. 색감이나 고정한 옷을 바꿔 보세요.`,
+      } : request?.requiredItemIds.length || request?.excludedItemIds.length ? {
+        headline: '선택한 조건에 맞는 코디가 없어요',
+        summary: '고정한 옷이나 제외한 옷, 계절을 바꿔 보세요.',
       } : {}) }
     }
 
@@ -637,13 +698,14 @@ export const todayOutfitRecommendationService = {
       ...getOpenAiRequestConfig(), colorRulesVersion: COLOR_RULES_VERSION, thermalContextRevision: thermalContext?.revision,
       date: input.date, season, colorScheme, variation, baseItemId, weather,
       ...(input.includeAlternatives ? { includeAlternatives: true } : {}),
+      ...(request ? { request } : {}),
       candidates: candidates.map(({ id, items }) => ({
         id,
         items: items.map(({ id: itemId, updatedAt }) => ({ id: itemId, updatedAt })),
       })),
     }, async () => {
       try {
-        const selection = await requestOpenAiRecommendation(userId, candidates, baseItem, season, weather, thermalContext?.revision)
+        const selection = await requestOpenAiRecommendation(userId, candidates, baseItem, season, weather, thermalContext?.revision, request)
         // API 키가 없는 환경은 기존처럼 기본 조합을 결과로 저장한다.
         return selection ?? { candidateId: candidates[0]!.id, model: null }
       } catch (error) {
@@ -693,7 +755,9 @@ export const todayOutfitRecommendationService = {
     // 한 번의 추천 안에서 신발·액세서리만 바뀐 조합은 건너뛴다.
     const used = new Set([getCoreCombinationKey(selectedCombination.items)])
     const alternatives: typeof primary[] = []
-    for (const candidate of [...candidates, ...suitable]) {
+    const bottomSwap = suitable.find(candidate => changesOnlyBottom(selectedCombination, candidate))
+    const ordered = bottomSwap ? [bottomSwap, ...candidates, ...suitable] : [...candidates, ...suitable]
+    for (const candidate of ordered) {
       const key = getCoreCombinationKey(candidate.items)
       if (used.has(key)) continue
       used.add(key)

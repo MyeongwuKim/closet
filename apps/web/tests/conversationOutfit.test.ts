@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import type { ClothingCategory, TodayOutfitRecommendation, WardrobeItem } from '@closet/types'
+import { applyForecastSeason, planConversation, type OutfitSelection } from '../src/features/plan/utils/conversationOutfit'
+
+const date = '2026-12-28'
+
+function item(id: string, name: string, category: ClothingCategory, subcategory: string): WardrobeItem {
+  return {
+    id, name, category, subcategory, additionalCategories: [], classificationStatus: 'classified',
+    colorName: '블랙', colorHex: '#111111', createdAt: date, seasons: ['winter'], tags: [], wearCount: 0,
+  }
+}
+const coat = item('coat', '더플코트', 'outer', '코트')
+const parka = item('parka', '다운 점퍼', 'outer', '패딩')
+const knit = item('knit', '울 풀오버', 'top', '니트')
+const shirt = item('shirt', '옥스퍼드 셔츠', 'top', '셔츠')
+const pants = item('pants', '코듀로이 팬츠', 'bottom', '와이드 팬츠')
+const slacks = item('slacks', '세미와이드 슬랙스', 'bottom', '슬랙스')
+const wardrobe = [coat, parka, knit, shirt, pants, slacks]
+
+function choice(...items: WardrobeItem[]): TodayOutfitRecommendation {
+  return {
+    date, items, ready: true, season: 'winter', headline: '겨울 코디', summary: '설명', style: null,
+    reasons: [], profileSummary: [], model: 'fixture', source: 'fallback', colorSchemeApplied: true,
+  }
+}
+
+function selection(): OutfitSelection {
+  const plan = planConversation('검은 아우터로 무채색 코디해 줘', wardrobe, date)
+  assert.equal(plan.kind, 'request')
+  return {
+    request: plan.request, index: 0,
+    choices: [choice(coat, knit, pants), choice(coat, shirt, slacks), choice(coat, knit, slacks)],
+  }
+}
+
+test('검은 아우터 후보에서 직접 고른 옷과 무채색 조건을 새 추천에 전달한다', () => {
+  const plan = planConversation('검은색 아우터로 해서 무채색 코디할래', wardrobe, date, null, undefined, parka.id)
+  assert.equal(plan.kind, 'request')
+  assert.equal(plan.request.scheme, 'achromatic')
+  assert.equal(plan.request.filters.strictColorScheme, true)
+  assert.deepEqual(plan.request.filters.requiredItemIds, [parka.id])
+  assert.deepEqual(plan.request.candidates[0].map(item => item.id), [coat.id, parka.id])
+})
+
+test('기존 후보에서 바지만 바뀌고 나머지가 같은 조합은 무료로 연다', () => {
+  const last = selection()
+  const plan = planConversation('바지만 바꿔줘', wardrobe, date, null, last)
+  assert.equal(plan.kind, 'choice')
+  assert.equal(plan.index, 2)
+  assert.equal(last.index, 0)
+})
+
+test('상의까지 바뀐 후보밖에 없으면 이전 바지를 제외하고 나머지를 고정해 새 추천을 준비한다', () => {
+  const last = selection()
+  last.choices.pop()
+  const plan = planConversation('바지만 바꿔줘', wardrobe, date, null, last)
+  assert.equal(plan.kind, 'request')
+  assert.deepEqual(new Set(plan.request.filters.requiredItemIds), new Set([coat.id, knit.id, slacks.id]))
+  assert.deepEqual(plan.request.filters.excludedItemIds, [pants.id])
+  assert.equal(plan.request.scheme, last.request.scheme)
+})
+
+test('기존 후보가 있어도 밝기와 스타일 조건을 바꾸면 새로운 추천을 준비한다', () => {
+  const last = selection()
+  const plan = planConversation('바지만 좀 더 밝게 바꿔줘. 캐주얼하게', wardrobe, date, null, last)
+  assert.equal(plan.kind, 'request')
+  assert.equal(plan.request.filters.occasion, 'casual')
+  assert.equal(plan.request.filters.brightness, 'lighter')
+  assert.equal(plan.request.scheme, 'achromatic')
+  assert.deepEqual(plan.request.filters.excludedItemIds, [pants.id])
+})
+
+test('니트와 바지 고정은 무료이며 코트를 패딩으로 바꿔도 고정한 두 벌은 유지한다', () => {
+  const last = selection()
+  const fixed = planConversation('니트랑 바지는 유지해 줘', wardrobe, date, null, last)
+  assert.equal(fixed.kind, 'choice')
+  assert.deepEqual(new Set(fixed.pinned), new Set([knit.id, pants.id]))
+  last.request.pinned = fixed.pinned!
+  assert.equal(planConversation('바지만 바꿔줘', wardrobe, date, null, last).kind, 'notice')
+  const plan = planConversation('코트 말고 패딩으로', wardrobe, date, null, last)
+  assert.equal(plan.kind, 'request')
+  assert.deepEqual(new Set(plan.request.filters.requiredItemIds), new Set([knit.id, pants.id, parka.id]))
+  assert.deepEqual(plan.request.filters.excludedItemIds, [coat.id])
+})
+
+test('코디 번호·직전 조합 복원과 내일 날씨 질문은 새 추천을 준비하지 않는다', () => {
+  const last = selection()
+  const restored = planConversation('아까 두 번째가 더 나아', wardrobe, date, null, last)
+  assert.equal(restored.kind, 'choice')
+  assert.equal(restored.index, 1)
+  assert.equal(planConversation('4번 보여줘', wardrobe, date, null, last).kind, 'notice')
+  assert.equal(planConversation('이전 바지로 복원', wardrobe, date, null, last).kind, 'previous')
+  assert.deepEqual(planConversation('내일 입기엔 추울까?', wardrobe, date, null, last), { kind: 'weather', tomorrow: true })
+})
+
+test('추천 보류 중인 옷을 후보와 대안에서 빼고 일시 보류는 재개일부터 다시 허용한다', () => {
+  const items: WardrobeItem[] = [
+    { ...coat, wearAvoidanceReason: 'temporarily_unused', recommendationResumeOn: '2026-12-29' },
+    { ...parka, wearAvoidanceReason: 'fit_issue' }, knit, pants,
+  ]
+  const missing = planConversation('검은 코트 추천해줘', items, date)
+  assert.equal(missing.kind, 'notice')
+  assert.deepEqual(missing.suggestions, [])
+  const resumed = planConversation('검은 아우터로 추천', items, '2026-12-29')
+  assert.equal(resumed.kind, 'request')
+  assert.deepEqual(resumed.request.candidates[0].map(item => item.id), [coat.id])
+})
+
+test('추천 후 하의 후보가 보류되면 이전 조합에서 그 옷을 다시 꺼내지 않는다', () => {
+  const items: WardrobeItem[] = [...wardrobe.filter(item => item.id !== slacks.id),
+    { ...slacks, wearAvoidanceReason: 'fit_issue' }, item('other', '치노 팬츠', 'bottom', '치노 팬츠')]
+  const plan = planConversation('바지만 바꿔줘', items, date, null, selection())
+  assert.equal(plan.kind, 'request')
+  assert.ok(plan.request.filters.requiredItemIds.includes('other'))
+  assert.ok(!plan.request.filters.requiredItemIds.includes(slacks.id))
+})
+
+test('교체하지 않을 상의가 보류되면 그 옷이 든 기존 코디로 자동 교체하지 않는다', () => {
+  const items: WardrobeItem[] = wardrobe.map(item => item.id === knit.id ? { ...item, wearAvoidanceReason: 'fit_issue' } : item)
+  assert.equal(planConversation('바지만 바꿔줘', items, date, null, selection()).kind, 'notice')
+})
+
+test('내일 예보를 반영하고 후속 질문에서도 내일 날짜와 명시한 계절·옷을 지킨다', () => {
+  const plan = planConversation('내일 출근룩 추천해 줘', wardrobe, date)
+  assert.equal(plan.kind, 'request')
+  const request = applyForecastSeason(plan.request, 'autumn', wardrobe)
+  assert.equal(request.season, 'autumn')
+  assert.equal(applyForecastSeason({ ...plan.request, explicitSeason: 'winter' }, 'autumn', wardrobe).season, 'winter')
+  assert.equal(applyForecastSeason(selection().request, 'autumn', wardrobe).season, 'winter')
+  const last = { ...selection(), request }
+  assert.deepEqual(planConversation('입어도 될까?', wardrobe, date, null, last), { kind: 'weather', tomorrow: true })
+  assert.deepEqual(planConversation('오늘 입어도 될까?', wardrobe, date, null, last), { kind: 'weather', tomorrow: false })
+})

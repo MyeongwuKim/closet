@@ -6,11 +6,13 @@
  * 계절·색감·날씨를 포함해 추천을 요청하고 사용자가 확정하면
  * 선택한 아이템과 추천 당시 기온을 플래너에 함께 저장한다.
  */
+import { canReuseWardrobeRecommendation } from '@closet/types/wardrobe-preferences'
 import { useRef, useState } from 'react'
 import { useWardrobeItemsQuery } from '../../closet/api/wardrobeQueries'
 import { getWardrobePreferenceKey } from '../../closet/utils/wardrobePreferences'
 import type {
   OutfitPreview,
+  TodayOutfitRecommendation,
   Season,
   WardrobeItem,
   WeatherSnapshot,
@@ -21,6 +23,7 @@ import type { OutfitWardrobeItem } from '../../lookbook/types'
 import { createOutfitItemInputs } from '../../lookbook/utils/createOutfitLayer'
 import { usePlannerWeekQuery, useSetDirectPlannerEntryMutation } from '../api/plannerQueries'
 import {
+  type ConversationFilters,
   readAllRecentTodayRecommendationHistory,
   useTodayOutfitRecommendationQuery,
 } from '../api/todayOutfitQueries'
@@ -40,6 +43,10 @@ import {
 } from '../utils/todayOutfitRecommendation'
 
 interface UseTodayOutfitRecommendationResultOptions {
+  filters?: ConversationFilters
+  confirmInline?: (balance: number, signal: AbortSignal) => Promise<boolean>
+  replay?: TodayOutfitRecommendation
+  initialChoice?: number
   onCancelCredit: () => void
   viewerId: string
   date: string
@@ -53,6 +60,7 @@ interface UseTodayOutfitRecommendationResultOptions {
 }
 
 export function useTodayOutfitRecommendationResult({
+  filters, confirmInline, replay, initialChoice,
   onCancelCredit,
   viewerId,
   date,
@@ -128,6 +136,7 @@ export function useTodayOutfitRecommendationResult({
     variation,
     excludedOuterItemIds,
     {
+      filters, confirmInline,
       onCancelCredit: () => {
         const previous = previousSelection.current
         if (!previous || refresh?.scope !== scope) return onCancelCredit()
@@ -139,7 +148,7 @@ export function useTodayOutfitRecommendationResult({
       baseItemId,
       weather,
       thermalContext,
-      enabled: isThermalContextReady && hasWardrobeContext && !preferencesChanged && previousDayOutfits !== null,
+      enabled: !replay && isThermalContextReady && hasWardrobeContext && !preferencesChanged && previousDayOutfits !== null,
       previousDayOutfits: previousDayOutfits ?? undefined,
       seenOutfits: uniqueRecommendationOutfits(seenOutfits),
       recentShoeItemIds,
@@ -150,8 +159,9 @@ export function useTodayOutfitRecommendationResult({
   const hasContextError = (requiresThermalContext && thermalQuery.isError) || wardrobeQuery.isError || preferencesChanged || (previousDayOutfits === null && previousWeekQuery.isError)
   const isWaitingForContext = (!hasWardrobeContext || (requiresThermalContext && !isThermalContextReady) || previousDayOutfits === null) && !hasContextError
   // 무료 근거 확인 중에는 이전 추천을 숨기고 기존 화면의 로딩·재시도 표시를 사용한다.
-  const recommendationQuery = {
+  const liveQuery = {
     ...query,
+    wardrobeItems: wardrobeQuery.data ?? [],
     data: !hasContextError && !isWaitingForContext ? query.data : undefined,
     error: preferencesChanged ? new Error('옷장 설정이 바뀌었어요. 다시 추천받아주세요.') : wardrobeQuery.error ?? (previousDayOutfits === null ? previousWeekQuery.error : null) ?? (hasContextError ? thermalQuery.error : query.error),
     isError: hasContextError || (!isWaitingForContext && query.isError),
@@ -177,9 +187,21 @@ export function useTodayOutfitRecommendationResult({
       return query.refetch()
     },
   }
+  // 기존 후보 복원은 같은 키의 새 추천 실패·재시도와 분리하고 현재 옷장에서 유효한 조합만 보여준다.
+  const reusable = replay && wardrobeReady && [replay, ...(replay.alternatives ?? [])].every(result =>
+    result.date === date && canReuseWardrobeRecommendation(result.items, wardrobeQuery.data, date, []))
+  const recommendationQuery = replay ? {
+    ...liveQuery,
+    data: reusable ? replay : undefined,
+    error: wardrobeQuery.error ?? (reusable ? null : new Error('옷장에 없는 옷이나 추천을 보류한 옷이 있어요.')),
+    isLoading: !wardrobeReady && !wardrobeQuery.isError,
+    isError: !reusable,
+    isFetching: wardrobeQuery.isFetching,
+    refetch: () => wardrobeQuery.refetch(),
+  } : liveQuery
   const setDirectPlannerEntry = useSetDirectPlannerEntryMutation()
   // 선택 변경은 이미 받은 조합 사이에서만 이뤄지며 재추천 시 첫 조합으로 돌아간다.
-  const [choiceIndex, selectChoice] = useState(0)
+  const [choiceIndex, selectChoice] = useState(initialChoice ?? 0)
   const primary = recommendationQuery.data
   const choices = primary ? [primary, ...(primary.alternatives ?? [])] : []
   const queriedRecommendation = choices[choiceIndex] ?? primary

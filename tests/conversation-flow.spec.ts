@@ -1,0 +1,101 @@
+import { createWardrobeItem, expect, test } from './support/fixture'
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test(`${viewport.width}px: 요청을 확인한 뒤에만 추천하고 기존 후보 교체·복원·고정은 무료다`, async ({ page, mockApi }, testInfo) => {
+    await page.setViewportSize(viewport)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const seasons = ['spring', 'summer', 'autumn', 'winter']
+    const coat = createWardrobeItem({ id: 'coat', category: 'outer', subcategory: '코트', name: '더플코트', colorName: '블랙', colorHex: '#111111', seasons })
+    const parka = { ...coat, id: 'parka', name: '다운 점퍼', subcategory: '패딩', colorName: '차콜', colorHex: '#444444' }
+    const top = createWardrobeItem({ name: '멜란지 풀오버', subcategory: '니트', colorName: '그레이', colorHex: '#adadad', seasons })
+    const pants = { ...mockApi.wardrobeItems[1], name: '코듀로이 팬츠', seasons }
+    const other = { ...pants, id: 'other', name: '와이드 팬츠', colorName: '블랙', colorHex: '#181818' }
+    mockApi.wardrobeItems = [top, pants, coat, other, parka]
+
+    const requests: Record<string, unknown>[] = []
+    await page.route('**/graphql', async route => {
+      const { query, variables } = route.request().postDataJSON()
+      if (query.includes('query PreviewCredits')) {
+        const totalRemaining = 5 - requests.length
+        return route.fulfill({ json: { data: { previewCredits: {
+          totalRemaining, freeRemaining: totalRemaining, rewardRemaining: 0, capacity: 5,
+          rewardMode: 'test', serverNow: new Date().toISOString(), nextRefillAt: null, pendingRewardSessionId: null,
+        } } } })
+      }
+      if (!query.includes('query TodayOutfitRecommendation')) return route.fallback()
+      const { input } = variables
+      requests.push(input)
+      const primary = {
+        date: input.date, season: input.season, ready: true, headline: '멜란지 니트와 코듀로이', summary: '밝은 니트와 어두운 팬츠가 대비돼요.',
+        items: [top, pants, coat], reasons: [], style: null, colorSchemeApplied: true, model: 'fixture', source: 'ai', profileSummary: [],
+      }
+      const recommendation = requests.length === 1
+        ? { ...primary, combinationCount: 2, alternatives: [{ ...primary, headline: '멜란지 니트와 와이드 팬츠', items: [top, other, coat], source: 'fallback' }] }
+        : { ...primary, combinationCount: 1, headline: '니트와 패딩', items: [top, pants, parka], alternatives: [] }
+      await route.fulfill({ json: { data: { todayOutfitRecommendation: recommendation } } })
+    })
+
+    await page.goto('/#/plan')
+    await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+    const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+    const input = sheet.getByRole('textbox', { name: '코디 요청' })
+    const button = (name: string) => sheet.getByRole('button', { name, exact: true })
+    const send = async (message: string) => {
+      await input.fill(message)
+      await input.press('Enter')
+    }
+    const snap = (name: string) => page.screenshot({ path: testInfo.outputPath(name + '.png'), animations: 'disabled' })
+    const message = '검은색 아우터로 해서 무채색 코디할래'
+    const approve = button('추천받기')
+    await expect(input).toBeVisible()
+    await snap('intro')
+    await send(message)
+    await expect(approve).toBeInViewport({ ratio: 1 })
+    await expect(sheet.getByText('보유 5개 → 사용 후 4개')).toBeVisible()
+    await expect(sheet.getByText(message, { exact: true })).toBeVisible()
+    await snap('confirm')
+    await button('취소').click()
+    await expect(input).toHaveValue(message)
+    expect(requests).toHaveLength(0)
+    await input.press('Enter')
+    await approve.click()
+    await expect(button('코디 1')).toHaveAttribute('aria-pressed', 'true')
+    expect(requests).toEqual([expect.objectContaining({
+      colorScheme: 'achromatic', strictColorScheme: true, requiredItemIds: [coat.id], includeAlternatives: true,
+    })])
+    expect(JSON.stringify(requests)).not.toContain('검은색')
+    await snap('result')
+    await button('바지만 바꿔 줘').click()
+    await expect(button('코디 2')).toHaveAttribute('aria-pressed', 'true')
+    await expect(button('와이드 팬츠 바꾸기')).toBeVisible()
+    await expect(button('더플코트 바꾸기')).toBeVisible()
+    await expect(button('멜란지 풀오버 바꾸기')).toBeVisible()
+    await expect(approve).toHaveCount(0)
+    await expect(sheet.locator('p').filter({ hasText: '바지만 바꿔 줘' })).toBeVisible()
+    await expect(button('이전 코디')).toBeInViewport({ ratio: 1 })
+    await snap('swap')
+    await send('이전 코디로 복원')
+    await expect(button('코디 1')).toHaveAttribute('aria-pressed', 'true')
+    await send('니트랑 바지는 유지해 줘')
+    await expect(button('고정 풀기')).toBeVisible()
+    await expect(button('코디 2')).toBeDisabled()
+    await send('좀 더 밝게')
+    await expect(approve).toBeVisible()
+    await button('취소').click()
+    await expect(button('고정 풀기')).toBeVisible()
+    await send('코트 말고 패딩으로')
+    await button('메시지 수정').click()
+    await expect(input).toHaveValue('코트 말고 패딩으로')
+    await send('코트 말고 패딩으로 바꿔 줘')
+    await expect(approve).toBeVisible()
+    expect(requests).toHaveLength(1)
+    await expect(sheet.getByText('보유 4개 → 사용 후 3개')).toBeVisible()
+    await snap('next')
+    await approve.click()
+    await expect(button('다운 점퍼 바꾸기')).toBeVisible()
+    expect(requests).toHaveLength(2)
+    expect(requests[1]).toMatchObject({ colorScheme: 'achromatic', excludedItemIds: [coat.id] })
+    expect(requests[1].requiredItemIds).toEqual(expect.arrayContaining([top.id, pants.id, parka.id]))
+    expect(JSON.stringify(requests)).not.toContain('패딩')
+  })
+}

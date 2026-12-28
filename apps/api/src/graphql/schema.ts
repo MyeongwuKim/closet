@@ -678,6 +678,11 @@ export const typeDefs = `#graphql
   }
 
   input TodayOutfitRecommendationInput {
+    requiredItemIds: [ID!]
+    excludedItemIds: [ID!]
+    occasion: String
+    brightness: String
+    strictColorScheme: Boolean
     includeAlternatives: Boolean
     date: String!
     season: Season!

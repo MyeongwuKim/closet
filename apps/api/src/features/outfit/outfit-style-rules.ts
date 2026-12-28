@@ -12,7 +12,7 @@ import type {
   ThermalRecommendationContext,
 } from '@closet/types'
 import { garmentWarmth, warmthFit } from './outfit-warmth.js'
-import { createRecentPalettePenalty, getColorHarmonyScore, getColorPaletteKey, getColorSchemeFitScore } from './outfit-color-rules.js'
+import { createRecentPalettePenalty, getColorHarmonyScore, getColorPaletteKey, getColorSchemeFitScore, getItemLightness } from './outfit-color-rules.js'
 
 export { getColorHarmonyScore, getColorSchemeFitScore } from './outfit-color-rules.js'
 
@@ -35,6 +35,26 @@ export interface OutfitCombination<T extends StyleRuleItem> {
   items: T[]
   score: number
   warmthPenalty: number
+}
+
+/** 대화에서 지정한 옷과 색감은 필수 조건이며 상황과 밝기는 순위에만 반영한다. */
+export interface OutfitRequestPreferences {
+  requiredItemIds: string[]
+  excludedItemIds: string[]
+  strictColorScheme: boolean
+  occasion?: 'work' | 'casual' | 'weekend'
+  brightness?: 'lighter' | 'darker'
+}
+
+/** 상황별 격식 차이와 실제 명도로 우선순위를 보정한다. 신발·소품이 많아도 색상 요청을 대신 충족하지 않는다. */
+function getRequestScore(item: StyleRuleItem, request: OutfitRequestPreferences) {
+  const { occasion, brightness } = request
+  const target = occasion === 'work' ? 0.75 : occasion === 'weekend' ? 0.35 : 0.2
+  const formality = occasion ? 1 - Math.abs(getFashionAttributes(item).formality - target) : 0
+  const lightness = brightness && item.category !== 'shoes' && item.category !== 'accessory'
+    ? getItemLightness(item) : undefined
+  const shade = lightness === undefined ? 0 : brightness === 'lighter' ? lightness : 1 - lightness
+  return (formality + shade) * 4
 }
 
 const layerRoles = new Set(['base', 'mid', 'outer', 'single', 'unknown'])
@@ -402,6 +422,8 @@ function sortPool<T extends StyleRuleItem>(
   colorScheme: TodayOutfitColorScheme = 'auto',
   thermalContext?: ThermalRecommendationContext,
   repeatRanks?: ReadonlyMap<string, number>,
+  pinned: ReadonlySet<string> = new Set(),
+  requestScores?: ReadonlyMap<string, number>,
 ) {
   const baseItem = wardrobeItems.find((item) => item.id === baseItemId)
   const colorScores = new Map<string, number>()
@@ -413,11 +435,13 @@ function sortPool<T extends StyleRuleItem>(
       ? partners.reduce((sum, partner) => sum + getColorHarmonyScore(item, partner), 0) / partners.length
       : 0
     colorScores.set(item.id, colorScore)
-    return [item.id, colorScore + getRotationScore(item) + getThermalPreferenceScore([item], thermalContext)]
+    const score = colorScore + getRotationScore(item) + getThermalPreferenceScore([item], thermalContext)
+    return [item.id, score + (requestScores?.get(item.id) ?? 0)]
   }))
   const sorted = [...items]
     .sort((left, right) =>
       Number(right.id === baseItemId) - Number(left.id === baseItemId) ||
+      Number(pinned.has(right.id)) - Number(pinned.has(left.id)) ||
       scores.get(right.id)! - scores.get(left.id)!,
     )
   // 기존 색·궁합 후보 외에 최근에 덜 나온 옷도 남겨 조합별로 비교한다.
@@ -589,7 +613,7 @@ export function getOutfitReuseRank(items: StyleRuleItem[], preferences: OutfitRe
  * baseItemId가 있으면 모든 결과에 포함하며 함께 입을 기본 구성이 없으면 빈 배열을 반환한다.
  * 한파에는 가능한 최고 보온 단계로 제한한 뒤 본 코디를 제외한다.
  * 색감을 만족하는 조합에서 최대 18개를 반환하고, 개인 체감이 있으면 보온성 순위를 보조 보정한다.
- * 만족하는 조합이 없으면 일반 추천으로 돌아가며, 스타일 이름이나 선호 핏으로 옷을 제한하지 않는다.
+ * 대화의 필수 색감은 충족하지 못하면 빈 결과를 반환하며, 그 외 요청은 일반 배색으로 돌아간다.
  */
 export function buildOutfitCombinations<T extends StyleRuleItem>(
   items: T[],
@@ -600,61 +624,44 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
   thermalContext?: ThermalRecommendationContext,
   excludedOutfitKeys?: ReadonlySet<string>,
   repeats?: OutfitRepeatPreferences,
+  request?: OutfitRequestPreferences,
 ) {
   if (baseItemId !== undefined && !items.some((item) => item.id === baseItemId)) {
     return []
   }
   const footwearRanks = repeats?.footwearRanks
+  const pinned = new Set(request?.requiredItemIds)
+  if (baseItemId !== undefined) pinned.add(baseItemId)
   // 기온에 맞지 않는 옷을 후보 제한 전에 제외해, 착용 가능한 옷이 8개 제한 아래로 밀리지 않게 한다.
   const availableItems = apparentTemperatureC === undefined
     ? items
     : items.filter((item) => isWeatherCompatibleCombination([item], apparentTemperatureC, baseItemId))
-  const tops = sortPool(
-    availableItems.filter((item) => {
-      const role = getFashionAttributes(item).layerRole
-      return includesCategory(item, 'top') && role !== 'outer' && role !== 'mid'
-    }),
-    availableItems,
-    baseItemId,
-    colorScheme,
-    thermalContext,
-    repeats?.coreUsage,
-  )
-  const bottoms = sortPool(availableItems.filter((item) => includesCategory(item, 'bottom')), availableItems, baseItemId, colorScheme, thermalContext, repeats?.coreUsage)
-  const dresses = sortPool(availableItems.filter((item) => includesCategory(item, 'dress')), availableItems, baseItemId, colorScheme, thermalContext, repeats?.coreUsage)
-  const midlayers = sortPool(
-    availableItems.filter(
-      (item) =>
-        includesCategory(item, 'midlayer') || getFashionAttributes(item).layerRole === 'mid',
-    ),
-    availableItems,
-    baseItemId,
-    colorScheme,
-    thermalContext,
-  )
-  const outers = sortPool(
-    availableItems.filter(
-      (item) =>
-        includesCategory(item, 'outer') || getFashionAttributes(item).layerRole === 'outer',
-    ),
-    availableItems,
-    baseItemId,
-    colorScheme,
-    thermalContext,
-  )
-  const shoes = sortPool(availableItems.filter((item) => includesCategory(item, 'shoes')), availableItems, baseItemId, colorScheme, thermalContext, footwearRanks)
-  const accessories = sortPool(
-    availableItems.filter((item) => includesCategory(item, 'accessory')),
-    availableItems,
-    baseItemId,
-    colorScheme,
-    thermalContext,
-  )
+  for (const id of pinned) if (!availableItems.some(item => item.id === id)) return []
+  const requestScores = request && (request.occasion || request.brightness)
+    ? new Map(availableItems.map(item => [item.id, getRequestScore(item, request)]))
+    : undefined
+  // 역할별 후보 수를 제한하기 전에 사용자가 고정한 옷을 앞에 둔다.
+  const pool = (options: T[], ranks?: ReadonlyMap<string, number>) =>
+    sortPool(options, availableItems, baseItemId, colorScheme, thermalContext, ranks, pinned, requestScores)
+  const tops = pool(availableItems.filter((item) => {
+    const role = getFashionAttributes(item).layerRole
+    return includesCategory(item, 'top') && role !== 'outer' && role !== 'mid'
+  }), repeats?.coreUsage)
+  const bottoms = pool(availableItems.filter((item) => includesCategory(item, 'bottom')), repeats?.coreUsage)
+  const dresses = pool(availableItems.filter((item) => includesCategory(item, 'dress')), repeats?.coreUsage)
+  const midlayers = pool(availableItems.filter((item) =>
+    includesCategory(item, 'midlayer') || getFashionAttributes(item).layerRole === 'mid',
+  ))
+  const outers = pool(availableItems.filter((item) =>
+    includesCategory(item, 'outer') || getFashionAttributes(item).layerRole === 'outer',
+  ))
+  const shoes = pool(availableItems.filter((item) => includesCategory(item, 'shoes')), footwearRanks)
+  const accessories = pool(availableItems.filter((item) => includesCategory(item, 'accessory')))
   const combinations = new Map<string, T[]>()
   let warmestRank = Number.POSITIVE_INFINITY
 
   const push = (selectedItems: T[]) => {
-    if (baseItemId !== undefined && !selectedItems.some((item) => item.id === baseItemId)) return
+    for (const id of pinned) if (!selectedItems.some((item) => item.id === id)) return
     const uniqueItems = [...new Map(selectedItems.map((item) => [item.id, item])).values()]
     if (uniqueItems.length !== selectedItems.length || uniqueItems.length > 5) return
     if (apparentTemperatureC !== undefined &&
@@ -675,12 +682,16 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
   const withShoes = (core: T[]) => {
     if (shoes.length === 0) return [core]
     const rankedShoes = [...shoes].sort((left, right) =>
-      Number(right.id === baseItemId) - Number(left.id === baseItemId) ||
+      Number(pinned.has(right.id)) - Number(pinned.has(left.id)) ||
       (colorScheme === 'auto' ? 0 : getColorSchemeFitScore([...core, right], colorScheme) -
         getColorSchemeFitScore([...core, left], colorScheme)) ||
       (footwearRanks?.get(left.id) ?? 0) - (footwearRanks?.get(right.id) ?? 0),
     )
-    return rankedShoes.slice(0, 3).map((item) => [...core, item])
+    // 필수 배색을 깨는 신발밖에 없으면 의류만으로도 조합한다. 고정 신발을 뺀 조합은 push에서 거절한다.
+    const variants = rankedShoes.slice(0, 3).map((item) => [...core, item])
+    if (request?.strictColorScheme && colorScheme !== 'auto' &&
+        !variants.some(items => getColorSchemeFitScore(items, colorScheme))) variants.push(core)
+    return variants
   }
 
   const pushCore = (core: T[]) => {
@@ -690,7 +701,7 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
       const accessory = colorScheme === 'auto'
         ? accessories[0]
         : [...accessories].sort((left, right) =>
-            Number(right.id === baseItemId) - Number(left.id === baseItemId) ||
+            Number(pinned.has(right.id)) - Number(pinned.has(left.id)) ||
             getColorSchemeFitScore([...selected, right], colorScheme) -
               getColorSchemeFitScore([...selected, left], colorScheme),
           )[0]
@@ -735,7 +746,8 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
         id: '',
         items,
         warmthPenalty: fit?.penalty ?? 0,
-        score: scoreCombination(items, season, apparentTemperatureC, colorScheme, fit?.score) - palettePenalty(items),
+        score: scoreCombination(items, season, apparentTemperatureC, colorScheme, fit?.score) - palettePenalty(items)
+          + (requestScores ? items.reduce((sum, item) => sum + requestScores.get(item.id)!, 0) / items.length : 0),
       }
     })
     .sort((left, right) => right.score - left.score)
@@ -746,7 +758,8 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
         getColorSchemeFitScore(combination.items, colorScheme) > 0,
       )
   if (colorScheme !== 'auto' && matchingCombinations.length === 0) {
-    return buildOutfitCombinations(items, season, baseItemId, apparentTemperatureC, 'auto', thermalContext, excludedOutfitKeys, repeats)
+    if (request?.strictColorScheme) return []
+    return buildOutfitCombinations(items, season, baseItemId, apparentTemperatureC, 'auto', thermalContext, excludedOutfitKeys, repeats, request)
   }
 
   // 보온 차이가 작은 후보끼리만 순환한다. 맞는 옷이 부족하면 가장 가까운 구성부터 쓴다.

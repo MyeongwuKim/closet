@@ -18,6 +18,8 @@
 
 오늘 추천의 `includeAlternatives: true`는 단일 추천과 사용권 캐시 키를 구분한다. 한 번의 예약과 모델 선택 후 같은 조건을 통과한 후보에서 핵심 구성이 다른 코디를 최대 두 개까지 `alternatives`로 제공한다. 추가 코디는 서버 규칙으로 선택하며 각각의 설명과 `source: fallback`을 반환한다.
 
+대화형 코디는 `TodayOutfitRecommendationInput`에 문장 대신 `requiredItemIds`(기준 옷 포함 최대 5벌), `excludedItemIds`(최대 10벌), `occasion`(work·casual·weekend), `brightness`(lighter·darker), `strictColorScheme`을 선택적으로 전달한다. ID는 로그인한 사용자의 활성·분류 완료 옷으로 제한한다. 고정한 옷은 역할별 후보 수를 제한하기 전에 우선하고, 한 벌이라도 빠진 조합은 제외한다. 대화에서 필수로 지정한 색감에 맞는 조합이 없으면 일반 배색으로 대체하거나 사용권을 예약하지 않는다. 상황과 밝기는 순위 선호 조건이며 AI에는 이 두 조건과 검증된 후보만 추가로 보낸다. 사용권 재사용 키는 정렬한 고정·제외 목록과 조건을 반영한다. 대안 중 신발과 소품까지 유지한 채 하의만 교체할 수 있는 조합이 있으면 먼저 반환한다.
+
 | 기능 | API 진입점 |
 | --- | --- |
 | 선택한 옷의 컬러·후보 추천 | [outfit-recommendation.service.ts](../../apps/api/src/features/outfit/outfit-recommendation.service.ts) |

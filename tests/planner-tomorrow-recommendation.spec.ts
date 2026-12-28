@@ -312,3 +312,29 @@ test('기온별 착용 코디는 모든 일간 날짜에서 바로 열리고 선
   }
   expect(requests.recommendationInputs).toEqual([])
 })
+
+test('오늘 대화에서 내일 기온은 무료로 보고 내일 출근룩은 확인한 뒤 다음 주에만 저장한다', async ({ page, mockApi }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const requests = await mockTomorrowWeather(page, mockApi)
+  await page.goto('/#/plan')
+  await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+  const input = sheet.getByRole('textbox', { name: '코디 요청' })
+  await input.fill('내일 입기엔 추울까?')
+  await input.press('Enter')
+  await expect(sheet.getByText(tomorrow + ' 예보')).toBeVisible()
+  await expect(sheet.getByText(/체감 12/)).toBeVisible()
+  expect(requests.recommendationInputs).toHaveLength(0)
+  await input.fill('내일 출근룩 추천해 줘')
+  await input.press('Enter')
+  await expect(sheet.getByRole('heading', { name: /내일 · 출근룩/ })).toBeVisible()
+  expect(requests.recommendationInputs).toHaveLength(0)
+  await sheet.getByRole('button', { name: '추천받기', exact: true }).click()
+  await sheet.getByRole('button', { name: '내일 일정에 담기' }).click()
+  await page.getByRole('alertdialog', { name: '코디북에도 추가할까요?' }).getByRole('button', { name: '나중에' }).click()
+  await expect(sheet).toHaveCount(0)
+  expect(requests.recommendationInputs).toEqual([expect.objectContaining({
+    date: tomorrow, occasion: 'work', weather: expect.objectContaining({ date: tomorrow }),
+  })])
+  expect(requests.plannerInputs).toEqual([expect.objectContaining({ date: tomorrow, weekStartsOn: tomorrow, temperatureC: 13 })])
+})

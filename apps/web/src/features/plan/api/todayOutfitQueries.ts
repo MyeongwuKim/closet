@@ -62,7 +62,18 @@ interface TodayOutfitRecommendationPayload
   items: WardrobeItemPayload[]
 }
 
+/** 메시지 원문을 제외하고 서버에서 검증할 수 있는 옷과 배색·순위 조건만 전송한다. */
+export interface ConversationFilters {
+  requiredItemIds: string[]
+  excludedItemIds: string[]
+  occasion?: 'casual' | 'work' | 'weekend'
+  brightness?: 'lighter' | 'darker'
+  strictColorScheme: boolean
+}
+
 interface TodayOutfitRecommendationQueryOptions {
+  filters?: ConversationFilters
+  confirmInline?: (balance: number, signal: AbortSignal) => Promise<boolean>
   onCancelCredit: () => void
   includeAlternatives?: boolean
   wardrobe?: WardrobeItem[]
@@ -118,6 +129,8 @@ export function useTodayOutfitRecommendationQuery(
   excludedOuterItemIds: string[],
   {
     onCancelCredit,
+    filters,
+    confirmInline,
     includeAlternatives = false,
     wardrobe,
     preferenceKey,
@@ -152,10 +165,11 @@ export function useTodayOutfitRecommendationQuery(
       previousDayOutfits,
       seenOutfits,
       recentShoeItemIds,
-    ), wardrobeRevision, ...(includeAlternatives ? ['alternatives'] : [])],
+    ), wardrobeRevision, ...(filters ? [filters] : []), ...(includeAlternatives ? ['alternatives'] : [])],
     enabled: enabled && Boolean(viewerId) && Boolean(date) && (meanTemperatureC === null || Boolean(thermalContextRevision)),
     meta: { includeAlternatives, baseItemId, colorScheme, weatherKey, thermalContextRevision, preferenceKey },
     placeholderData: (previousData, previousQuery) =>
+      !filters &&
       previousQuery?.meta?.includeAlternatives === includeAlternatives &&
       previousQuery?.meta?.baseItemId === baseItemId &&
       previousQuery?.meta?.colorScheme === colorScheme &&
@@ -190,7 +204,7 @@ export function useTodayOutfitRecommendationQuery(
       const hasCurrentCache = cached && matchesRecommendationDate(cached, date) && matchesThermalRecommendationContext(cached, thermalContextRevision) && matchesTodayRecommendationBaseItem(cached, baseItemId)
       if (hasCurrentCache && cached.ready && [cached, ...(cached.alternatives ?? [])].every(matchesPreferences)) return cached
       if (!await requireAiCredit(client, viewerId, 'recommendation', signal)) throw new Error('잔액을 확인한 뒤 추천받기 버튼을 다시 눌러주세요.')
-      if (!await confirmAiCredit(client, viewerId, 'recommendation', signal)) {
+      if (!await confirmAiCredit(client, viewerId, 'recommendation', signal, confirmInline)) {
         onCancelCredit()
         throw new Error('코디 추천을 취소했어요.')
       }
@@ -199,7 +213,7 @@ export function useTodayOutfitRecommendationQuery(
           return await graphqlRequest<
             { todayOutfitRecommendation: TodayOutfitRecommendationPayload },
             {
-              input: {
+              input: Partial<ConversationFilters> & {
                 date: string
                 season: Season
                 colorScheme: ColorScheme
@@ -227,6 +241,7 @@ export function useTodayOutfitRecommendationQuery(
             `,
             {
               input: {
+                ...filters,
                 date,
                 season,
                 colorScheme,
@@ -274,6 +289,13 @@ export function useTodayOutfitRecommendationQuery(
           ...payload, alternatives: undefined, items: payload.items.map(toWardrobeItem),
         }, baseItemId)
         validateRecommendationDate(choice, date)
+        if (filters && choice.ready) {
+          const ids = new Set(choice.items.map(item => item.id))
+          if (filters.requiredItemIds.some(id => !ids.has(id)) || filters.excludedItemIds.some(id => ids.has(id)) ||
+            (filters.strictColorScheme && !choice.colorSchemeApplied)) {
+            throw new Error('요청한 조건과 다른 코디가 도착했어요. 조건을 다시 확인해 주세요.')
+          }
+        }
         if (!matchesPreferences(choice)) throw new Error('추천 보류 설정이 바뀌었어요. 다시 추천받아주세요.')
         if (!matchesThermalRecommendationContext(choice, thermalContextRevision)) throw new Error('추천에 반영된 착용 체감을 확인하지 못했어요. 다시 시도해주세요.')
         return choice

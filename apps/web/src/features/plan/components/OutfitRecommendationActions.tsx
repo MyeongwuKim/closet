@@ -15,7 +15,7 @@ interface OutfitRecommendationActionsProps {
   /** 이미 배정된 오늘 코디는 선택 유도 배너 없이 변경 행동만 표시한다. */
   isChange?: boolean
   tomorrowDate?: string
-  /** 일간 버튼 옆에 표시하는 선택일 예보. 추천 요청의 입력과 분리한다. */
+  /** 일간 버튼 옆에 표시하는 선택일 예보. 대화 추천에서는 같은 날짜의 유효한 예보만 사용한다. */
   decisionForecast?: WeatherSnapshot | null
   initialWeather?: WeatherSnapshot
 }
@@ -80,7 +80,7 @@ export function OutfitRecommendationActions({ placement = 'floating', showHistor
           key={date}
           date={date}
           mode={tomorrowDate ? 'tomorrow' : 'today'}
-          initialWeather={initialWeather}
+          initialWeather={initialWeather ?? decisionForecast ?? undefined}
           onClose={() => setIsRecommendationOpen(false)}
         />
       )}

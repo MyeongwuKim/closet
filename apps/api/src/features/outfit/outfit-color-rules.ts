@@ -68,6 +68,11 @@ function toOklch(hex: string | null): OklchColor | null {
   return { lightness, chroma: Math.hypot(a, b), hue: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360 }
 }
 
+/** 밝기 요청은 실제 단색 HEX의 지각 명도만 사용한다. 미확인·복합색은 중간값으로 추정하지 않는다. */
+export function getItemLightness(item: ColorRuleItem) {
+  return isComplex(item) ? undefined : toOklch(item.colorHex)?.lightness
+}
+
 function hueDistance(left: number, right: number) {
   const distance = Math.abs(left - right)
   return Math.min(distance, 360 - distance)

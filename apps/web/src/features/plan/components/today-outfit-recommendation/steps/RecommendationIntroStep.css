@@ -1,0 +1,35 @@
+.recommendation-intro {
+  container-type: size;
+}
+
+/* 키보드가 열려도 입력창은 고정하고 메시지 본문에서만 스크롤한다. */
+@container (max-height: 31rem) {
+  .recommendation-intro__brand,
+  .recommendation-intro__hint {
+    display: none;
+  }
+
+  .recommendation-intro__body,
+  .recommendation-intro__examples {
+    gap: 4px;
+  }
+
+  .recommendation-intro__intro {
+    padding-block: 6px;
+  }
+}
+
+/* 가로 화면에서는 예시를 오른쪽에 두어 날씨와 계절 선택도 바로 쓸 수 있게 한다. */
+@container (min-width: 33rem) and (max-height: 26rem) {
+  .recommendation-intro__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    align-content: safe center;
+    column-gap: 12px;
+  }
+
+  .recommendation-intro__examples {
+    grid-column: 2;
+    grid-row: 1 / 4;
+  }
+}
