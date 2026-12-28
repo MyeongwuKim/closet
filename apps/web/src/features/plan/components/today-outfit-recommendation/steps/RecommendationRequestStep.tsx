@@ -16,6 +16,7 @@ interface RequestProps {
   date: string
   viewerId: string
   text: string
+  initialItemId?: string
   onMessage: (text: string) => void
   weather: WeatherSnapshot | null
   hasScheduledOutfit: boolean
@@ -68,10 +69,10 @@ export function RecommendationRequestStep(props: RequestProps) {
 }
 
 /** 화면을 닫으면 원문과 대화 내 선택은 폐기한다. 유료 요청은 조건을 바꿀 때만 새로 만들고 복원에는 받은 응답을 그대로 쓴다. */
-function Conversation({ text, onMessage, date, viewerId, weather, hasScheduledOutfit, onEdit, onOpenCloset, onOpenLookbook, onApplied, items }: RequestProps & { items: WardrobeItem[] }) {
-  function next(message: string, id: number, history: History, preferredId?: string, draft?: OutfitRequest): Turn {
+function Conversation({ text, initialItemId, onMessage, date, viewerId, weather, hasScheduledOutfit, onEdit, onOpenCloset, onOpenLookbook, onApplied, items }: RequestProps & { items: WardrobeItem[] }) {
+  function next(message: string, id: number, history: History, preferredId?: string, draft?: OutfitRequest, directItemId?: string): Turn {
     const last = selections(history).at(-1)
-    const plan = planConversation(message, items, date, weather, last, preferredId, draft)
+    const plan = planConversation(message, items, date, weather, last, preferredId, draft, id === 0 ? initialItemId : directItemId)
     const base = { id, message, history }
     switch (plan.kind) {
       case 'request': return { ...base, request: plan.request }
@@ -101,10 +102,10 @@ function Conversation({ text, onMessage, date, viewerId, weather, hasScheduledOu
     const history = entry ? [...turn.history, entry].slice(-12) : turn.history
     const selected = !turn.selection && turn.request?.candidates.length === 1 ? turn.request.filters.requiredItemIds[0] : undefined
     const draft = !selection && !turn.selection && !turn.editing ? turn.request : undefined
-    setTurn(next(message, turn.id + 1, history, preferredId ?? selected, draft))
+    setTurn(next(message, turn.id + 1, history, preferredId ?? selected, draft, turn.editing ? turn.request?.directItemId : undefined))
   }
   const back = () => {
-    if (!previous) return onEdit(turn.message)
+    if (!previous) return onEdit(turn.request?.directItemId && turn.message === '이 옷으로 코디해 줘' ? '' : turn.message)
     onMessage(previous.request.message)
     setTurn({ id: turn.id + 1, message: previous.request.message, history: turn.history.slice(0, turn.history.lastIndexOf(previous)), request: previous.request, selection: previous })
   }
@@ -146,7 +147,24 @@ function Conversation({ text, onMessage, date, viewerId, weather, hasScheduledOu
   const choose = (id: string) => {
     const group = request.candidates.find(list => list.some(item => item.id === id))
     if (!group) return
+    if (request.candidates.length === 1 && group.length > 1 && request.filters.requiredItemIds.includes(id)
+      && !request.pinned.includes(id) && !request.filters.excludedItemIds.length) {
+      setTurn({ ...turn, id: turn.id + 1, request: { ...request,
+        anchors: request.anchors.filter(anchor => anchor !== id),
+        filters: { ...request.filters, requiredItemIds: request.filters.requiredItemIds.filter(item => item !== id),
+          candidateItemIds: group.slice(0, 200).map(item => item.id) },
+      } })
+      return
+    }
     const substitute = (old: string) => group.some(item => item.id === old) ? id : old
+    // 한 가지 옷 조건은 자동 비교와 직접 선택 사이를 오갈 수 있다.
+    if (request.filters.candidateItemIds) {
+      const requiredItemIds = [...new Set([id, ...request.filters.requiredItemIds])]
+      if (requiredItemIds.length > 5) return
+      setTurn({ ...turn, id: turn.id + 1, request: { ...request, anchors: [id, ...request.anchors],
+        filters: { ...request.filters, candidateItemIds: undefined, requiredItemIds } } })
+      return
+    }
     const requiredItemIds = request.filters.requiredItemIds.map(substitute)
     if (new Set(requiredItemIds).size !== requiredItemIds.length || request.pinned.some(pin => !requiredItemIds.includes(pin))) return
     setTurn({ ...turn, id: turn.id + 1, request: { ...request, anchors: request.anchors.map(substitute), filters: { ...request.filters, requiredItemIds } } })

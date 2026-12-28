@@ -9,7 +9,7 @@ interface ConversationComposerProps {
   examples?: string[]
   initialText?: string
   /** 예시를 클릭하면 바로 전송하지 않고 입력창에서 수정할 수 있게 한다. */
-  ref?: Ref<{ fill: (text: string) => void }>
+  ref?: Ref<{ fill: (text: string) => void; getText: () => string }>
 }
 
 /** 첫 요청과 후속 요청에 같은 입력창을 쓴다. 추천 실행과 사용권 확인은 상위 흐름이 맡는다. */
@@ -29,6 +29,7 @@ export function ConversationComposer({
   const message = text.trim()
 
   useImperativeHandle(ref, () => ({
+    getText: () => input.current?.value.trim() ?? '',
     fill(value) {
       setText(value)
       input.current?.focus()

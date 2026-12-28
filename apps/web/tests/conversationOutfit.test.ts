@@ -219,3 +219,28 @@ test('앞선 코디를 그대로 입겠다는 요청에만 직전 옷들을 모�
   assert.equal(planConversation('이 코디는 왜 추천했어?', wardrobe, date, null, last).kind, 'notice')
   assert.equal(planConversation('왜 이렇게 어두워? 더 밝게 해 줘', wardrobe, date, null, last).kind, 'request')
 })
+
+test('검정 아우터 데이트룩은 조건에 맞는 여러 옷을 모델에 맡기고 수동 선택은 한 벌로 고정한다', () => {
+  const prompt = '검정색아우터로 기반 데이트룩 만들어줘'
+  const plan = planConversation(prompt, wardrobe, date)
+  assert.equal(plan.kind, 'request')
+  assert.equal(plan.request.filters.occasion, 'date')
+  assert.deepEqual(plan.request.filters.candidateItemIds, [coat.id, parka.id])
+  assert.deepEqual(plan.request.filters.requiredItemIds, [])
+  const pick = planConversation(prompt, wardrobe, date, null, undefined, parka.id)
+  assert.equal(pick.kind, 'request')
+  assert.deepEqual(pick.request.filters.requiredItemIds, [parka.id])
+  assert.equal(pick.request.filters.candidateItemIds, undefined)
+})
+
+test('직접 고른 코트에 다른 옷을 추가하면 두 벌 모두 포함하고 처음부터 요청하면 선택을 푼다', () => {
+  const draft = planConversation('출근룩 만들어 줘', wardrobe, date, null, undefined, undefined, undefined, coat.id)
+  assert.equal(draft.kind, 'request')
+  const more = planConversation('옥스퍼드 셔츠와 같이', wardrobe, date, null, undefined, undefined, draft.request)
+  assert.equal(more.kind, 'request')
+  assert.deepEqual(more.request.filters.requiredItemIds, [coat.id, shirt.id])
+  assert.equal(more.request.filters.occasion, 'work')
+  const reset = planConversation('처음부터 데이트룩', wardrobe, date, null, undefined, undefined, draft.request)
+  assert.equal(reset.kind, 'request')
+  assert.deepEqual(reset.request.filters.requiredItemIds, [])
+})

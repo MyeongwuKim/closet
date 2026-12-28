@@ -53,7 +53,7 @@ for (const previousDayRepeatOnly of [false, true]) test(`전날 조합을 제외
   await page.goto('/plan')
   await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
-  await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
+  await sheet.getByRole('button', { name: '계절 선택', exact: true }).click()
   await sheet.getByRole('button', { name: '봄', exact: true }).click()
   await confirmCredit(page, 'recommendation')
   if (previousDayRepeatOnly) {
@@ -207,7 +207,7 @@ for (const viewport of [
     await expect(sheet).toHaveAttribute('data-stage', 'intro')
     const introHeight = (await sheet.boundingBox())!.height
     expect(introHeight).toBeCloseTo(Math.min(41 * 16, viewport.height * 0.92), 0)
-    await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
+    await sheet.getByRole('button', { name: '계절 선택', exact: true }).click()
     await expect(sheet).toHaveAttribute('data-stage', 'season')
     expect((await sheet.boundingBox())!.height).toBeCloseTo(introHeight, 0)
     await sheet.getByRole('button', { name: '봄', exact: true }).click()
@@ -251,7 +251,7 @@ test('옷 정보를 바꾼 뒤 다시 추천받으면 이전 기록 대신 갱�
   })
   const openRecommendation = async () => {
     await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
-    await page.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
+    await page.getByRole('button', { name: '계절 선택', exact: true }).click()
     await page.getByRole('button', { name: '봄', exact: true }).click()
     await confirmCredit(page, 'recommendation')
   }
@@ -294,7 +294,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     })
     await page.goto('/plan')
     await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
-    await page.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
+    await page.getByRole('button', { name: '계절 선택', exact: true }).click()
     await page.getByRole('button', { name: '봄', exact: true }).click()
     await confirmCredit(page, 'recommendation')
     await expect(page.getByText('다른 조합이 없어요.')).toBeVisible()

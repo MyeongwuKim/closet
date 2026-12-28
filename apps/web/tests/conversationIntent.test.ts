@@ -142,3 +142,15 @@ test('색만 지정하면 종류를 정하지 않고 남성적인 분위기를 �
   assert.equal(parse('매니쉬한 출근룩').occasion, 'work')
   assert.equal(parse('검정색 코트로 남성적으로').preferredColor, undefined)
 })
+
+test('일정과 입을 옷을 분리하고 나중에 지정한 약속을 우선한다', () => {
+  assert.equal(parse('출근룩만들어줘').occasion, 'work')
+  assert.equal(parse('회사에 입고 갈 옷 골라줘').occasion, 'work')
+  const date = parse('검정색아우터로 기반 데이트룩 만들어줘')
+  assert.equal(date.occasion, 'date')
+  assert.deepEqual(date.garments.map(group => group.itemIds), [['coat', 'jacket']])
+  assert.equal(parse('주말에 편하게 데이트할 건데').occasion, 'date')
+  assert.equal(parse('소개팅인데 단정하게').occasion, 'date')
+  assert.equal(parse('데이트룩 말고 출근룩으로').occasion, 'work')
+  assert.equal(parse('출근룩 말고 데이트룩으로').occasion, 'date')
+})

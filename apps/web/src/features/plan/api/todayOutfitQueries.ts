@@ -72,7 +72,9 @@ export interface RecommendationChatInput {
 export interface ConversationFilters {
   requiredItemIds: string[]
   excludedItemIds: string[]
-  occasion?: 'casual' | 'work' | 'weekend'
+  occasion?: 'casual' | 'work' | 'weekend' | 'date'
+  /** 같은 조건의 여러 옷 중 하나를 조합에 반드시 포함한다. */
+  candidateItemIds?: string[]
   brightness?: 'lighter' | 'darker'
   mood?: 'masculine'
   /** 색상만 지정했을 때 추천마다 적어도 한 벌 포함해야 하는 의류 후보. */
@@ -307,6 +309,7 @@ export function useTodayOutfitRecommendationQuery(
         if (filters && choice.ready) {
           const ids = new Set(choice.items.map(item => item.id))
           if (filters.requiredItemIds.some(id => !ids.has(id)) || filters.excludedItemIds.some(id => ids.has(id)) ||
+            (filters.candidateItemIds && !filters.candidateItemIds.some(id => ids.has(id))) ||
             (filters.preferredColorItemIds && !filters.preferredColorItemIds.some(id => ids.has(id))) ||
             (filters.strictColorScheme && !choice.colorSchemeApplied)) {
             throw new Error('요청한 조건과 다른 코디가 도착했어요. 조건을 다시 확인해 주세요.')

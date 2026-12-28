@@ -20,7 +20,7 @@ export interface ConversationIntent {
   preferredColor?: string
   /** null이면 이전 요청의 분위기를 해제한다. */
   mood?: 'masculine' | null
-  occasion?: 'casual' | 'work' | 'weekend'
+  occasion?: 'casual' | 'work' | 'weekend' | 'date'
   brightness?: 'lighter' | 'darker'
   season?: Season
   day?: 'today' | 'tomorrow'
@@ -142,8 +142,11 @@ export function parseConversationIntent(text: string, items: WardrobeItem[]): Co
   else if (rest.includes('톤온톤')) intent.colorScheme = 'tone-on-tone'
   else if (rest.includes('톤인톤')) intent.colorScheme = 'tone-in-tone'
   else if (rest.includes('포인트')) intent.colorScheme = 'accent'
-  if (/캐주얼|캐쥬얼|편하게|편안한/.test(rest)) intent.occasion = 'casual'
-  else if (/출근|오피스|면접|단정|포멀/.test(rest)) intent.occasion = 'work'
+  // 약속과 취향이 함께 나오면 약속을 기준으로 후보를 고르고 세부적인 취향은 원문으로 전달한다.
+  const event = rest.match(/출근|오피스|면접|회사|직장|데이트|소개팅|첫만남/g)?.at(-1)
+  if (event) intent.occasion = /데이트|소개팅|첫만남/.test(event) ? 'date' : 'work'
+  else if (/캐주얼|캐쥬얼|편하게|편안한/.test(rest)) intent.occasion = 'casual'
+  else if (/단정|포멀/.test(rest)) intent.occasion = 'work'
   else if (/주말|나들이/.test(rest)) intent.occasion = 'weekend'
   if (/밝게|밝은|어두운데|너무어두|화사/.test(rest)) intent.brightness = 'lighter'
   else if (/어둡게|어두운|너무밝|짙게/.test(rest)) intent.brightness = 'darker'

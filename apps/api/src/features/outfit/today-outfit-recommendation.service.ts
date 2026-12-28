@@ -56,6 +56,7 @@ export interface TodayOutfitRecommendationInput {
   previousItemIds?: string[] | null
   requiredItemIds?: string[] | null
   preferredColorItemIds?: string[] | null
+  candidateItemIds?: string[] | null
   mood?: string | null
   excludedItemIds?: string[] | null
   occasion?: string | null
@@ -214,10 +215,11 @@ function getOutputText(payload: unknown) {
 }
 
 /**
- * 기존 순위에서 시작하되 액세서리만 바뀐 조합은 생략한다.
+ * 기존 순위에서 시작하되 요청 조건과 무관한 액세서리만 바뀐 조합은 생략한다.
  * 상의·하의·겉옷 구성이 다른 조합을 먼저 담고, 가능하면 신발을 바꾼 조합도 한 벌 이상 넣는다.
  */
-function shortlistCombinations(combinations: TodayOutfitCombination[], variation: number) {
+function shortlistCombinations(combinations: TodayOutfitCombination[], variation: number, candidateItemIds?: string[]) {
+  const matches = new Set(candidateItemIds)
   const startingIndex = variation % combinations.length
   const rotated = [...combinations.slice(startingIndex), ...combinations.slice(0, startingIndex)]
   const shortlist: TodayOutfitCombination[] = []
@@ -226,11 +228,11 @@ function shortlistCombinations(combinations: TodayOutfitCombination[], variation
   const seenWithShoes = new Set<string>()
 
   for (const combination of rotated) {
-    const clothing = combination.items.filter((item) => item.category !== 'accessory')
+    const clothing = combination.items.filter(item => item.category !== 'accessory' || matches.has(item.id))
     const outfitKey = JSON.stringify(clothing.map((item) => item.id).sort())
     if (seenWithShoes.has(outfitKey)) continue
     seenWithShoes.add(outfitKey)
-    const coreKey = JSON.stringify(clothing.filter((item) => item.category !== 'shoes').map((item) => item.id).sort())
+    const coreKey = JSON.stringify(clothing.filter(item => item.category !== 'shoes' || matches.has(item.id)).map((item) => item.id).sort())
     if (seenCore.has(coreKey)) {
       alternateShoes.push(combination)
       continue
@@ -272,6 +274,7 @@ async function requestOpenAiRecommendation(
       세부종류: item.subcategory,
       색: item.colorDetailName || item.colorName,
       관찰속성: getRecommendationAttributes(item),
+      요청옷후보: request?.candidateItemIds?.includes(item.id),
       요청색상일치: request?.preferredColorItemIds?.includes(item.id),
     })
   }
@@ -294,7 +297,10 @@ async function requestOpenAiRecommendation(
     }),
   }
 
-  return aiExecutor.run(userId, 'today-recommendation', { version: COLOR_RULES_VERSION, model, reasoning, input, thermalContextRevision, ...(chat && { chatKey: chat.key }) }, async () => {
+  return aiExecutor.run(userId, 'today-recommendation', {
+    version: COLOR_RULES_VERSION, model, reasoning, input, thermalContextRevision,
+    ...(chat && { chatKey: chat.key }), ...(request?.candidateItemIds && { candidateItemIds: request.candidateItemIds }),
+  }, async () => {
     const payload = await requestAiJson('https://api.openai.com/v1/responses', {
       method: 'POST',
       headers: {
@@ -315,6 +321,14 @@ async function requestOpenAiRecommendation(
               ...(request?.mood === 'masculine'
                 ? ['매니시한 분위기는 직선적인 실루엣, 테일러링, 워크웨어 디테일을 기준으로 비교하세요. 착용자의 성별은 추정하지 마세요.']
                 : []),
+              ...(request?.candidateItemIds
+                ? ['요청옷후보가 참인 옷은 사용자가 말한 조건에 맞는 선택지입니다. 여러 벌이라면 각 후보의 나머지 옷까지 비교해 약속과 취향에 가장 잘 맞는 한 조합을 고르세요.']
+                : []),
+              ...(request?.occasion === 'date'
+                ? ['데이트는 방문 장소, 걷는 시간, 편하게 입고 싶은지 등을 고려하세요. 지나치게 격식을 갖추거나 운동복에 치우치지 않되 사용자가 직접 말한 취향을 우선하세요.']
+                : request?.occasion === 'work'
+                  ? ['출근룩은 직장의 복장 기준과 회의, 출퇴근 동선을 우선하세요. 별다른 조건이 없으면 상하의와 신발의 격식이 어울리는 단정한 조합을 고르세요.']
+                  : []),
               ...(request?.preferredColorItemIds
                 ? ['요청색상일치가 참인 의류가 코디의 중심이 되는 후보를 우선하세요.']
                 : []),
@@ -581,25 +595,28 @@ function parseRequestPreferences(
   const excluded = input.excludedItemIds ?? []
   const mood = input.mood ?? undefined
   const preferred = input.preferredColorItemIds ?? undefined
+  const candidates = input.candidateItemIds ?? undefined
   const occasion = input.occasion ?? undefined
   const brightness = input.brightness ?? undefined
   if (!required.length && !excluded.length && !input.strictColorScheme &&
-      occasion === undefined && brightness === undefined && !preferred && mood === undefined) return undefined
+      occasion === undefined && brightness === undefined && !preferred && !candidates && mood === undefined) return undefined
   const owned = new Set(items.map(item => item.id))
   const invalidIds = (ids: string[], max: number) => ids.length > max || new Set(ids).size !== ids.length ||
     ids.some(id => !owned.has(id))
   if (invalidIds(required, 5) || invalidIds(excluded, 10) ||
+      (candidates && (!candidates.length || invalidIds(candidates, 200))) ||
       (preferred && (!preferred.length || invalidIds(preferred, 200))) ||
       (mood !== undefined && mood !== 'masculine') ||
       new Set([...required, ...(input.baseItemId ? [input.baseItemId] : [])]).size > 5 ||
       excluded.some(id => required.includes(id) || id === input.baseItemId) ||
-      (occasion !== undefined && occasion !== 'work' && occasion !== 'weekend' && occasion !== 'casual') ||
+      (occasion !== undefined && occasion !== 'work' && occasion !== 'weekend' && occasion !== 'casual' && occasion !== 'date') ||
       (brightness !== undefined && brightness !== 'lighter' && brightness !== 'darker')) {
     throw new ServiceError('고정할 옷과 제외할 옷, 요청 조건을 다시 확인해 주세요.', 'INVALID_OUTFIT_RECOMMENDATION')
   }
   return {
     requiredItemIds: [...required].sort(),
     preferredColorItemIds: preferred && [...preferred].sort(),
+    candidateItemIds: candidates && [...candidates].sort(),
     mood,
     excludedItemIds: [...excluded].sort(),
     strictColorScheme: input.strictColorScheme === true,
@@ -729,6 +746,9 @@ export const todayOutfitRecommendationService = {
       } : request?.strictColorScheme && colorScheme !== 'auto' ? {
         headline: `${colorSchemeLabels[colorScheme]} 코디를 찾지 못했어요`,
         summary: `지금 조건에 맞는 ${colorSchemeLabels[colorScheme]} 조합이 없어요. 색감이나 고정한 옷을 바꿔 보세요.`,
+      } : request?.candidateItemIds ? {
+        headline: '요청한 옷을 포함한 코디가 없어요',
+        summary: '다른 옷을 골라 보거나 계절과 배색 조건을 바꿔 보세요.',
       } : request?.preferredColorItemIds ? {
         headline: '요청한 색으로 맞출 수 있는 코디가 없어요',
         summary: '다른 색이나 계절로 바꿔 보세요.',
@@ -744,6 +764,7 @@ export const todayOutfitRecommendationService = {
     const candidates = shortlistCombinations(
       suitable.filter(({ items }) => getOutfitReuseRank(items, repeats) === preferredRepeatRank),
       variation,
+      request?.candidateItemIds,
     )
     // 대화는 해시로 구분한다. 재사용 결과에는 원문 대신 선택한 후보와 검증된 답변을 보관한다.
     const result = await withRecommendationCredit(userId, {

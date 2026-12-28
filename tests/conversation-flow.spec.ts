@@ -215,3 +215,88 @@ test('자유로운 상황 요청과 같은 조건의 후속 의견을 구분하�
   await expect(approve).toHaveCount(0)
   expect(requests).toHaveLength(2)
 })
+
+for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
+  test(`${width}px: 출근룩과 데이트룩을 구분하고 직접 고른 옷과 자동 비교 후보를 다르게 보낸다`, async ({ page, mockApi }, testInfo) => {
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const seasons = ['spring', 'summer', 'autumn', 'winter']
+    const jacket = createWardrobeItem({ id: 'jacket', category: 'outer', name: '테일러드 재킷', subcategory: '재킷', colorHex: '#171717', colorName: '블랙', seasons })
+    const coat = { ...jacket, id: 'coat', name: '울 코트', subcategory: '코트' }
+    const top = { ...mockApi.wardrobeItems[0], name: '옥스퍼드 셔츠', seasons }
+    const pants = { ...mockApi.wardrobeItems[1], name: '스트레이트 슬랙스', seasons }
+    mockApi.wardrobeItems = [coat, jacket, top, pants]
+    const sent: Record<string, unknown>[] = []
+    await page.route('**/graphql', async route => {
+      const { query, variables } = route.request().postDataJSON()
+      if (!query.includes('query TodayOutfitRecommendation')) return route.fallback()
+      const { input } = variables
+      sent.push(input)
+      const work = input.occasion === 'work'
+      await route.fulfill({ json: { data: { todayOutfitRecommendation: {
+        date: input.date, season: input.season, ready: true, combinationCount: 1, items: [top, pants, jacket],
+        headline: work ? '셔츠와 슬랙스' : '검정 재킷과 셔츠', summary: work ? '셔츠를 슬랙스 안에 넣어 단정하게 입어 보세요.' : '데이트에는 재킷을 열어 셔츠가 살짝 보이게 입어 보세요.',
+        reasons: [], profileSummary: [], style: null, model: 'fixture', source: 'ai', alternatives: [], colorSchemeApplied: false,
+      } } } })
+    })
+    await page.goto('/#/plan')
+    const open = page.getByRole('button', { name: 'AI 코디 추천', exact: true })
+    await open.click()
+    const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+    const button = (name: string) => sheet.getByRole('button', { name, exact: true })
+    const input = sheet.getByRole('textbox', { name: '코디 요청' })
+    const snap = (name: string) => page.screenshot({ path: testInfo.outputPath(name + '.png'), animations: 'disabled' })
+    await expect(button('옷 선택')).toBeInViewport({ ratio: 1 })
+    await expect(button('계절 선택')).toBeInViewport({ ratio: 1 })
+    await expect(button('오늘 날씨로 바로 추천')).toBeInViewport({ ratio: 1 })
+    await expect(input).toBeInViewport({ ratio: 1 })
+    await expect(button('출근룩 만들어 줘')).toBeInViewport({ ratio: 1 })
+    const sheetHeight = (await sheet.boundingBox())!.height
+    await snap('start')
+    await button('출근룩 만들어 줘').click()
+    await expect(input).toHaveValue('출근룩 만들어 줘')
+    await button('옷 선택').click()
+    const search = sheet.getByRole('searchbox', { name: '내 옷 검색' })
+    await search.fill('검정')
+    await expect(button('옥스퍼드 셔츠')).toHaveCount(0)
+    expect((await sheet.boundingBox())!.height).toBeCloseTo(sheetHeight, 0)
+    await snap('wardrobe')
+    await page.keyboard.press('Escape')
+    await expect(button('옷 선택')).toBeFocused()
+    await expect(input).toHaveValue('출근룩 만들어 줘')
+    await button('옷 선택').click()
+    await button('테일러드 재킷').click()
+    await expect(sheet.getByText('테일러드 재킷', { exact: true })).toBeVisible()
+    await expect(button('추천받기')).toBeVisible()
+    expect(sent).toHaveLength(0)
+    await expect(sheet.getByRole('heading', { name: /출근룩/ })).toBeVisible()
+    await button('메시지 수정').click()
+    await input.fill('출근룩만들어줘')
+    await input.press('Enter')
+    await expect(sheet.getByRole('heading', { name: /출근룩/ })).toBeVisible()
+    await snap('work')
+    await button('추천받기').click()
+    await expect(button('테일러드 재킷 바꾸기')).toBeVisible()
+    expect(sent[0]).toMatchObject({ occasion: 'work', requiredItemIds: [jacket.id], baseItemId: jacket.id })
+    await button('AI 코디 추천 닫기').click()
+    await open.click()
+    const date = '검정색아우터로 기반 데이트룩 만들어줘'
+    await input.fill(date)
+    await input.press('Enter')
+    await expect(sheet.getByRole('heading', { name: /데이트룩/ })).toBeVisible()
+    await expect(sheet.getByText('AI가 선택')).toBeVisible()
+    await expect(button('울 코트')).toHaveAttribute('aria-pressed', 'false')
+    await button('울 코트').click()
+    await expect(button('울 코트')).toHaveAttribute('aria-pressed', 'true')
+    await button('AI가 선택').click()
+    await expect(button('AI가 선택')).toHaveAttribute('aria-pressed', 'true')
+    await expect(button('추천받기')).toBeInViewport({ ratio: 1 })
+    await snap('date')
+    expect(sent).toHaveLength(1)
+    await button('추천받기').click()
+    await expect(button('테일러드 재킷 바꾸기')).toBeVisible()
+    expect(sent[1]).toMatchObject({ occasion: 'date', conversation: [date], candidateItemIds: ['coat', 'jacket'], requiredItemIds: [] })
+    expect(sent[1].baseItemId).toBeUndefined()
+    await snap('result')
+  })
+}

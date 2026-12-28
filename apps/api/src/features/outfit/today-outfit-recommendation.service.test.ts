@@ -1163,6 +1163,8 @@ test('잘못된 대화 조건, 다른 사용자·보관·미분류 옷, 중복 �
     { excludedItemIds: ['unknown'] }, { excludedItemIds: ['missing'] }, { requiredItemIds: ['bottom'], excludedItemIds: ['bottom'] },
     { baseItemId: 'top', excludedItemIds: ['top'] }, { occasion: 'any' }, { brightness: 'random' },
     { mood: 'random' }, { preferredColorItemIds: [] }, { preferredColorItemIds: ['friend'] },
+    { candidateItemIds: [] }, { candidateItemIds: ['friend'] }, { candidateItemIds: ['archived'] },
+    { candidateItemIds: ['top', 'top'] }, { candidateItemIds: ['unknown'] }, { candidateItemIds: Array(201).fill('top') },
     { preferredColorItemIds: ['top', 'top'] }, { preferredColorItemIds: ['archived'] },
   ]) {
     await assert.rejects(todayOutfitRecommendationService.recommend(userId, { ...input, ...invalid }), { code: 'INVALID_OUTFIT_RECOMMENDATION' })
@@ -1414,4 +1416,71 @@ test('대화에서 직전 코디 전체를 고정한 경우에만 본 코디로 
     assert.equal(blocked.ready, false)
   }
   assert.equal(fetch.mock.callCount(), 1)
+})
+
+test('출근룩과 데이트룩의 격식 차이를 실제 후보 순위에 반영한다', async t => {
+  setupWardrobe(t, [
+    createItem('hoodie', 'top', { name: '그래픽 후드' }),
+    createItem('shirt', 'top', { name: '옥스퍼드 셔츠' }),
+    createItem('knit', 'top', { name: '니트 풀오버' }),
+    createItem('pants', 'bottom'),
+  ])
+  for (const [occasion, expected] of [['work', 'shirt'], ['date', 'knit']] as const) {
+    const result = await todayOutfitRecommendationService.recommend(userId, { ...input, occasion })
+    assert.equal(result.items.find(item => item.category === 'top')?.id, expected)
+  }
+})
+
+test('검정 외투 후보를 제한 전에 남겨 LLM이 데이트 동선에 맞춰 여러 벌 중에서 결정한다', async t => {
+  const others = Array.from({ length: 15 }, (_, i) => createItem('outer-' + i, 'outer', { name: '기타 외투' }))
+  setupWardrobe(t, [
+    ...others, createItem('shirt', 'top', { name: '셔츠' }), createItem('pants', 'bottom'),
+    createItem('coat', 'outer', { name: '더플코트' }), createItem('jacket', 'outer', { name: '트러커 재킷' }),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const reserve = t.mock.method(recommendationCreditRepository, 'reserve', async (_owner: string, _input: unknown) =>
+    ({ id: 'credit-test', token: 'token', resultText: null }))
+  const message = '검정 아우터로 데이트룩 짜줘. 저녁에 공원 산책도 할 거야'
+  const tip = '산책하다 더워지면 재킷을 열어 셔츠가 보이게 입어 보세요.'
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const body = JSON.parse(String(options.body))
+    const prompt = JSON.parse(body.input[1].content)
+    assert.match(body.input[0].content, /데이트/)
+    assert.deepEqual(prompt.conversation, [message])
+    assert.equal(prompt.occasion, 'date')
+    const matched = prompt.wardrobe.filter((item: { 요청옷후보: boolean }) => item.요청옷후보)
+    assert.ok(!prompt.wardrobe.some((item: { 이름: string }) => item.이름 === '기타 외투'))
+    if (!fetch.mock.callCount()) assert.equal(matched.length, 2)
+    const jacket = matched.find((item: { 이름: string }) => item.이름 === '트러커 재킷')
+    const chosen = prompt.candidates.find((choice: { itemNumbers: number[] }) => choice.itemNumbers.includes(jacket.number))
+    return Response.json({ output_text: JSON.stringify({
+      candidateId: chosen.id, evidenceId: chosen.evidence[0].id, tip,
+    }) })
+  })
+  const request = { ...input, occasion: 'date', conversation: [message], includeAlternatives: true, preferredColorItemIds: ['pants'] }
+  for (const candidateItemIds of [['coat', 'jacket'], ['jacket', 'coat'], ['jacket']]) {
+    const result = await todayOutfitRecommendationService.recommend(userId, { ...request, candidateItemIds })
+    assert.equal(result.source, 'ai')
+    assert.ok(result.summary.includes(tip))
+    assert.ok(result.items.some(item => item.id === 'jacket'))
+    if (candidateItemIds.length > 1) assert.ok('alternatives' in result && result.alternatives.some(option => option.items.some(item => item.id === 'coat')))
+  }
+  assert.equal(fetch.mock.callCount(), 2)
+  const keys = reserve.mock.calls.map(call => call.arguments[1])
+  assert.deepEqual(keys[0], keys[1])
+  assert.notDeepEqual(keys[1], keys[2])
+})
+
+test('고정 후보군이 계절과 맞지 않거나 별도 필수 배색과 충돌할 때는 사용권을 예약하지 않는다', async t => {
+  setupWardrobe(t, [createItem('top', 'top'), createItem('pants', 'bottom'),
+    createItem('coat', 'outer'), createItem('jacket', 'outer'), createItem('parka', 'outer', { seasons: ['winter'] })])
+  const reserve = t.mock.method(recommendationCreditRepository, 'reserve', async () => { throw new Error('예약 금지') })
+  for (const condition of [
+    { candidateItemIds: ['parka'] }, { candidateItemIds: ['jacket'], excludedItemIds: ['jacket'] },
+    { candidateItemIds: ['coat'], preferredColorItemIds: ['jacket'] },
+  ]) {
+    const result = await todayOutfitRecommendationService.recommend(userId, { ...input, ...condition })
+    assert.equal(result.ready, false)
+  }
+  assert.equal(reserve.mock.callCount(), 0)
 })

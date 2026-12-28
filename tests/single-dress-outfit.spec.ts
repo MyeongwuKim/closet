@@ -54,7 +54,7 @@ test('추천한 원피스 한 벌을 코디 상세에서 오늘 일정에 담을
   await page.goto('/plan')
   await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
-  await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
+  await sheet.getByRole('button', { name: '계절 선택', exact: true }).click()
   await sheet.getByRole('button', { name: '봄', exact: true }).click()
   await confirmCredit(page, 'recommendation')
   await sheet.getByRole('button', { name: '추천 코디 구성 변경하기' }).click()

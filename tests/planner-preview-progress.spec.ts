@@ -403,7 +403,7 @@ for (const entryPoint of ['composer', 'detail', 'recommendation'] as const) {
       await page.goto('/plan')
       await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
       const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
-      await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
+      await sheet.getByRole('button', { name: '계절 선택', exact: true }).click()
       await sheet.getByRole('button', { name: '봄', exact: true }).click()
       await confirmCredit(page, 'recommendation')
       await expect(sheet.getByText('영구 이미지 확인 코디', { exact: true })).toBeVisible()

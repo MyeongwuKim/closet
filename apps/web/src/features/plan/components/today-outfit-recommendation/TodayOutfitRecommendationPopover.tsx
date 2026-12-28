@@ -35,7 +35,7 @@ export function TodayOutfitRecommendationPopover({
   onClose,
   onApplied,
 }: TodayOutfitRecommendationPopoverProps) {
-  const [draft, setDraft] = useState<{ owner: string; text: string }>()
+  const [draft, setDraft] = useState<{ owner: string; text: string; itemId?: string }>()
 
   const baseItem = initialItem
   const keyboard = useKeyboardViewport()
@@ -111,7 +111,7 @@ export function TodayOutfitRecommendationPopover({
   if (step === 'request' && request && meQuery.data && plannerWeekQuery.data) {
     sheetStage = 'result'
     stepContent = (
-      <RecommendationRequestStep key={meQuery.data.id} text={request} onMessage={setRequest} date={date} viewerId={meQuery.data.id}
+      <RecommendationRequestStep key={meQuery.data.id} text={request} initialItemId={draft?.itemId} onMessage={setRequest} date={date} viewerId={meQuery.data.id}
         weather={weather} onEdit={editRequest} hasScheduledOutfit={hasScheduledOutfit}
         onOpenCloset={openCloset} onOpenLookbook={onClose} onApplied={onApplied ?? onClose} />
     )
@@ -128,7 +128,12 @@ export function TodayOutfitRecommendationPopover({
       <RecommendationIntroStep
         dayLabel={dayLabel}
         date={date}
-        initialText={request}
+        initialText={draft?.itemId ? '' : request}
+        onPickItem={(item, text) => {
+          if (!owner) return
+          setDraft({ owner, text: text || '이 옷으로 코디해 줘', itemId: item.id })
+          actions.showRequest()
+        }}
         onSend={text => { setRequest(text); actions.showRequest() }}
         onRecommendWithWeather={() => actions.selectSeason('current-weather')}
         onChooseConditions={actions.showSeasons}

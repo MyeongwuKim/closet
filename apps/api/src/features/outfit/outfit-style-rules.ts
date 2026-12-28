@@ -41,10 +41,11 @@ export interface OutfitCombination<T extends StyleRuleItem> {
 export interface OutfitRequestPreferences {
   requiredItemIds: string[]
   preferredColorItemIds?: string[]
+  candidateItemIds?: string[]
   mood?: 'masculine'
   excludedItemIds: string[]
   strictColorScheme: boolean
-  occasion?: 'work' | 'casual' | 'weekend'
+  occasion?: 'work' | 'casual' | 'weekend' | 'date'
   brightness?: 'lighter' | 'darker'
 }
 
@@ -59,11 +60,25 @@ function getMannishStyleScore(item: StyleRuleItem) {
   return (structured ? 1 : 0) + (roomy ? 0.25 : 0) + (sturdy ? 0.25 : 0)
 }
 
+/** 출근에는 단정한 구성, 데이트에는 격식을 조금 덜어 낸 구성을 우선하되 실제 동선과 취향은 모델이 비교한다. */
+function getOccasionScore(item: StyleRuleItem, occasion: OutfitRequestPreferences['occasion']) {
+  if (!occasion) return 0
+  const target = { work: 0.75, date: 0.55, weekend: 0.35, casual: 0.2 }[occasion]
+  const attributes = getFashionAttributes(item)
+  const score = 1 - Math.abs(attributes.formality - target)
+  if (occasion !== 'work' && occasion !== 'date') return score
+  const text = item.name + ' ' + (item.subcategory ?? '')
+  if (/조거|트레이닝|운동복|슬리퍼|플리스|후드/.test(text)) return score - (occasion === 'work' ? 0.55 : 0.25)
+  const preferred = occasion === 'work'
+    ? /블레이저|블라우스|옥스퍼드|셔츠|슬랙스|로퍼|구두|테일러드/.test(text)
+    : /니트|풀오버|가디건|원피스|치노|데님|로퍼|트러커|재킷|자켓/.test(text) || attributes.material === 'knit'
+  return score + (preferred ? 0.35 : 0)
+}
+
 /** 격식·명도·스타일을 개별 의류 점수에 반영한다. */
 function getRequestScore(item: StyleRuleItem, request: OutfitRequestPreferences) {
   const { occasion, brightness } = request
-  const target = occasion === 'work' ? 0.75 : occasion === 'weekend' ? 0.35 : 0.2
-  const formality = occasion ? 1 - Math.abs(getFashionAttributes(item).formality - target) : 0
+  const formality = getOccasionScore(item, occasion)
   const lightness = brightness && item.category !== 'shoes' && item.category !== 'accessory'
     ? getItemLightness(item) : undefined
   const shade = lightness === undefined ? 0 : brightness === 'lighter' ? lightness : 1 - lightness
@@ -439,6 +454,7 @@ function sortPool<T extends StyleRuleItem>(
   pinned: ReadonlySet<string> = new Set(),
   requestScores?: ReadonlyMap<string, number>,
   colorMatches?: ReadonlySet<string>,
+  candidateMatches?: ReadonlySet<string>,
 ) {
   const baseItem = wardrobeItems.find((item) => item.id === baseItemId)
   const colorScores = new Map<string, number>()
@@ -457,6 +473,7 @@ function sortPool<T extends StyleRuleItem>(
     .sort((left, right) =>
       Number(right.id === baseItemId) - Number(left.id === baseItemId) ||
       Number(pinned.has(right.id)) - Number(pinned.has(left.id)) ||
+      (candidateMatches ? Number(candidateMatches.has(right.id)) - Number(candidateMatches.has(left.id)) : 0) ||
       (colorMatches ? Number(colorMatches.has(right.id)) - Number(colorMatches.has(left.id)) : 0) ||
       scores.get(right.id)! - scores.get(left.id)!,
     )
@@ -502,6 +519,7 @@ function selectDiverseCombinations<T extends StyleRuleItem>(
   combinations: OutfitCombination<T>[],
   limit: number,
   diversifyColors: boolean,
+  candidateMatches?: ReadonlySet<string>,
 ) {
   const groups = new Map<string, OutfitCombination<T>[]>()
   const itemUsage = new Map<string, number>()
@@ -519,7 +537,9 @@ function selectDiverseCombinations<T extends StyleRuleItem>(
       )
       .map((item) => item.id)
       .sort()
-    const key = outerIds.length > 0 ? outerIds.join(':') : 'without-outer'
+    // 같은 조건의 여러 옷 중 한 벌이 반복되어 모델에 다른 후보가 전달되지 않는 일을 막는다.
+    const matched = candidateMatches && combination.items.find(item => candidateMatches.has(item.id))
+    const key = matched?.id ?? (outerIds.length > 0 ? outerIds.join(':') : 'without-outer')
     const group = groups.get(key) ?? []
     group.push(combination)
     groups.set(key, group)
@@ -653,6 +673,8 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
     ? items
     : items.filter((item) => isWeatherCompatibleCombination([item], apparentTemperatureC, baseItemId))
   for (const id of pinned) if (!availableItems.some(item => item.id === id)) return []
+  const candidateMatches = request?.candidateItemIds && new Set(request.candidateItemIds)
+  if (candidateMatches && !availableItems.some(item => candidateMatches.has(item.id))) return []
   // 색만 지정한 경우 한 벌을 고정하지 않고, 해당 색 의류를 포함한 조합끼리 비교한다.
   const colorMatches = request?.preferredColorItemIds && new Set(request.preferredColorItemIds)
   if (colorMatches) {
@@ -666,7 +688,7 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
     : undefined
   // 역할별 후보 수를 제한하기 전에 사용자가 고정한 옷을 앞에 둔다.
   const pool = (options: T[], ranks?: ReadonlyMap<string, number>) =>
-    sortPool(options, availableItems, baseItemId, colorScheme, thermalContext, ranks, pinned, requestScores, colorMatches)
+    sortPool(options, availableItems, baseItemId, colorScheme, thermalContext, ranks, pinned, requestScores, colorMatches, candidateMatches)
   const tops = pool(availableItems.filter((item) => {
     const role = getFashionAttributes(item).layerRole
     return includesCategory(item, 'top') && role !== 'outer' && role !== 'mid'
@@ -681,10 +703,12 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
   ))
   const shoes = pool(availableItems.filter((item) => includesCategory(item, 'shoes')), footwearRanks)
   const accessories = pool(availableItems.filter((item) => includesCategory(item, 'accessory')))
+  const matchingAccessories = candidateMatches && accessories.filter(item => candidateMatches.has(item.id)).slice(0, 3)
   const combinations = new Map<string, T[]>()
   let warmestRank = Number.POSITIVE_INFINITY
 
   const push = (selectedItems: T[]) => {
+    if (candidateMatches && !selectedItems.some(item => candidateMatches.has(item.id))) return
     if (colorMatches && !selectedItems.some(item => colorMatches.has(item.id))) return
     for (const id of pinned) if (!selectedItems.some((item) => item.id === id)) return
     const uniqueItems = [...new Map(selectedItems.map((item) => [item.id, item])).values()]
@@ -708,6 +732,7 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
     if (shoes.length === 0) return [core]
     const rankedShoes = [...shoes].sort((left, right) =>
       Number(pinned.has(right.id)) - Number(pinned.has(left.id)) ||
+      (candidateMatches ? Number(candidateMatches.has(right.id)) - Number(candidateMatches.has(left.id)) : 0) ||
       (colorScheme === 'auto' ? 0 : getColorSchemeFitScore([...core, right], colorScheme) -
         getColorSchemeFitScore([...core, left], colorScheme)) ||
       (footwearRanks?.get(left.id) ?? 0) - (footwearRanks?.get(right.id) ?? 0),
@@ -723,6 +748,10 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
     withShoes(core).forEach((selected) => {
       push(selected)
       if (selected.length >= 5 || accessories.length === 0) return
+      if (matchingAccessories?.length && !selected.some(item => candidateMatches?.has(item.id))) {
+        for (const accessory of matchingAccessories) push([...selected, accessory])
+        return
+      }
       const accessory = colorScheme === 'auto'
         ? accessories[0]
         : [...accessories].sort((left, right) =>
@@ -794,11 +823,11 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
       Math.min(best, getOutfitReuseRank(items, repeats)), Number.POSITIVE_INFINITY)
     preferred = preferred.filter(({ items }) => getOutfitReuseRank(items, repeats) === leastUsedRank)
   }
-  const rankedCombinations = selectDiverseCombinations(preferred, 18, colorScheme === 'auto')
+  const rankedCombinations = selectDiverseCombinations(preferred, 18, colorScheme === 'auto', candidateMatches)
   if (preferred !== matchingCombinations && rankedCombinations.length < 18) {
     const preferredSet = new Set(preferred)
     const remaining = matchingCombinations.filter((combination) => !preferredSet.has(combination))
-    rankedCombinations.push(...selectDiverseCombinations(remaining, 18 - rankedCombinations.length, colorScheme === 'auto'))
+    rankedCombinations.push(...selectDiverseCombinations(remaining, 18 - rankedCombinations.length, colorScheme === 'auto', candidateMatches))
   }
   return rankedCombinations
     .map((combination, index) => ({
