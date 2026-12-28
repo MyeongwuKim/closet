@@ -57,7 +57,7 @@ export function OutfitSaveDialogView({
   backLabel = '코디 수정',
   saveDisabled,
   errorMessage,
-  seasonDescription = '선택한 옷의 공통 계절을 먼저 표시해요.',
+  seasonDescription = '함께 입기 좋은 계절을 선택하세요.',
   plannerLabel,
 }: OutfitSaveDialogViewProps) {
   const titleId = useId()
@@ -88,7 +88,7 @@ export function OutfitSaveDialogView({
         if (!isSaving && event.target === event.currentTarget) closeSave()
       }}
     >
-      <div className="outfit-save-sheet option-sheet-enter flex max-h-[min(90dvh,100%)] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface shadow-2xl sm:rounded-3xl">
+      <div className="outfit-save-sheet option-sheet-enter flex h-[42rem] max-h-[min(90dvh,100%)] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface shadow-2xl sm:rounded-3xl">
         <div aria-hidden="true" className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-line sm:hidden" />
         <header className="flex shrink-0 items-center gap-3 px-4 py-2 sm:pt-4">
           <h2 id={titleId} className="min-w-0 flex-1 text-lg font-semibold tracking-tight">
@@ -106,7 +106,7 @@ export function OutfitSaveDialogView({
           </button>
         </header>
 
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
           {isSaving ? (
             <OutfitSavingState isPersisting={isPersisting} />
           ) : (

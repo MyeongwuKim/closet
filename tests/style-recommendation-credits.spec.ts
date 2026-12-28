@@ -96,7 +96,26 @@ async function openStyleChoice(page: Page, navigate = true) {
   await composer.getByRole('button', { name: '테스트 셔츠 빠르게 담기' }).click()
   await composer.getByRole('button', { name: '하의 아이템 고르기' }).click()
   await page.getByRole('button', { name: 'AI 추천', exact: true }).click()
-  return page.getByRole('dialog', { name: '색상과 옷을 함께 추천해요' })
+  return page.getByRole('dialog', { name: '스타일 추천' })
+}
+
+for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
+  test(`${viewport.width}px: 추가 아이템과 추천 색상 세 가지가 가려지지 않고 안내와 결과의 높이가 같다`, async ({ page, mockApi }) => {
+    await page.setViewportSize(viewport)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await installStyleCredits(page, mockApi.wardrobeItems[1])
+    const choice = await openStyleChoice(page)
+    const height = (await choice.boundingBox())!.height
+    const board = page.locator('.studio-editor__stage')
+    expect(await board.evaluate(node => node.scrollHeight <= node.clientHeight)).toBe(true)
+    await choice.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+    const result = page.getByRole('region', { name: '스타일 추천', exact: true })
+    await expect(result.getByText('차분한 색감이 어울려요.')).toBeVisible()
+    expect((await result.boundingBox())!.height).toBeCloseTo(height, 0)
+    await result.getByRole('tab', { name: '어울리는 색상 찾기' }).click()
+    await expect(result.getByRole('button', { name: /레드 색상/ })).toBeInViewport({ ratio: 1 })
+    expect((await result.boundingBox())!.height).toBeCloseTo(height, 0)
+  })
 }
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {

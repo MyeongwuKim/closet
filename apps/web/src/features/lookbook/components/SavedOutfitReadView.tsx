@@ -21,7 +21,7 @@ interface Props {
 export function SavedOutfitReadView({ name, description, items, wearSummary, history, onOpenItem }: Props) {
   const displayItems = sortReadItems(items)
   return (
-    <div className="mx-auto grid w-full max-w-xl gap-4 pb-4 md:max-w-3xl md:grid-cols-[1fr_1fr] md:items-start md:gap-8">
+    <div className="mx-auto grid w-full max-w-xl gap-3 md:max-w-3xl md:grid-cols-[1fr_1fr] md:items-start md:gap-8">
       <div className="overflow-hidden rounded-2xl bg-sage">
         <OutfitItemsBox outfitName={name} items={displayItems} className="saved-outfit-detail-flatlay aspect-[8/5] w-full !p-4 md:aspect-[4/5] md:!p-5" />
       </div>
@@ -43,7 +43,7 @@ export function SavedOutfitReadView({ name, description, items, wearSummary, his
           {wearSummary?.wornCount === 0 && wearSummary.label.startsWith('착용 예정') && <p className="pb-3 pl-3 text-xs text-muted">{wearSummary.label}</p>}
           {history}
         </section>
-        <section className="mt-4" aria-label="코디 구성">
+        <section className="mt-2" aria-label="코디 구성">
           <h2 className="text-base font-semibold">코디 구성</h2>
           <OutfitCompositionItems items={items} onOpenItem={onOpenItem} />
         </section>

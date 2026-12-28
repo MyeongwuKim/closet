@@ -281,7 +281,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
     await page.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
     await page.getByRole('button', { name: '봄', exact: true }).click()
-    await expect(page.getByText('지금 조건에서는 다른 조합이 없어요.')).toBeVisible()
+    await expect(page.getByText('다른 조합이 없어요.')).toBeVisible()
     await expect(page.getByRole('button', { name: /다른 추천/ })).toHaveCount(0)
     await expect(page.getByRole('button', { name: '오늘 일정에 담기', exact: true })).toBeEnabled()
   })

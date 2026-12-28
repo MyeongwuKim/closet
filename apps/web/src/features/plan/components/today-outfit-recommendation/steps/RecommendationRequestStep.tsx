@@ -26,16 +26,16 @@ export function RecommendationRequestStep({ text, pickedId, onPick, onChange, on
       <button type="button" className="inline-flex min-h-9 items-center gap-1 self-start text-sm font-bold" onClick={onBack}>
         <ChevronLeft size={16} /> 추천 방식
       </button>
-      <label className="text-lg font-semibold" htmlFor="outfit-request">어떤 옷을 중심으로 입을까요?</label>
+      <label className="text-lg font-semibold" htmlFor="outfit-request">입고 싶은 옷 찾기</label>
       <input id="outfit-request" type="search" maxLength={120} value={text}
-        placeholder="검은색 아우터 중심으로 코디해 줘"
+        placeholder="예: 검은색 아우터"
         className="w-full rounded-xl border border-line bg-canvas px-3 py-3 text-base focus:outline-accent"
         onChange={event => onChange(event.target.value)} />
       <p role="status" className="text-sm text-muted">
         {wardrobe.isError ? '옷장을 불러오지 못했어요.' : wardrobe.isLoading ? '옷장을 확인하고 있어요.'
-          : !text.trim() ? '색상과 옷 종류 또는 상품명을 적어주세요.'
-          : picked ? `옷장에서 ${matches.length}벌을 찾았어요. 한 벌을 골라주세요.`
-          : '맞는 옷이 없어요. 색상이나 옷 이름을 바꿔보세요.'}
+          : !text.trim() ? '색상, 종류, 옷 이름으로 검색하세요.'
+          : picked ? `검색 결과 ${matches.length}벌 · 한 벌 선택`
+          : '맞는 옷이 없어요. 다른 검색어를 입력하세요.'}
       </p>
       {wardrobe.isError && <button type="button" onClick={() => void wardrobe.refetch()}>다시 불러오기</button>}
       <div className="min-h-16 flex-1 space-y-2 overflow-y-auto">
@@ -51,7 +51,7 @@ export function RecommendationRequestStep({ text, pickedId, onPick, onChange, on
       </div>
       {picked && !wardrobe.isError && <>
         <PreviewCreditSummary kind="recommendation" />
-        <AiCreditActionButton kind="recommendation" label="이 옷으로 최대 3가지 코디 추천" adLabel="광고 보고 추천받기"
+        <AiCreditActionButton hasCreditSummary kind="recommendation" label="이 옷으로 최대 3가지 코디 추천" adLabel="광고 보고 추천받기"
           onClick={() => onSelect(picked)} className="min-h-12 w-full rounded-xl bg-brand-secondary text-sm font-bold text-ink" />
       </>}
     </section>

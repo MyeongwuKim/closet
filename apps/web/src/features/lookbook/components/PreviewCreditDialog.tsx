@@ -29,7 +29,7 @@ function CreditBalance({ credits, waitSeconds, showRewards }: {
 }) {
   const { capacity, totalRemaining, adRewardsRemaining } = credits
   return (
-    <dl className="mt-4 space-y-2 rounded-2xl bg-canvas px-4 py-3 text-sm tabular-nums">
+    <dl className="mt-2 space-y-2 rounded-2xl bg-canvas px-4 py-3 text-sm tabular-nums">
       <div className="grid grid-cols-[1fr_auto] items-center gap-2 font-semibold">
         <dt>남은 사용권</dt>
         <dd className="text-xl font-bold text-accent">{capacity ? `${totalRemaining}/${capacity}` : `${totalRemaining}회`}</dd>
@@ -101,44 +101,47 @@ function PreviewCreditDialogContent({ request }: { request: { id: string; ownerI
     ? <AiCreditHistory balance={credits.data.totalRemaining} serverNow={credits.data.serverNow} />
     : null
   return createPortal(
-    <div className="option-picker-backdrop fixed inset-0 z-[200] flex items-center justify-center bg-ink/45 px-5 py-8 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) close() }}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="preview-credit-title" className="option-picker-enter max-h-[calc(100dvh-4rem)] w-full max-w-sm overflow-y-auto rounded-3xl bg-surface p-5 shadow-2xl">
-        <div className="flex items-start justify-between gap-3">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-sage text-accent"><Sparkles size={22} /></span>
+    <div className="option-picker-backdrop fixed inset-0 z-[200] flex items-center justify-center bg-ink/45 px-4 py-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) close() }}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="preview-credit-title" className={`option-picker-enter flex max-h-[calc(100dvh-2rem)] w-full max-w-sm flex-col overflow-hidden rounded-3xl bg-surface p-4 shadow-2xl ${isInfo ? 'h-[min(42rem,calc(100dvh-2rem))]' : ''}`}>
+        <header className="flex shrink-0 items-center gap-2">
+          <Sparkles size={19} className="text-accent" aria-hidden />
+          <h2 id="preview-credit-title" className="flex-1 text-lg font-semibold">{isInfo ? `${creditLabel} 안내` : `${creditLabel}이 부족해요`}</h2>
           <button ref={closeRef} type="button" onClick={close} aria-label={`${creditLabel} 안내 닫기`} className="grid size-11 place-items-center rounded-full text-muted hover:bg-canvas"><X size={20} /></button>
+        </header>
+        <div className={`min-h-0 overflow-y-auto overscroll-contain break-keep [overflow-wrap:anywhere] ${isInfo ? 'flex-1' : ''}`}>
+          {isInfo && credits.data && <CreditBalance credits={credits.data} waitSeconds={waitSeconds}
+            showRewards={Boolean(support.data) && !rewardsDisabled} />}
+          {credits.isPending ? <p className="mt-3 text-sm text-muted" role="status">사용권 확인 중…</p> : !credits.data ? null : available ? (
+            <p className="mt-2 text-sm leading-6 text-muted">
+              코디 추천과 룩북 생성에 사용해요.
+              {usesWallet && ' 한 시간에 1개씩 충전돼요.'}
+            </p>
+          ) : (
+            <p className="mt-2 text-sm leading-6 text-muted">
+              <span className="font-semibold tabular-nums" data-credit-refill-countdown>
+                {waitSeconds === 0 ? '충전 시간을 확인하고 있어요.' : `다음 충전까지 ${formatCreditRefillTime(waitSeconds)} 남았어요.`}
+              </span>
+              {canShowAdAction && ' 광고를 보면 사용권 1개를 바로 받을 수 있어요.'}
+            </p>
+          )}
+          {credits.data && noNativeAdSupport && !available && <p className="mt-3 text-xs leading-5 text-muted">광고 보상은 광고 기능이 포함된 iOS 앱에서 이용할 수 있어요.</p>}
+          {rewardsDisabled && !available && <p className="mt-3 text-xs text-muted">광고 보상을 준비 중이에요. 충전 후 다시 이용해주세요.</p>}
+          {rewardLimitReached && !available && <p className="mt-3 text-xs text-muted">오늘의 광고 보상을 모두 받았어요. 충전 후 다시 이용해주세요.</p>}
+          {(reward.error || credits.error) && <p role="alert" className="mt-3 text-xs leading-5 text-danger">{(reward.error ?? credits.error)?.message}</p>}
+          {history}
         </div>
-        <h2 id="preview-credit-title" className="mt-4 text-lg font-semibold">{isInfo ? `${creditLabel} 안내` : `${creditLabel}이 부족해요`}</h2>
-        {isInfo && credits.data && <CreditBalance credits={credits.data} waitSeconds={waitSeconds}
-          showRewards={Boolean(support.data) && !rewardsDisabled} />}
-        {credits.isPending ? <p className="mt-3 text-sm text-muted" role="status">사용권 확인 중…</p> : !credits.data ? null : available ? (
-          <p className="mt-2 text-sm leading-6 text-muted">
-            코디 추천과 룩북 생성에 함께 사용해요.
-            {usesWallet && ' 1시간마다 1개씩 충전돼요.'}
-          </p>
-        ) : (
-          <p className="mt-2 text-sm leading-6 text-muted">
-            <span className="font-semibold tabular-nums" data-credit-refill-countdown>
-              {waitSeconds === 0 ? '충전 시간을 확인하고 있어요.' : `다음 충전까지 ${formatCreditRefillTime(waitSeconds)} 남았어요.`}
-            </span>
-            {canShowAdAction && ' 광고를 보면 사용권 1개를 바로 받을 수 있어요.'}
-          </p>
-        )}
-        {credits.data && noNativeAdSupport && !available && <p className="mt-3 text-xs leading-5 text-muted">광고 보상은 광고 기능이 포함된 iOS 앱에서 이용할 수 있어요.</p>}
-        {rewardsDisabled && !available && <p className="mt-3 text-xs text-muted">광고 보상을 준비 중이에요. 충전 후 다시 이용해주세요.</p>}
-        {rewardLimitReached && !available && <p className="mt-3 text-xs text-muted">오늘의 광고 보상을 모두 받았어요. 충전 후 다시 이용해주세요.</p>}
-        {(reward.error || credits.error) && <p role="alert" className="mt-3 text-xs leading-5 text-danger">{(reward.error ?? credits.error)?.message}</p>}
-        {available && history}
-        {(isInfo && available) || !canShowAdAction ? (
-          <button type="button" onClick={close} className="mt-5 min-h-12 w-full rounded-xl bg-accent px-4 py-2 text-sm font-bold text-white">확인</button>
-        ) : (
-          <div className="mt-5 grid grid-cols-2 gap-2">
-            <button type="button" onClick={close} className="min-h-12 rounded-xl border border-line bg-canvas px-2 py-2 text-sm font-bold">기다리기</button>
-            <button type="button" disabled={!canEarn || reward.isPending || credits.isPending} onClick={() => void handleReward()} className="flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-2 py-2 text-sm font-bold text-white disabled:opacity-50">
-              {reward.isPending ? <><LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" />확인 중…</> : credits.data?.pendingRewardSessionId ? '보상 확인' : '광고 보기'}
-            </button>
-          </div>
-        )}
-        {!available && history}
+        <footer className="shrink-0 pt-3">
+          {(isInfo && available) || !canShowAdAction ? (
+            <button type="button" onClick={close} className="min-h-12 w-full rounded-xl bg-accent px-4 py-2 text-sm font-bold text-white">확인</button>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={close} className="min-h-12 rounded-xl border border-line bg-canvas px-2 py-2 text-sm font-bold">기다리기</button>
+              <button type="button" disabled={!canEarn || reward.isPending || credits.isPending} onClick={() => void handleReward()} className="flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-2 py-2 text-sm font-bold text-white disabled:opacity-50">
+                {reward.isPending ? <><LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" />확인 중…</> : credits.data?.pendingRewardSessionId ? '보상 확인' : '광고 보기'}
+              </button>
+            </div>
+          )}
+        </footer>
       </div>
     </div>, document.body,
   )

@@ -23,9 +23,6 @@ export function RecommendationPlannerStatus({
       <p className="mt-3 text-sm font-black" role={isError ? 'alert' : 'status'}>
         {dayLabel} 일정을 {isError ? '불러오지 못했어요' : '확인하고 있어요'}
       </p>
-      <p className="mt-2 text-xs leading-5 text-muted">
-        등록된 코디가 있는지 확인한 뒤 추천을 보여드릴게요.
-      </p>
       {isError && (
         <button
           type="button"

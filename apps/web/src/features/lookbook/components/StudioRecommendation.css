@@ -1,3 +1,9 @@
+/* 안내창이 포털로 열려도 코디 만들기의 추천 결과와 같은 높이를 쓴다. */
+.outfit-recommendation-choice,
+.outfit-composer__editor .studio-recommendation {
+  --studio-recommendation-height: min(70dvh, clamp(270px, 40dvh, 350px));
+}
+
 .studio-recommendation {
   display: flex;
   flex: none;

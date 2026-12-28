@@ -44,7 +44,7 @@ export function OutfitCompletionActions({
     <div className="grid gap-2.5">
       {completionMessage && (
         <p className="text-center text-[11px] font-medium text-muted" aria-live="polite">
-          {isEmpty ? '코디 칸의 +를 눌러 옷장에서 아이템을 골라주세요.' : completionMessage}
+          {isEmpty ? '+를 눌러 옷을 골라주세요.' : completionMessage}
         </p>
       )}
       {duplicateMessage && (
@@ -59,7 +59,7 @@ export function OutfitCompletionActions({
           adLabel="광고 보고 AI 룩북 만들기"
           onClick={onOpenLookbook}
           disabled={isCompleting || Boolean(completionMessage) || (!isPreviewPending && !hasAvailableLookbook && isRestoringPreview)}
-          className="flex min-h-[clamp(48px,3rem,60px)] items-center justify-center gap-[5px] rounded-xl border border-line bg-surface px-[6px] text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-65"
+          className="flex min-h-[clamp(48px,3rem,60px)] items-center justify-center gap-[5px] max-[360px]:gap-1 max-[360px]:[&_svg]:hidden rounded-xl border border-line bg-surface px-[6px] text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-65"
         >
           <Sparkles size={16} strokeWidth={1.7} aria-hidden="true" />
         </AiCreditActionButton>

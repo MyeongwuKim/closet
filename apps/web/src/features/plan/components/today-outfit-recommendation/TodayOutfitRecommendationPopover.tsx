@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { WardrobeItem, WeatherSnapshot } from '@closet/types'
-import { History, Sparkles, X } from 'lucide-react'
+import { ChevronLeft, History, Sparkles, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { trapDialogFocus } from '../../../../lib/dialogFocus'
@@ -176,7 +176,6 @@ export function TodayOutfitRecommendationPopover({
         weather={usesWeather ? weather : null}
         onOpenCloset={openCloset}
         onOpenLookbook={onClose}
-        onBack={onResultBack}
         onApplied={onApplied ?? onClose}
       />
     )
@@ -193,21 +192,32 @@ export function TodayOutfitRecommendationPopover({
         ref={popoverRef}
         className="ai-recommendation-sheet ai-recommendation-sheet--flow relative flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-[0_-12px_48px_rgba(27,27,24,0.16)]"
         data-stage={sheetStage}
-        data-base-item={baseItem ? 'true' : undefined}
         role="dialog"
         aria-modal="true"
         aria-label={initialItem ? '이 옷으로 AI 코디 추천' : `${dayLabel}의 AI 코디 추천`}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <span className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-line [@media(orientation:landscape)_and_(max-height:500px)]:hidden" aria-hidden="true" />
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-5 pt-2 pb-3 [@media(orientation:landscape)_and_(max-height:500px)]:py-1">
-          <div className="min-w-0">
-            <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-              <Sparkles className="text-brand-secondary-ink" size={16} /> {mode === 'tomorrow' ? '내일 코디 추천' : 'AI 추천 코디'}
-            </h2>
-            <p className="mt-0.5 truncate text-[11px] text-muted [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
-              {baseItem ? '이 옷을 포함한 코디를 추천해요.' : '옷장에 등록한 옷으로 추천해요.'}
-            </p>
+        <header className="flex shrink-0 items-center justify-between gap-1 border-b border-line bg-surface px-4 py-1 [@media(orientation:landscape)_and_(max-height:500px)]:py-0.5">
+          <div className="flex min-w-0 items-center gap-2">
+            {sheetStage === 'result' && onResultBack && (
+              <button type="button" onClick={onResultBack} aria-label="뒤로가기"
+                className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-canvas">
+                <ChevronLeft size={20} />
+              </button>
+            )}
+            {baseItem && (
+              <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-canvas">
+                <ClosetItemVisual item={baseItem} compact />
+              </span>
+            )}
+            <div className="min-w-0">
+              <h2 className="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
+                {!baseItem && <Sparkles className="text-brand-secondary-ink" size={16} />}
+                {mode === 'tomorrow' ? '내일 코디 추천' : 'AI 코디 추천'}
+              </h2>
+              {baseItem && <p className="truncate text-xs text-muted" title={baseItem.name}>{baseItem.name}</p>}
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {mode === 'today' && (
@@ -215,7 +225,7 @@ export function TodayOutfitRecommendationPopover({
                 type="button"
                 ref={historyButtonRef}
                 onClick={() => setIsHistoryOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-[11px] font-bold text-muted transition hover:border-ink hover:text-ink"
+                className="inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[11px] font-bold text-muted transition hover:border-ink hover:text-ink"
                 aria-label="추천 기록 보기"
               >
                 <History size={14} />
@@ -225,7 +235,7 @@ export function TodayOutfitRecommendationPopover({
             <button
               type="button"
               onClick={onClose}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-canvas"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-canvas"
               aria-label="AI 코디 추천 닫기"
               ref={closeButtonRef}
             >
@@ -233,18 +243,7 @@ export function TodayOutfitRecommendationPopover({
             </button>
           </div>
         </header>
-        {baseItem && (
-          <div className="flex shrink-0 items-center gap-2.5 border-b border-line bg-sage/40 px-4 py-2.5 [@media(orientation:landscape)_and_(max-height:500px)]:py-1">
-            <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface [@media(orientation:landscape)_and_(max-height:500px)]:size-8">
-              <ClosetItemVisual item={baseItem} compact />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold text-muted">기준 아이템 · 추천에 항상 포함</p>
-              <p className="mt-0.5 truncate text-xs font-black">{baseItem.name}</p>
-            </div>
-          </div>
-        )}
-        <div key={step} className="min-h-0 flex-1 overflow-y-auto px-5 py-4 [&>section]:mt-0">
+        <div key={step} className="min-h-0 flex-1 overflow-y-auto px-4 py-2 [&>section]:mt-0">
           {stepContent}
         </div>
       </section>

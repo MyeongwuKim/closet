@@ -69,3 +69,29 @@ for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 844 }
     await expect.poll(getBodyOverflow).toBe(initialOverflow)
   })
 }
+
+test('작은 화면에서 배정 달력의 주 수와 코디 이름이 바뀌어도 버튼 위치가 유지된다', async ({ page, mockApi }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.clock.setFixedTime(new Date('2026-11-23T12:00:00+09:00'))
+  const previous = createOutfit({ id: 'previous', name: '가을날 입었던 편안한 퇴근 후 데이트 코디와 미니멀한 출근룩' })
+  mockApi.plannerEntries = [{
+    date: '2026-11-24', title: previous.name, occasion: null, temperatureC: null, weatherSummary: null,
+    outfit: { ...previous, plannerOnly: true },
+  }]
+  await page.goto('/lookbook')
+  await page.getByRole('button', { name: '기본 코디 코디 상세 보기' }).click()
+  await page.getByRole('button', { name: '플래너에 담기', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '플래너에 담기', exact: true })
+  const confirm = dialog.getByRole('button', { name: '이 날짜에 담기' })
+  await expect(confirm).toBeEnabled()
+  await expect(dialog).toHaveCSS('opacity', '1')
+  const bounds = await confirm.boundingBox()
+  await dialog.getByRole('button', { name: '2026-11-24, 코디 있음' }).click()
+  await expect(dialog.getByRole('status')).toContainText(previous.name)
+  expect(await confirm.boundingBox()).toEqual(bounds)
+  await dialog.getByRole('button', { name: '다음 달' }).click()
+  await expect(dialog.getByRole('button', { name: '2026-12-01, 비어 있음' })).toBeEnabled()
+  expect(await confirm.boundingBox()).toEqual(bounds)
+  expect(await dialog.evaluate(node => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1)
+  await expect(confirm).toBeInViewport({ ratio: 1 })
+})

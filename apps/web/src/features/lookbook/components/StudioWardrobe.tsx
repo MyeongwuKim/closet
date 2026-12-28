@@ -165,7 +165,7 @@ export function StudioWardrobe({
           <OutfitSubcategoryChips options={categories} value={values.subcategory} label={title} onChange={subcategory => change({ subcategory })} />
           <StudioChips chips={chips} />
           <StudioWardrobeGrid columns={columns} setColumns={setColumns} {...cards} items={visible} empty={empty} />
-          {footer ?? <p className="studio-wardrobe-caption">옷을 누르면 <b>착장에 바로 반영</b>하고 돌아가요</p>}
+          {footer ?? <p className="studio-wardrobe-caption">옷을 누르면 <b>코디에 바로 적용</b>돼요.</p>}
         </div>
       </section>, document.body)}
     {filterOpen && createPortal(<div className="studio-filter-overlay" data-expanded={expanded}>

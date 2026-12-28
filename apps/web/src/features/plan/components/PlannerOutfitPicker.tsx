@@ -319,7 +319,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
       inert={isFacetPickerOpen || detailOutfit !== null || Boolean(leaveAction) || routeBlocker.state === 'blocked'}
     >
       <header className={`shrink-0 border-b border-line ${dayEntry ? 'bg-canvas/95 backdrop-blur' : 'bg-canvas'}`}>
-        <div className="mx-auto flex min-h-16 max-w-4xl items-center gap-3 px-3 py-2 sm:px-5">
+        <div className="mx-auto flex min-h-14 max-w-4xl items-center gap-3 px-3 py-1 sm:min-h-16 sm:px-5">
           <button
             type="button"
             onClick={() => requestLeave(onClose)}
@@ -330,10 +330,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
           >
             <ChevronLeft size={25} />
           </button>
-          <div>
-            <h1 className="text-lg font-semibold">{dialogTitle}</h1>
-            {dayEntry && <p className="text-xs text-muted">코디북에서 고르세요.</p>}
-          </div>
+          <h1 className="text-lg font-semibold">{dialogTitle}</h1>
         </div>
       </header>
 
@@ -350,7 +347,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
             <p className="mt-1 truncate text-xs text-muted" title={hasAssignedOutfit ? activeEntry?.title : undefined}>
               {isWearConfirmed ? '날짜 상세에서 착용을 취소하면 편집할 수 있어요.'
                 : hasAssignedOutfit ? `현재 코디 · ${activeEntry?.title || '저장한 코디'}`
-                  : activeEntry ? '코디를 담으면 다음 빈 날짜가 선택돼요.' : '수정할 요일을 선택하세요.'}
+                  : activeEntry ? '담으면 다음 빈 날짜로 넘어가요.' : '수정할 요일을 선택하세요.'}
             </p>
           </div>
           {hasAssignedOutfit && <button type="button" onClick={openCurrentComposition} disabled={isOutfitChangePending}
@@ -369,7 +366,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
             </div>
             {outfits.length > 0 && facetControls}
             {visibleOutfits.length > 0 && <>
-              <p className="my-2 flex items-center gap-1.5 text-xs text-muted"><Info size={14} aria-hidden="true" /> 구성 보기 · 사진을 누르면 선택한 날짜에 담겨요.</p>
+              <p className="my-2 flex items-center gap-1.5 text-xs text-muted"><Info size={14} aria-hidden="true" /> 사진을 누르면 선택한 날짜에 담겨요.</p>
               <PlannerWeeklyOutfitGrid outfits={visibleOutfits} items={items} selectedId={selectedWeeklyId}
                 canAssign={Boolean(activeEntry && !isWearConfirmed)} disabled={isOutfitChangePending}
                 onAssign={weekly.stage} onOpenComposition={outfit => setComposition({ outfit, candidate: true })} />
@@ -382,7 +379,6 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
               <h2 className="text-xl font-semibold">
                 {`${formattedDay}에 ${confirmWorn || isWearConfirmed ? '입은' : '넣을'} 코디`}
               </h2>
-              {isWearConfirmed && <p className="mt-1 text-sm text-muted">실제로 입은 코디가 기록되어 있어요.</p>}
             </div>
             {filterTools}
           </div>}
@@ -390,7 +386,7 @@ export function PlannerOutfitPicker({ dayEntry, onClose, onAssigned, lockBodyScr
           {dayEntry && (isWearConfirmed ? (
             <div className="mt-5 rounded-3xl border border-line bg-surface p-5">
               <h3 className="font-bold text-ink">착용 완료</h3>
-              <p className="mt-1 text-sm text-muted">코디를 바꾸거나 비우려면 날짜 상세에서 먼저 착용을 취소해주세요.</p>
+              <p className="mt-1 text-sm text-muted">바꾸거나 비우려면 날짜 상세에서 착용을 취소하세요.</p>
             </div>
           ) : outfits.length === 0 ? emptyCatalogOutfits : (
             <>

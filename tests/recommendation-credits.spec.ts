@@ -210,7 +210,7 @@ test('충전 대기 시간과 광고 즉시 지급을 선택하고 보상 후 �
   await expect(dialog).toHaveCount(0)
   await expect(sheet.getByRole('button', { name: '오늘 날씨로 바로 추천', exact: true })).toBeEnabled()
   await expect(sheet.getByText('AI 사용권 1/5', { exact: true })).toBeVisible()
-  await expect(sheet.getByRole('heading', { name: '오늘 입을 코디를 골라드릴까요?', exact: true })).toBeVisible()
+  await expect(sheet.getByRole('heading', { name: '오늘 뭐 입지?', exact: true })).toBeVisible()
   expect(recommendationCalls).toBe(0)
   await page.screenshot({ path: '.playwright-mcp/ai-credit-recommendation-ready.png', animations: 'disabled' })
   await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()

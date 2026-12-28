@@ -25,6 +25,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const composition = detail.getByRole('region', { name: '코디 구성' })
     await expect(composition.getByRole('listitem')).toHaveCount(2)
     expect((await records.boundingBox())!.y).toBeLessThan((await composition.boundingBox())!.y)
+    const content = detail.locator(':scope > .overflow-y-auto')
+    expect(await content.evaluate(node => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1)
     await page.screenshot({ path: testInfo.outputPath('outfit-detail.png'), animations: 'disabled' })
 
     const item = detail.getByRole('button', { name: '네이비 셔츠 상세정보 보기' })

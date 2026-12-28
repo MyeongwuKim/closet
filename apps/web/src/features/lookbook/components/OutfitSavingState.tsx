@@ -11,13 +11,13 @@ interface OutfitSavingStateProps {
 export function OutfitSavingState({ isPersisting }: OutfitSavingStateProps) {
   return (
     <div
-      className="flex min-h-96 flex-col items-center justify-center py-6 text-center text-ink"
+      className="flex min-h-full flex-col items-center justify-center py-6 text-center text-ink"
       role="status"
       aria-live="polite"
     >
       <svg
         viewBox="0 0 300 230"
-        className="lookbook-folding-scene mt-4 w-full max-w-72"
+        className="lookbook-folding-scene mt-4 w-full max-w-72 max-h-[34dvh]"
         data-folding={isPersisting}
         aria-hidden="true"
       >

@@ -29,7 +29,7 @@ export function OutfitRecommendationChoice({
       aria-describedby="outfit-style-choice-description"
     >
       <header className="flex items-center justify-between gap-2">
-        <h2 id="outfit-style-choice-title" className="text-lg font-bold">색상과 옷을 함께 추천해요</h2>
+        <h2 id="outfit-style-choice-title" className="text-lg font-bold">스타일 추천</h2>
         <button type="button" onClick={onClose} className="grid size-11 shrink-0 place-items-center text-muted"
           aria-label="스타일 제안 선택 닫기">
           <X size={19} aria-hidden="true" />
@@ -37,13 +37,13 @@ export function OutfitRecommendationChoice({
       </header>
       <ul className="outfit-recommendation-choice__features">
         <li><Shirt size={17} aria-hidden="true" />
-          {hasClosetCandidates ? `내 옷장에서 어울리는 ${categoryLabel} 찾기` : `옷장에 더 고를 ${categoryLabel} 아이템이 없어요`}
+          {hasClosetCandidates ? `내 옷장에서 ${categoryLabel} 찾기` : `추천할 ${categoryLabel} 없음`}
         </li>
-        <li><Palette size={17} aria-hidden="true" />어울리는 색상과 추천 이유 보기</li>
+        <li><Palette size={17} aria-hidden="true" />추천 색상과 이유 보기</li>
       </ul>
       <footer>
         <p id="outfit-style-choice-description" className="text-center text-xs leading-5 text-muted">
-          {hasExistingRequest ? '받은 결과는 추가 사용 없이 다시 볼 수 있어요.' : 'AI 사용권 1개로 두 추천을 함께 받아요.'}
+          {hasExistingRequest ? '이전 추천은 무료로 다시 볼 수 있어요.' : '추천 1회에 AI 사용권 1개가 필요해요.'}
         </p>
         <PreviewCreditSummary kind="recommendation" />
         <AiCreditActionButton

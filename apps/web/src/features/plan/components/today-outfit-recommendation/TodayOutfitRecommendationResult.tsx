@@ -292,7 +292,7 @@ export function TodayOutfitRecommendationResult({
                 코디 편집 <ChevronRight size={15} aria-hidden="true" />
               </button>
             </div>
-            <div className="mt-3 min-w-0">
+            <div className="mt-2 min-w-0">
               <div className="flex items-center gap-2">
                 <span
                   className="inline-flex min-w-0 items-center gap-1 rounded-full bg-sage px-2.5 py-1 text-xs font-semibold text-accent"
@@ -308,7 +308,7 @@ export function TodayOutfitRecommendationResult({
               >
                 {formatRecommendationHeadline(recommendation.headline)}
               </h2>
-              <p className="mt-1.5 break-keep text-sm leading-6 text-muted wrap-anywhere">
+              <p className="mt-1 break-keep text-sm leading-5 text-muted wrap-anywhere">
                 {recommendation.summary}
               </p>
               {isColorSchemeFallback && (
@@ -320,7 +320,7 @@ export function TodayOutfitRecommendationResult({
                     {getColorSchemeLabel(colorScheme)} 조합을 찾지 못했어요
                   </strong>
                   <span className="mt-0.5 block text-muted">
-                    이번에는 기본 추천을 보여드려요.
+                    대신 다른 색으로 맞췄어요.
                   </span>
                 </div>
               )}
@@ -342,8 +342,8 @@ export function TodayOutfitRecommendationResult({
           </div>
         )}
 
-        <div className="shrink-0 pb-2"><PreviewCreditSummary kind="recommendation" /></div>
-        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-line/70 pt-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-1 border-t border-line/70">
+          <PreviewCreditSummary kind="recommendation" />
           {hasOtherCombination ? (
             <AiCreditActionButton
               kind="recommendation"
@@ -352,7 +352,7 @@ export function TodayOutfitRecommendationResult({
               adLabel="광고 보고 다른 추천"
               onClick={actions.requestAnotherRecommendation}
               disabled={recommendationQuery.isFetching || isSaving}
-              className="col-span-2 flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold text-brand-secondary-ink disabled:opacity-50"
+              className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-1 text-xs font-bold text-brand-secondary-ink disabled:opacity-50"
             >
               <RefreshCw
                 className={recommendationQuery.isFetching ? 'animate-spin' : ''}
@@ -360,8 +360,12 @@ export function TodayOutfitRecommendationResult({
               />
             </AiCreditActionButton>
           ) : (
-            <p className="col-span-2 text-center text-xs text-muted">지금 조건에서는 다른 조합이 없어요.</p>
+            <p className="pb-1 text-xs text-muted">
+              {choices.length > 1 ? `추천 코디 ${choices.length}개` : '다른 조합이 없어요.'}
+            </p>
           )}
+        </div>
+        <div className="grid shrink-0 grid-cols-2 gap-2 pt-1">
           <button
             type="button"
             onClick={(event) => lookbookOffer.openLookbook(look, event.currentTarget)}

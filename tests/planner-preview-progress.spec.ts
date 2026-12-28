@@ -74,7 +74,7 @@ async function installPreviewJobs(page: Page, mockApi: MockApi) {
   return state
 }
 
-for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`${viewport.width}px: 플래너 룩북 생성 과정과 완료 팝업을 표시하고 기존 저장 흐름으로 연결한다`, async ({ page, mockApi }, testInfo) => {
     await page.setViewportSize(viewport)
     mockApi.plannerEntries = [plannerEntry(true)]
@@ -84,6 +84,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const progress = page.getByRole('dialog', { name: 'AI가 룩북을 만들고 있어요', exact: true })
     await expect(progress).toBeVisible()
     await expect(progress).toHaveAttribute('aria-busy', 'true')
+    const panel = progress.locator(':scope > div')
+    const height = (await panel.boundingBox())!.height
+    expect(await panel.locator('.overflow-y-auto').evaluate(node => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1)
     await expect(progress.getByRole('button', { name: '닫고 계속 둘러보기' })).toBeInViewport()
     await expect.poll(() => state.startCalls).toBe(1)
     await page.screenshot({ path: testInfo.outputPath(`planner-preview-loading-${viewport.width}.png`), animations: 'disabled' })
@@ -91,6 +94,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const result = page.getByRole('dialog', { name: 'AI 룩북 미리보기', exact: true })
     await expect(result).toBeVisible()
     await expect(result.getByRole('img', { name: '선택한 옷으로 생성한 AI 룩북 미리보기' })).toBeVisible()
+    expect((await result.locator(':scope > div').boundingBox())!.height).toBeCloseTo(height, 0)
+    await expect(result.getByRole('button', { name: '이 날짜에 저장', exact: true })).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: testInfo.outputPath(`planner-preview-result-${viewport.width}.png`), animations: 'disabled' })
     await result.getByRole('button', { name: '이 날짜에 저장', exact: true }).click()
     await expect(result).toHaveCount(0)
     expect(state.savedAssets).toEqual(['planner-preview-asset'])
@@ -471,14 +477,14 @@ test('생성 실패는 오류 팝업으로 안내하고 사용자가 다시 만�
   const state = await installPreviewJobs(page, mockApi)
   state.credits = 4
   await page.goto(`/plan/${date}`)
-  await expect(page.getByText('AI 사용권 4/5', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('보유 4개 → 잔여 3개', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
   const failure = page.getByRole('dialog', { name: '미리보기를 만들지 못했어요', exact: true })
   await expect.poll(() => state.startCalls).toBe(1)
   state.credits = 5
   state.status = 'failed'
   await expect(failure.getByText('테스트 이미지 생성 실패')).toBeVisible()
-  await expect(failure.getByText('AI 사용권 5/5', { exact: true })).toBeVisible()
+  await expect(failure.getByText('보유 5개 → 잔여 4개', { exact: true })).toBeVisible()
   expect(state.startCalls).toBe(1)
   state.statusOnStart = 'processing'
   await failure.getByRole('button', { name: '다시 만들기', exact: true }).click()

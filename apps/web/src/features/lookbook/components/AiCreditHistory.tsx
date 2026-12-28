@@ -53,7 +53,7 @@ export const AiCreditHistory = memo(function AiCreditHistory({ balance, serverNo
       ) : days.size === 0 ? (
         <p className="py-4 text-center text-sm text-muted" role="status">{filter === '전체' ? '아직 사용권 내역이 없어요.' : `최근 ${filter} 내역이 없어요.`}</p>
       ) : (
-        <div className="max-h-[36dvh] overflow-y-auto overscroll-contain" key={filter}>
+        <div key={filter}>
           {[...days].map(([date, entries]) => (
             <div key={date}>
               <h3 className="pt-3 text-xs font-semibold text-muted">{date === today ? '오늘' : date.replaceAll('-', '. ')}</h3>

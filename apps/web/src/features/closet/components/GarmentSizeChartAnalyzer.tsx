@@ -118,7 +118,7 @@ export function GarmentSizeChartAnalyzer({
       })
       if (nextAnalysis.rows.length === 0) {
         setErrorMessage(
-          '사이즈 행을 찾지 못했어요. 표가 선명하게 보이는 이미지를 다시 올려주세요.',
+          '사이즈를 읽지 못했어요. 선명한 사진으로 다시 시도해 주세요.',
         )
       } else if (onRows) {
         onRows(nextAnalysis.rows)
@@ -253,7 +253,7 @@ export function GarmentSizeChartAnalyzer({
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={analysisMutation.isPending}
-          className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition hover:border-ink disabled:cursor-wait disabled:opacity-60 ${
+          className={`flex min-h-22 w-full items-center gap-3 rounded-2xl border p-4 text-left transition hover:border-ink disabled:cursor-wait disabled:opacity-60 ${
             isDragging
               ? 'border-dashed border-ink bg-sage/60'
               : 'border-line bg-surface'
@@ -276,8 +276,8 @@ export function GarmentSizeChartAnalyzer({
               {analysisMutation.isPending
                 ? '사이즈와 치수를 찾고 있어요.'
                 : isDragging
-                  ? '여기에 놓으면 바로 분석해요.'
-                  : '클릭하거나 이미지를 끌어다 놓으세요.'}
+                  ? '여기에 사진을 놓으세요.'
+                  : '사진에서 치수를 읽어 와요.'}
             </span>
           </span>
           {!analysisMutation.isPending && (

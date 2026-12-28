@@ -81,7 +81,7 @@ export function RecommendationExplanationDialog({
       }}
     >
       <section
-        className="ai-recommendation-sheet flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-2xl"
+        className="ai-recommendation-sheet ai-recommendation-sheet--flow flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-line border-b-0 bg-surface shadow-2xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="recommendation-explanation-title"
@@ -140,7 +140,7 @@ export function RecommendationExplanationDialog({
                 {getColorSchemeLabel(colorScheme)} 조합을 찾지 못했어요
               </strong>
               <span className="block text-muted">
-                이번에는 기본 추천을 보여드려요.
+                대신 다른 색으로 맞췄어요.
               </span>
             </div>
           )}
@@ -182,7 +182,7 @@ export function RecommendationExplanationDialog({
             <span className="min-w-0 flex-1">
               <strong className="block text-sm">코디 구성 보기</strong>
               <span className="mt-0.5 block truncate text-[10px] text-white/70">
-                아이템을 바꾸거나 {dayLabel} 일정에 담을 수 있어요.
+                옷 바꾸기 · {dayLabel} 일정에 담기
               </span>
             </span>
             <ChevronRight className="shrink-0" size={18} />

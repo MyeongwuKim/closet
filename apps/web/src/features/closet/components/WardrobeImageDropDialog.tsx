@@ -51,7 +51,7 @@ export function WardrobeImageDropDialog({
           </span>
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className="text-lg font-semibold tracking-[-.04em]">옷 사진 추가</h2>
-            <p id={descriptionId} className="mt-1 text-xs leading-5 text-muted">옷 한 벌씩 찍은 사진을 넣어주세요.</p>
+            <p id={descriptionId} className="mt-1 text-xs leading-5 text-muted">사진 한 장에 한 벌씩</p>
           </div>
           <button
             type="button"
@@ -81,12 +81,12 @@ export function WardrobeImageDropDialog({
             <strong className="mt-5 text-base font-semibold tracking-[-.035em]">
               {isDragging ? '여기에 놓으면 사진이 추가돼요' : '사진을 끌어오거나 붙여넣으세요'}
             </strong>
-            <span className="mt-2 text-xs text-muted">여러 장을 한 번에 추가할 수 있어요.</span>
+            <span className="mt-2 text-xs text-muted">여러 장 선택 가능</span>
             <span className="mt-5 rounded-full bg-accent px-5 py-2.5 text-xs font-medium text-white">사진 선택</span>
-            <span className="mt-3 text-xs text-muted">복사한 이미지는 <kbd className="font-sans font-medium text-ink">⌘V</kbd> / <kbd className="font-sans font-medium text-ink">Ctrl+V</kbd></span>
+            <span className="mt-3 text-xs text-muted">붙여넣기 <kbd className="font-sans font-medium text-ink">⌘V</kbd> / <kbd className="font-sans font-medium text-ink">Ctrl+V</kbd></span>
             <span className="mt-4 text-[10px] text-muted">JPEG · PNG · WEBP / 장당 최대 10MB</span>
           </button>
-          <p className="mt-4 text-center text-xs leading-5 text-muted">사진에서 옷 종류와 색상을 자동으로 찾아요.</p>
+          <p className="mt-4 text-center text-xs leading-5 text-muted">옷 종류와 색상은 자동으로 입력돼요.</p>
         </div>
       </section>
     </div>,

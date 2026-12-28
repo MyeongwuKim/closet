@@ -45,7 +45,7 @@ export function PlanMonthCalendar({
 
   return (
     <section aria-label={selection ? '담을 날짜' : undefined}
-      className={selection ? 'mt-3 overflow-hidden rounded-xl border border-line bg-surface' : 'plan-month-calendar overflow-hidden'}>
+      className={selection ? 'mt-2 overflow-hidden rounded-xl border border-line bg-surface' : 'plan-month-calendar overflow-hidden'}>
       {!selection && <div className="plan-month-index-summary" role="group" aria-label="이달의 코디 현황">
         <span><span aria-hidden="true" className="size-2 self-center rounded-full bg-sage" />코디 배정 <strong>{monthOutfits.length}일</strong></span>
         <span><Check size={14} strokeWidth={3} className="self-center" aria-hidden="true" />착용 완료 <strong>{wornCount}일</strong></span>
@@ -53,7 +53,7 @@ export function PlanMonthCalendar({
       <div className={selection ? 'grid shrink-0 grid-cols-7 border-b border-line bg-canvas/70' : 'plan-month-weekdays grid shrink-0 grid-cols-7'}>
         {weekdayLabels.map((label, index) => (
           <span
-            className={`${selection ? 'py-2.5' : 'py-1.5'} text-center text-xs font-semibold ${
+            className={`py-1.5 text-center text-xs font-semibold ${
               index === 6 ? 'text-accent' : 'text-muted'
             }`}
             key={label}
@@ -63,7 +63,8 @@ export function PlanMonthCalendar({
         ))}
       </div>
 
-      <div className={selection ? 'grid grid-cols-7' : 'plan-month-calendar-days grid grid-cols-7'}
+      {/* 배정 달력은 주 수가 달라도 이전·다음 달과 저장 버튼의 위치를 유지한다. */}
+      <div className={selection ? 'grid min-h-[16.5rem] auto-rows-fr grid-cols-7' : 'plan-month-calendar-days grid grid-cols-7'}
         style={selection ? undefined : { gridTemplateRows: `repeat(${days.length / 7}, minmax(var(--plan-month-row-min), 1fr))` }}>
         {days.map((day, index) => {
           const entry = entryByDate.get(day.date)
