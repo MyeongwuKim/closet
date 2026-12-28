@@ -7,6 +7,7 @@
 | 웹 인증 | [다른 탭의 로그인 변경 후 이전 계정 화면이 남을 위험](#browser-session) | 로컬 HTTP·HTTPS·Chromium |
 | 앱 인증 | [API 토큰이 WebView 저장소에도 복사됨](#webview-session) | 브리지 단위 검사·iOS 실행 확인 |
 | API | [서버별로 요청 한도가 따로 적용될 위험](#request-limits) | 격리한 MongoDB·Fastify |
+| 사용권 | [안내창을 한 번 열어도 내역 요청이 두 번 전송됨](#credit-history-subscription) | Playwright·모의 API |
 | 코디북 | [동시 저장으로 같은 조합이 두 번 등록됨](#duplicate-outfit) | 격리한 MongoDB |
 | 플래너 | [새로고침하면 보고 있던 주가 바뀜](#planner-week) | Playwright·모의 API |
 | 플래너 | [일부 실패 시 이미 저장한 날짜를 다시 전송할 위험](#weekly-partial-save) | Playwright·모의 API |
@@ -764,3 +765,32 @@ PR #4의 Chromium 회귀 검사에서 공유 사진 두 장을 저장하고 등�
 
 - [등록창 스크롤 잠금](../apps/web/src/features/closet/utils/registrationScrollLock.ts)
 - [공유 사진 회귀 검사](../tests/wardrobe-share-intake.spec.ts)
+
+<a name="credit-history-subscription"></a>
+
+## 개발 환경에서 사용권 내역 재구독 시 조회가 두 번 전송됨
+
+### 문제
+
+Playwright로 설정의 사용권 안내창을 한 번 열었을 때 1440px 화면에서 내역 요청이 두 번 잡혔다. 같은 시각에 시작한 첫 요청은 취소되고 두 번째 요청은 성공했다.
+
+### 원인
+
+개발 환경의 React StrictMode는 마운트 직후 구독을 해제하고 다시 연결한다. 조회 함수가 TanStack Query의 취소 신호를 전송 함수에 넘기면 마지막 구독자가 사라질 때 진행 중인 요청도 취소된다. 곧바로 같은 키를 구독해도 기존 요청을 이어받지 못한다.
+
+### 해결
+
+최근 50건을 읽는 내역 조회에서는 취소 신호를 소비하지 않아 재구독 시 진행 중인 요청을 공유하도록 했다. 계정과 잔액별로 조회 키를 구분하고 구독이 없는 완료 결과는 캐시에 남기지 않는다.
+
+### 개선 결과
+
+안내창을 열 때 내역을 한 번 조회하고 사용·충전 필터 전환은 받은 목록 안에서 처리한다.
+
+### 검증
+
+모의 GraphQL을 사용한 Chromium 390px·1440px에서 요청 횟수와 필터를 두 차례 확인했다. 내역만 실패한 경우 잔액을 유지하고 다시 조회하는 검사도 통과했다. 운영 요청 수는 측정하지 않았다.
+
+### 관련 코드
+
+- [사용권 내역 조회](../apps/web/src/features/lookbook/api/previewCreditQueries.ts)
+- [사용권 안내창 회귀 검사](../tests/ai-credit-history.spec.ts)

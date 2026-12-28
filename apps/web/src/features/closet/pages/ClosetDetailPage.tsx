@@ -59,12 +59,8 @@ export function ClosetDetailPage() {
     document.body.style.overflow = 'hidden'
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-
-      if (selectedOutfitId) {
-        setSelectedOutfitId(null)
-        return
-      }
+      // 코디가 열려 있으면 편집 초안과 그 위의 선택창을 아는 상세 화면에서 Escape를 처리한다.
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || selectedOutfitId) return
 
       if (isMatchedOutfitsOpen) {
         setIsMatchedOutfitsOpen(false)

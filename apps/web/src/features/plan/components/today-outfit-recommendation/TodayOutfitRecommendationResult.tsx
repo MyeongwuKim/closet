@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Season, WardrobeItem, WeatherSnapshot } from '@closet/types'
 import {
+  Bookmark,
   CalendarPlus,
   ChevronRight,
   LoaderCircle,
@@ -148,8 +149,9 @@ export function TodayOutfitRecommendationResult({
     hasScheduledOutfit,
     mode,
   })
-  const lookbookOffer = useRecommendationPlannerOffer(actions.applyRecommendation, () => onApplied?.())
-  const isSaving = isApplyingRecommendation || lookbookOffer.isApplying || Boolean(lookbookOffer.draft)
+  const lookbookOffer = useRecommendationPlannerOffer(actions.applyRecommendation, () => onApplied?.(), recommendationQuery.isFetching)
+  const applyingToPlanner = isApplyingRecommendation || lookbookOffer.isApplying
+  const isSaving = applyingToPlanner || Boolean(lookbookOffer.draft)
 
   if (recommendationQuery.isLoading) {
     return <TodayOutfitRecommendationLoading dayLabel={dayLabel} fetching={recommendationQuery.fetchStatus === 'fetching'} />
@@ -222,6 +224,7 @@ export function TodayOutfitRecommendationResult({
     )
   }
 
+  const look = { items: recommendation.items, name: formatRecommendationHeadline(recommendation.headline), season, style: recommendation.style }
   const isColorSchemeFallback =
     colorScheme !== 'auto' && recommendation.colorSchemeApplied === false
   const recommendationLabel = isColorSchemeFallback
@@ -340,15 +343,16 @@ export function TodayOutfitRecommendationResult({
         )}
 
         <div className="shrink-0 pb-2"><PreviewCreditSummary kind="recommendation" /></div>
-        <div className={`grid shrink-0 gap-2 border-t border-line/70 pt-3 ${hasOtherCombination ? 'min-[375px]:grid-cols-2' : ''}`}>
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-line/70 pt-2">
           {hasOtherCombination ? (
             <AiCreditActionButton
               kind="recommendation"
+              hasCreditSummary
               label="다른 추천"
               adLabel="광고 보고 다른 추천"
               onClick={actions.requestAnotherRecommendation}
               disabled={recommendationQuery.isFetching || isSaving}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-secondary-soft bg-brand-secondary-soft px-3 py-3 text-xs font-bold text-brand-secondary-ink disabled:opacity-50"
+              className="col-span-2 flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold text-brand-secondary-ink disabled:opacity-50"
             >
               <RefreshCw
                 className={recommendationQuery.isFetching ? 'animate-spin' : ''}
@@ -356,15 +360,23 @@ export function TodayOutfitRecommendationResult({
               />
             </AiCreditActionButton>
           ) : (
-            <p className="text-center text-xs text-muted">지금 조건에서는 다른 조합이 없어요.</p>
+            <p className="col-span-2 text-center text-xs text-muted">지금 조건에서는 다른 조합이 없어요.</p>
           )}
           <button
             type="button"
-            onClick={() => void lookbookOffer.apply({ items: recommendation.items, name: formatRecommendationHeadline(recommendation.headline), season })}
+            onClick={(event) => lookbookOffer.openLookbook(look, event.currentTarget)}
             disabled={recommendationQuery.isFetching || isSaving}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-3 text-sm font-bold text-surface disabled:opacity-50"
+            className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-line bg-canvas px-1 text-sm font-bold disabled:opacity-50"
           >
-            {isSaving ? (
+            <Bookmark size={16} /> 코디북에 저장
+          </button>
+          <button
+            type="button"
+            onClick={() => void lookbookOffer.apply(look)}
+            disabled={recommendationQuery.isFetching || isSaving}
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-accent px-1 py-3 text-sm font-bold text-surface disabled:opacity-50"
+          >
+            {applyingToPlanner ? (
               <LoaderCircle className="animate-spin" size={16} />
             ) : (
               <CalendarPlus size={16} />

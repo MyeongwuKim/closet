@@ -122,6 +122,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(footer).toBeVisible()
     await page.getByRole('button', { name: '결과 보기', exact: true }).click()
     await expect(choice).toHaveCount(0)
+    await expect(result.getByText('이전 추천이에요. 사용권은 차감되지 않아요.')).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('style-reopened.png'), animations: 'disabled' })
     await expect(result.getByText('차분한 색감이 어울려요.', { exact: true })).toBeVisible()
     expect(state.requests).toHaveLength(1)
     expect(state.requests[0].mode).toBeUndefined()

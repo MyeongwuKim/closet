@@ -50,7 +50,7 @@ test('오늘 날씨 추천으로 일정을 바꾼 뒤 코디북 이름·스타�
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   await sheet.getByRole('button', { name: '오늘 날씨로 바로 추천', exact: true }).click()
   await expect(sheet.getByRole('heading', { name: '맑은 날의 추천 코디' })).toBeVisible()
-  await expect(sheet.getByRole('button', { name: '코디북에 저장', exact: true })).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: '코디북에 저장', exact: true })).toBeEnabled()
   await sheet.getByRole('button', { name: '오늘 코디 바꾸기', exact: true }).click()
   const offer = page.getByRole('alertdialog', { name: '코디북에도 추가할까요?' })
   await expect(offer).toBeVisible()
@@ -138,7 +138,13 @@ test('추천 상세의 공통 보드에서 바꾼 옷과 레이어를 날짜 코
   await detail.getByRole('heading', { name: '편집할 추천 코디', exact: true }).scrollIntoViewIfNeeded()
   await page.screenshot({ path: testInfo.outputPath('recommendation-edit-board.png'), animations: 'disabled' })
   await expect(detail.getByRole('button', { name: 'AI 룩북 만들기' })).toBeVisible()
-  await expect(detail.getByRole('button', { name: '코디북에 저장', exact: true })).toHaveCount(0)
+  await expect(detail.getByRole('button', { name: '코디북에 저장', exact: true })).toBeEnabled()
+  await detail.getByRole('button', { name: '코디북에 저장', exact: true }).click()
+  const directSave = page.getByRole('dialog', { name: '이 코디를 저장할까요?' })
+  await expect(directSave.getByRole('textbox', { name: '코디 이름' })).toHaveValue('편집할 추천 코디')
+  await directSave.getByRole('button', { name: '돌아가기' }).click()
+  await expect(detail.getByRole('button', { name: '코디북에 저장', exact: true })).toBeFocused()
+  expect(mockApi.operations).not.toContain('SetDirectPlannerEntry')
   const plannerSave = page.waitForRequest((request) => request.postData()?.includes('mutation SetDirectPlannerEntry(') ?? false)
   await detail.getByRole('button', { name: '오늘 일정에 추가', exact: true }).click()
   const offer = page.getByRole('alertdialog', { name: '코디북에도 추가할까요?' })
@@ -158,3 +164,63 @@ test('추천 상세의 공통 보드에서 바꾼 옷과 레이어를 날짜 코
   await expect(detail).toHaveCount(0)
   expect(mockApi.outfits[0].items).toEqual(layers)
 })
+
+for (const width of [390, 1440]) {
+  test(`추천을 일정 변경 없이 코디북에 저장한다 (${width}px)`, async ({ page, mockApi }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    mockApi.outfits = []
+    const entries = structuredClone(mockApi.plannerEntries)
+    let requests = 0
+    await page.route('**/graphql', async (route) => {
+      const { query, variables } = route.request().postDataJSON()
+      if (!query.includes('query TodayOutfitRecommendation')) return route.fallback()
+      requests++
+      await route.fulfill({ json: { data: { todayOutfitRecommendation: {
+        ...variables.input, colorSchemeApplied: true, ready: true, headline: '겨울 출근룩',
+        summary: '따뜻한 조합이에요.', items: mockApi.wardrobeItems, reasons: [], profileSummary: [],
+        style: null, source: 'fallback', model: null, weather: null,
+      } } } })
+    })
+    await page.goto('/plan')
+    await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+    const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+    await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
+    await sheet.getByRole('button', { name: '겨울', exact: true }).click()
+    const open = sheet.getByRole('button', { name: '코디북에 저장', exact: true })
+    await expect(open).toBeInViewport()
+    await page.screenshot({ path: testInfo.outputPath('direct.png'), animations: 'disabled' })
+    await open.click()
+    const save = page.getByRole('dialog', { name: '이 코디를 저장할까요?' })
+    const name = save.getByRole('textbox', { name: '코디 이름' })
+    await expect(name).toHaveValue('겨울 출근룩')
+    await name.fill('나의 겨울 코디')
+    const submit = save.getByRole('button', { name: '코디북에 저장', exact: true })
+    if (width === 390) {
+      // 모바일 키보드가 레이아웃 크기는 유지한 채 보이는 영역만 바꾸는 상황이다.
+      await page.evaluate(() => {
+        const viewport = window.visualViewport!
+        Object.defineProperties(viewport, { height: { value: 395 }, offsetTop: { value: 50 } })
+        viewport.dispatchEvent(new Event('resize'))
+      })
+      await expect(save).toHaveCSS('height', '395px')
+      await save.evaluate(async node => {
+        await Promise.all(node.getAnimations({ subtree: true }).map(animation => animation.finished))
+      })
+      for (const field of [name, submit]) {
+        const box = await field.boundingBox()
+        expect(box!.y).toBeGreaterThanOrEqual(50)
+        expect(box!.y + box!.height).toBeLessThanOrEqual(445)
+      }
+      await page.screenshot({ path: testInfo.outputPath('keyboard.png'), clip: { x: 0, y: 50, width, height: 395 }, animations: 'disabled' })
+    }
+    await submit.click()
+    await expect(save).toHaveCount(0)
+    await expect(open).toBeFocused()
+    expect(mockApi.outfits).toHaveLength(1)
+    expect(mockApi.outfits[0]).toMatchObject({ name: '나의 겨울 코디', seasons: ['winter'] })
+    expect(mockApi.plannerEntries).toEqual(entries)
+    expect(requests).toBe(1)
+    expect(mockApi.operations).not.toContain('SetDirectPlannerEntry')
+    expect(mockApi.operations).not.toContain('StartOutfitPreview')
+  })
+}

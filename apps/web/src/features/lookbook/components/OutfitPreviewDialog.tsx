@@ -189,10 +189,11 @@ export function OutfitPreviewDialogView({
         )}
         {!isLoading && (
           <footer className="grid shrink-0 grid-cols-2 gap-2 border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-            {creditSummary && <div className="col-span-2">{creditSummary}</div>}
+            {(isSuccess || !onRetryLoad) && creditSummary && <div className="col-span-2">{creditSummary}</div>}
             <AiCreditActionButton
               label={!isSuccess && onRetryLoad ? '다시 불러오기' : '다시 만들기'}
               adLabel="광고 보고 다시 만들기"
+              hasCreditSummary={Boolean(creditSummary)}
               requiresCredit={isSuccess || !onRetryLoad}
               onClick={!isSuccess && onRetryLoad ? onRetryLoad : () => generatePreview(true)}
               className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-3 text-xs font-bold"

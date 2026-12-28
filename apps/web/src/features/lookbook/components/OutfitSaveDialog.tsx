@@ -1,3 +1,4 @@
+import { useKeyboardViewport } from '../hooks/useKeyboardViewport'
 import { useId, type Ref } from 'react'
 import { Sparkles, X } from 'lucide-react'
 import { SeasonMultiSelect } from '../../../components/SeasonMultiSelect'
@@ -30,6 +31,7 @@ type OutfitSaveDialogViewProps = Pick<OutfitComposerSession,
   | 'closeSave'
 > & {
   dialogRef?: Ref<HTMLDivElement>
+  backLabel?: string
   saveDisabled?: boolean
   errorMessage?: string | null
   seasonDescription?: string
@@ -52,6 +54,7 @@ export function OutfitSaveDialogView({
   saveOutfit,
   closeSave,
   dialogRef,
+  backLabel = '코디 수정',
   saveDisabled,
   errorMessage,
   seasonDescription = '선택한 옷의 공통 계절을 먼저 표시해요.',
@@ -59,10 +62,13 @@ export function OutfitSaveDialogView({
 }: OutfitSaveDialogViewProps) {
   const titleId = useId()
   const formId = useId()
+  const viewport = useKeyboardViewport()
 
   return (
     <div
       ref={dialogRef}
+      style={viewport}
+      data-keyboard={viewport ? true : undefined}
       className="option-picker-backdrop fixed inset-0 z-[120] flex items-end justify-center bg-ink/35 text-ink sm:items-center sm:p-5"
       role="dialog"
       aria-modal="true"
@@ -82,7 +88,7 @@ export function OutfitSaveDialogView({
         if (!isSaving && event.target === event.currentTarget) closeSave()
       }}
     >
-      <div className="outfit-save-sheet option-sheet-enter flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface shadow-2xl sm:rounded-3xl">
+      <div className="outfit-save-sheet option-sheet-enter flex max-h-[min(90dvh,100%)] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface shadow-2xl sm:rounded-3xl">
         <div aria-hidden="true" className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-line sm:hidden" />
         <header className="flex shrink-0 items-center gap-3 px-4 py-2 sm:pt-4">
           <h2 id={titleId} className="min-w-0 flex-1 text-lg font-semibold tracking-tight">
@@ -170,7 +176,7 @@ export function OutfitSaveDialogView({
             disabled={isSaving}
             className="rounded-xl border border-line bg-canvas px-3 py-3 text-xs font-bold disabled:opacity-40"
           >
-            코디 수정
+            {backLabel}
           </button>
           <button
             type="submit"

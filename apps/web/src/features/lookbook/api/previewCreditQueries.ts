@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { AiCreditKind, PreviewCredits, PreviewRewardSession } from '@closet/types'
+import type { AiCreditHistoryEntry, AiCreditKind, PreviewCredits, PreviewRewardSession } from '@closet/types'
 import { queryKeys } from '../../../lib/queryKeys'
 import { graphqlRequest } from '../../../lib/graphql'
 import { getNativeAppInfo, isNativeWebViewRuntime } from '../../../native-bridge'
@@ -12,6 +12,24 @@ const sessionFields = 'id mode adUnitId status watchedAt validUntil'
 /** 공통 AI 사용권 잔액·다음 충전 시각·테스트 충전 허용 여부를 읽는다. 조회로 횟수를 차감하지 않는다. */
 export async function getPreviewCredits(kind: AiCreditKind = 'preview') {
   return (await graphqlRequest<{ previewCredits: PreviewCredits }>(`query PreviewCredits($kind: AiCreditKind!) { previewCredits(kind: $kind) { ${creditFields} } }`, { kind })).previewCredits
+}
+
+/** 안내 창이 열려 있는 동안만 해당 계정의 내역을 유지한다. 자동 충전으로 잔액이 바뀌면 새 목록을 조회한다. */
+export function useAiCreditHistoryQuery(balance: number) {
+  const me = useMeQuery()
+  return useQuery({
+    queryKey: [...previewCreditKeys.all, me.data?.id, 'history', balance],
+    enabled: Boolean(me.data?.id),
+    gcTime: 0,
+    retry: false,
+    // 짧은 구독 해제·재연결에서도 같은 계정의 진행 중인 읽기 요청을 공유한다.
+    queryFn: async () => {
+      const result = await graphqlRequest<{ aiCreditHistory: AiCreditHistoryEntry[] }>(
+        'query AiCreditHistory { aiCreditHistory { id kind delta balance createdAt } }',
+      )
+      return result.aiCreditHistory
+    },
+  })
 }
 
 /** 개발용 충전 결과를 같은 계정의 이미지·추천 잔액에 함께 반영한다. 충전만 수행하며 AI 요청을 시작하지 않는다. */

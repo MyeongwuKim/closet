@@ -1,3 +1,4 @@
+import { useKeyboardViewport } from '../hooks/useKeyboardViewport'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { trapDialogFocus } from '../../../lib/dialogFocus'
@@ -16,6 +17,7 @@ export function OutfitStyleSelector({
 }: OutfitStyleSelectorProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [isAddingStyle, setIsAddingStyle] = useState(false)
+  const viewport = useKeyboardViewport(isAddingStyle)
   const [customStyleName, setCustomStyleName] = useState('')
   const [customStyleError, setCustomStyleError] = useState<string | null>(null)
   const customSelectedStyle =
@@ -89,6 +91,7 @@ export function OutfitStyleSelector({
       {isAddingStyle && createPortal(
         <div
           role="dialog"
+          style={viewport}
           aria-modal="true"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
@@ -107,7 +110,7 @@ export function OutfitStyleSelector({
           }}
         >
           <form
-            className="option-picker-enter w-full max-w-xs overflow-hidden rounded-[1.5rem] bg-surface shadow-2xl"
+            className="option-picker-enter max-h-full w-full max-w-xs overflow-y-auto rounded-[1.5rem] bg-surface shadow-2xl"
             onSubmit={(event) => {
               event.stopPropagation()
               event.preventDefault()
@@ -145,7 +148,7 @@ export function OutfitStyleSelector({
                   }}
                   placeholder="예: 출근룩, 여행룩"
                   maxLength={20}
-                  className="h-12 rounded-xl border border-line bg-canvas px-4 text-sm font-bold outline-none transition focus:border-accent"
+                  className="h-12 rounded-xl border border-line bg-canvas px-4 text-base font-bold outline-none transition focus:border-accent"
                   autoFocus
                 />
               </label>

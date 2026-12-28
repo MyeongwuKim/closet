@@ -10,7 +10,7 @@ import type { GraphQLContext } from '../../graphql/context.js'
 test('생성권 조회·광고 접수·로컬 보상도 로그인 없이 실행되지 않는다', async (t) => {
   const app = await buildApp()
   t.after(() => app.close())
-  for (const query of ['query { previewCredits(kind: recommendation) { totalRemaining } }', 'mutation { startPreviewReward(kind: recommendation) { id } }', 'query { previewCredits { totalRemaining } }', 'query { previewRewardSession(id: "test-session") { id } }', 'mutation { startPreviewReward { id } }', 'mutation { markPreviewRewardWatched(id: "test-session") { id } }', 'mutation { completeTestPreviewReward(id: "test-session") { id } }', 'mutation { refillTestAiCredits { totalRemaining } }']) {
+  for (const query of ['query { aiCreditHistory { id kind delta balance createdAt } }', 'query { previewCredits(kind: recommendation) { totalRemaining } }', 'mutation { startPreviewReward(kind: recommendation) { id } }', 'query { previewCredits { totalRemaining } }', 'query { previewRewardSession(id: "test-session") { id } }', 'mutation { startPreviewReward { id } }', 'mutation { markPreviewRewardWatched(id: "test-session") { id } }', 'mutation { completeTestPreviewReward(id: "test-session") { id } }', 'mutation { refillTestAiCredits { totalRemaining } }']) {
     const response = await app.inject({ method: 'POST', url: '/graphql', payload: { query } })
     assert.equal(response.json().errors?.[0]?.extensions?.code, 'UNAUTHENTICATED')
   }
@@ -57,4 +57,15 @@ test('테스트 보상은 운영 모드에서 DB 조회 전에 차단된다', as
   process.env.NODE_ENV = 'production'
   t.after(() => { if (before === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = before })
   await assert.rejects(previewCreditService.completeTestReward('user', 'session-test'), { code: 'TEST_REWARD_DISABLED' })
+})
+
+test('사용권 내역은 조회 인자와 관계없이 로그인한 계정의 공개 필드만 반환한다', async (t) => {
+  const entry = { id: 'a', kind: 'PREVIEW' as const, delta: -1, balance: 3, createdAt: new Date() }
+  t.mock.method(previewCreditRepository, 'history', async (userId: string) => {
+    assert.equal(userId, 'current-user')
+    return [{ ...entry, userId }]
+  })
+  const context = { getViewer: async () => ({ id: 'current-user' }) } as GraphQLContext
+  const result = await previewCreditResolvers.Query.aiCreditHistory(null, { userId: 'other-user' }, context)
+  assert.deepEqual(result, [{ ...entry, createdAt: entry.createdAt.toISOString() }])
 })

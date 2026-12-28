@@ -1,3 +1,4 @@
+import { AiCreditHistory } from './AiCreditHistory'
 import { useCreditRefillCountdown } from '../hooks/useCreditRefillCountdown'
 import { formatCreditRefillTime } from '../utils/creditRefillTime'
 import type { AiCreditKind, PreviewCredits } from '@closet/types'
@@ -17,7 +18,7 @@ export function PreviewCreditDialog() {
     if (request && me.data?.id !== request.ownerId) resolve(request.id, false)
     return () => { if (request) resolve(request.id, false) }
   }, [request, me.data?.id, resolve])
-  return request ? <PreviewCreditDialogContent key={request.id} request={request} /> : null
+  return request && request.ownerId === me.data?.id ? <PreviewCreditDialogContent key={request.id} request={request} /> : null
 }
 
 /** 서버에서 받은 잔액과 충전 시각만 표시한다. 충전식 지갑과 일일 무료 사용권의 잔액 기준이 다르다. */
@@ -96,6 +97,9 @@ function PreviewCreditDialogContent({ request }: { request: { id: string; ownerI
   const handleReward = async () => {
     try { await reward.mutateAsync(); resolve(request.id, true) } catch { /* 실패 안내는 mutation.error로 표시하고 같은 보상을 다시 확인한다. */ }
   }
+  const history = isInfo && credits.data?.capacity
+    ? <AiCreditHistory balance={credits.data.totalRemaining} serverNow={credits.data.serverNow} />
+    : null
   return createPortal(
     <div className="option-picker-backdrop fixed inset-0 z-[200] flex items-center justify-center bg-ink/45 px-5 py-8 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) close() }}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="preview-credit-title" className="option-picker-enter max-h-[calc(100dvh-4rem)] w-full max-w-sm overflow-y-auto rounded-3xl bg-surface p-5 shadow-2xl">
@@ -123,6 +127,7 @@ function PreviewCreditDialogContent({ request }: { request: { id: string; ownerI
         {rewardsDisabled && !available && <p className="mt-3 text-xs text-muted">광고 보상을 준비 중이에요. 충전 후 다시 이용해주세요.</p>}
         {rewardLimitReached && !available && <p className="mt-3 text-xs text-muted">오늘의 광고 보상을 모두 받았어요. 충전 후 다시 이용해주세요.</p>}
         {(reward.error || credits.error) && <p role="alert" className="mt-3 text-xs leading-5 text-danger">{(reward.error ?? credits.error)?.message}</p>}
+        {available && history}
         {(isInfo && available) || !canShowAdAction ? (
           <button type="button" onClick={close} className="mt-5 min-h-12 w-full rounded-xl bg-accent px-4 py-2 text-sm font-bold text-white">확인</button>
         ) : (
@@ -133,7 +138,7 @@ function PreviewCreditDialogContent({ request }: { request: { id: string; ownerI
             </button>
           </div>
         )}
-
+        {!available && history}
       </div>
     </div>, document.body,
   )

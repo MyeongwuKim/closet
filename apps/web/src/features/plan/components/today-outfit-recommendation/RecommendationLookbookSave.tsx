@@ -18,7 +18,7 @@ import { createOutfitItemInputs } from '../../../lookbook/utils/createOutfitLaye
 import { findDuplicateOutfit, getOutfitCompletionMessage } from '../../../lookbook/utils/outfitComposition'
 import type { RecommendationLookbookDraft } from '../../hooks/useRecommendationPlannerOffer'
 
-/** 날짜에 저장한 추천 조합을 코디북용 초안으로 복사한다. 이후 편집과 저장은 날짜 코디를 변경하지 않는다. */
+/** 추천 결과나 날짜에 저장한 조합을 코디북용 초안으로 복사한다. 이후 편집과 저장은 날짜 코디를 변경하지 않는다. */
 export function RecommendationLookbookSave({
   draft,
   onFinish,
@@ -26,7 +26,8 @@ export function RecommendationLookbookSave({
   draft: RecommendationLookbookDraft
   onFinish: () => void
 }) {
-  const [step, setStep] = useState<'offer' | 'edit' | 'save'>('offer')
+  const direct = draft.source === 'direct'
+  const [step, setStep] = useState<'offer' | 'edit' | 'save'>(direct ? 'save' : 'offer')
   const [selectedItems, setSelectedItems] = useState(draft.items)
   const closetItems = useClosetStore((state) => state.items)
   const wardrobe = useWardrobeItemsQuery(step === 'edit')
@@ -61,13 +62,13 @@ export function RecommendationLookbookSave({
       const dialogs = document.querySelectorAll(':is([role="dialog"], [role="alertdialog"])[aria-modal="true"]')
       if (!wrapperRef.current?.contains(dialogs.item(dialogs.length - 1))) return
       event.preventDefault()
-      if (step === 'save') setStep('edit')
+      if (step === 'save' && !direct) setStep('edit')
       else onFinish()
     }
 
     window.addEventListener('keydown', handleEscape)
     return () => window.removeEventListener('keydown', handleEscape)
-  }, [onFinish, step])
+  }, [direct, onFinish, step])
 
   async function saveOutfit() {
     const name = outfitName.trim()
@@ -120,7 +121,7 @@ export function RecommendationLookbookSave({
           onCancel={onFinish}
           onConfirm={() => setStep('save')}
         />
-      ) : (
+      ) : !direct && (
         <section
           role="dialog"
           aria-modal="true"
@@ -179,8 +180,11 @@ export function RecommendationLookbookSave({
           setOutfitSeasons={setOutfitSeasons}
           saveOutfit={() => void saveOutfit()}
           closeSave={() => {
-            if (!submittingRef.current) setStep('edit')
+            if (submittingRef.current) return
+            if (direct) onFinish()
+            else setStep('edit')
           }}
+          backLabel={direct ? '돌아가기' : undefined}
           saveDisabled={Boolean(saveBlock)}
           errorMessage={saveBlock ?? errorMessage}
           seasonDescription="추천을 받은 계절을 먼저 표시해요."

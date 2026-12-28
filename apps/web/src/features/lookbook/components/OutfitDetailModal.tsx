@@ -1,5 +1,5 @@
 import { AiCreditActionButton } from './AiCreditActionButton'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { OutfitPreview, Season, WardrobeItem } from '@closet/types'
 import {
@@ -37,6 +37,7 @@ import { OutfitSlotEditor } from './OutfitSlotEditor'
 import { SavedOutfitReadView } from './SavedOutfitReadView'
 import { WardrobeItemQuickViewModal } from '../../closet/components/WardrobeItemQuickViewModal'
 import { OutfitReadView } from './OutfitReadView'
+import { OutfitEditLeaveDialog } from './OutfitEditLeaveDialog'
 import { OutfitDetailHeader } from './OutfitDetailHeader'
 import { OutfitPreviewDialogView } from './OutfitPreviewDialog'
 import { PreviewCreditSummary } from './PreviewCreditSummary'
@@ -120,6 +121,7 @@ export function OutfitDetailModal({
   const [draftStyle, setDraftStyle] = useState(outfit.style)
   const [draftSeasons, setDraftSeasons] = useState<Season[]>(outfit.seasons)
   const [isInfoOpen, setIsInfoOpen] = useState(false)
+  const [cancelRequested, setCancelRequested] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   // 읽기 화면에서 선택한 옷의 간단 상세를 열고 닫을 때 원래 행으로 초점을 돌린다.
   const [viewedItem, setViewedItem] = useState<WardrobeItem | null>(null)
@@ -209,6 +211,7 @@ export function OutfitDetailModal({
   /** 서버에 저장하지 않은 구성·정보·미리보기를 버리고 보기로 돌아간다. */
   const cancelEdit = () => {
     if (isSaving) return
+    setCancelRequested(false)
     setDraftItems(getSavedOutfitItems(outfit, items))
     setDraftName(outfit.name)
     setDraftStyle(outfit.style)
@@ -217,6 +220,24 @@ export function OutfitDetailModal({
     setIsInfoOpen(false)
     setIsEditing(false)
   }
+
+  const detailRef = useRef<HTMLElement>(null)
+  const requestCancel = () => isDirty ? setCancelRequested(true) : cancelEdit()
+  // 옷을 뺀 직후에는 초점이 body로 옮겨갈 수 있다. 상위 선택창이 Escape를 먼저 처리하게 두고 상세가 맨 앞일 때만 닫는다.
+  const handleEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat || isSaving) return
+    const dialogs = document.querySelectorAll('[aria-modal="true"]:is([role="dialog"],[role="alertdialog"])')
+    if (dialogs.item(dialogs.length - 1) !== detailRef.current) return
+    event.preventDefault()
+    if (isEditing) requestCancel()
+    else onClose()
+  })
+  useEffect(() => {
+    if (readOnly) return
+    const listen = (event: KeyboardEvent) => handleEscape(event)
+    window.addEventListener('keydown', listen)
+    return () => window.removeEventListener('keydown', listen)
+  }, [readOnly])
 
   const saveChanges = async (destination: 'existing' | 'new', previewImage?: OutfitPreview) => {
     if (savingRef.current) return false
@@ -410,6 +431,7 @@ export function OutfitDetailModal({
 
   return createPortal(
     <section
+      ref={detailRef}
       className="classification-page-enter fixed inset-0 z-[90] flex h-dvh flex-col overflow-hidden bg-canvas"
       role="dialog"
       aria-modal="true"
@@ -461,6 +483,7 @@ export function OutfitDetailModal({
           </button> : <>
           {!isEditing && requiresPreviewCredit && <div className="col-span-2"><PreviewCreditSummary /></div>}
           {!isEditing ? <AiCreditActionButton
+            hasCreditSummary
             requiresCredit={requiresPreviewCredit}
             label={isPreviewInProgress ? '진행 상태 보기' : hasViewablePreview ? 'AI 룩북 보기' : 'AI 룩북 만들기'}
             adLabel="광고 보고 AI 룩북 만들기"
@@ -496,7 +519,7 @@ export function OutfitDetailModal({
             ) : (
               <ImagePlus size={15} />
             )}
-          </AiCreditActionButton> : <button type="button" onClick={cancelEdit} disabled={isSaving} className="min-h-12 rounded-xl border border-line bg-canvas px-3 py-3 text-sm font-semibold disabled:opacity-40">취소</button>}
+          </AiCreditActionButton> : <button type="button" onClick={requestCancel} disabled={isSaving} className="min-h-12 rounded-xl border border-line bg-canvas px-3 py-3 text-sm font-semibold disabled:opacity-40">취소</button>}
           {!isEditing && <button ref={plannerAssignmentButton} type="button" disabled={!canAssignToPlanner}
             onClick={() => setIsPlannerAssignmentOpen(true)}
             className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-3 text-sm font-bold text-white disabled:opacity-40">
@@ -645,6 +668,13 @@ export function OutfitDetailModal({
         }
         isPrimaryPending={isSaving}
       />
+      {isEditing && isDirty && !isSaving && (
+        <OutfitEditLeaveDialog
+          cancelRequested={cancelRequested}
+          onContinue={() => setCancelRequested(false)}
+          onDiscard={cancelEdit}
+        />
+      )}
       {saveChoice && (
         <ConfirmDialog
           title="어떻게 저장할까요?"

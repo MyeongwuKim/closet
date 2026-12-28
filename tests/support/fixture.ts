@@ -432,6 +432,7 @@ function handleGraphql(api: MockApi, { query, variables = {} }: GraphqlRequest):
       if (!imageUrl) throw new Error(`Unknown preview asset: ${id}`)
       return { outfitPreviewAsset: { assetId: id, imageUrl, mimeType: 'image/png', model: 'fixture-model' } }
     }
+    case 'AiCreditHistory': return { aiCreditHistory: [] }
     case 'PreviewCredits': return { previewCredits: { freeRemaining: 5, rewardRemaining: 0, totalRemaining: 5, capacity: 5, nextRefillAt: null, serverNow: new Date().toISOString(), adRewardsRemaining: null, rewardMode: 'test', resetsAt: new Date(Date.now() + 86_400_000).toISOString(), pendingRewardSessionId: null } }
     case 'AcknowledgeOutfitPreviewJob': return { acknowledgeOutfitPreviewJob: true }
     case 'SetWardrobeRediscoveryPushEnabled': {

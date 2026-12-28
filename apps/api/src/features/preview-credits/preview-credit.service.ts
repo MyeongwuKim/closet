@@ -1,4 +1,4 @@
-import type { AiCreditKind } from '@closet/types'
+import type { AiCreditHistoryEntry, AiCreditKind } from '@closet/types'
 import type { PreviewRewardSession } from '@prisma/client'
 import { ServiceError } from '../../graphql/errors.js'
 import { canRefillTestAiCredits, getPreviewRewardConfig } from './preview-credit-policy.js'
@@ -13,6 +13,10 @@ export function toRewardSession(session: PreviewRewardSession) {
 /** 광고 세션의 소유권과 테스트 허용 여부를 확인하고 생성권 저장소에 위임한다. */
 export const previewCreditService = {
   balance: previewCreditRepository.balance,
+  async history(userId: string): Promise<AiCreditHistoryEntry[]> {
+    const entries = await previewCreditRepository.history(userId)
+    return entries.map(({ id, kind, delta, balance, createdAt }) => ({ id, kind, delta, balance, createdAt: createdAt.toISOString() }))
+  },
   /** 개발 중 로그인 계정의 공통 지갑을 최대치로 채운다. 운영에서는 DB 접근 전에 거절한다. */
   async refillForTest(userId: string) {
     if (!canRefillTestAiCredits()) throw new ServiceError('테스트 충전은 개발 서버에서만 사용할 수 있어요.', 'TEST_CREDIT_REFILL_DISABLED')

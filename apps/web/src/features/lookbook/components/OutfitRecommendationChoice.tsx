@@ -47,6 +47,7 @@ export function OutfitRecommendationChoice({
         </p>
         <PreviewCreditSummary kind="recommendation" />
         <AiCreditActionButton
+          hasCreditSummary
           kind="recommendation"
           requiresCredit={!hasExistingRequest}
           label={hasExistingRequest ? '추천 결과 다시 보기' : '색상·옷장 함께 추천받기'}

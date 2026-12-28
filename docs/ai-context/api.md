@@ -47,6 +47,8 @@ GraphQL 계약은 [schema.ts](../../apps/api/src/graphql/schema.ts), 기능별 r
 
 위 경로는 `apps/api/src` 기준이다. 옷장 삭제 동작은 [wardrobe.service.ts](../../apps/api/src/features/wardrobe/wardrobe.service.ts)의 보관 처리와 `archivedAt`을 사용한다. 활성 옷장 필터와 관계 데이터는 [wardrobe.repository.ts](../../apps/api/src/features/wardrobe/wardrobe.repository.ts)에 있다.
 
+`aiCreditHistory`는 로그인 계정의 공용 AI 사용권 증감 내역을 최신순으로 최대 50건 반환한다. [지갑 저장소](../../apps/api/src/features/preview-credits/ai-credit-wallet.repository.ts)가 사용자 잠금 안에서 잔액과 `AiCreditWallet.history`를 함께 저장한다. 각 항목은 ID, 구분, 실제 증감량, 반영 직후 잔액, ISO 시각을 담는다. 추천·룩북 예약 시 차감하고 실패 반환, 광고 보상, 테스트 충전은 상한 내에서 잔액이 늘어난 만큼만 기록한다. 누적 자동 충전은 시간별로 나누어 반영한다. 초기 5개와 기존 내역은 소급하지 않으며 회원탈퇴 시 지갑과 함께 삭제한다.
+
 GraphQL `WardrobeItem.archivedAt`은 nullable ISO 문자열이며 기존 누락 필드는 null로 반환한다. 코디북·플래너 코디의 옷 관계는 보관 삭제한 옷도 반환해 이름·사진과 삭제 상태를 유지한다. 일반 옷장 조회·새 선택·추천의 활성 필터는 그대로 적용한다. 계약 검사는 `features/wardrobe/wardrobe.resolvers.test.ts`에 있다.
 
 `WardrobePageInput.colors`·`brandNames`·`tags`는 같은 항목 안에서 OR, 항목 사이에서는 AND로 적용한다. `includeUnbranded`는 선택한 브랜드와 미지정 옷을 함께 포함한다. 기존 `color`·`brandName`·`tag`도 복수 입력과 합쳐 처리하며, `unbrandedOnly`의 미지정 단독 조회 우선순위는 유지한다. `catalog.service.ts`의 페이지 조회와 개수 집계는 같은 사용자·활성 옷 조건을 사용하며, `catalog.service.test.ts`에서 복수 조건·기존 입력 호환·GraphQL 입력·태그 조회 경로를 검사한다.

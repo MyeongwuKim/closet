@@ -14,12 +14,12 @@ export async function lockCredits(tx: Prisma.TransactionClient, userId: string) 
   await touchAiMutex(tx, `preview-credit:${userId}`, randomUUID(), new Date())
 }
 
-/** 추천·룩북 생성은 같은 지갑에서 1개를 예약한다. kind는 소진 오류의 종류만 구분하며 잔액을 분리하지 않는다. */
+/** 추천·룩북 생성은 같은 지갑에서 1개를 예약한다. kind는 내역과 소진 오류를 구분하며 잔액을 분리하지 않는다. */
 export async function reservePreviewCredit(tx: Prisma.TransactionClient, userId: string, now = new Date(), kind: AiCreditKind = 'preview') {
   await lockCredits(tx, userId)
   const wallet = await readAiCreditWallet(tx, userId, now)
   if (wallet.balance <= 0) throw new ServiceError('AI 사용권이 없어요. 충전을 기다리거나 광고를 보고 1개를 받아 주세요.', kind === 'recommendation' ? 'RECOMMENDATION_CREDITS_EXHAUSTED' : 'PREVIEW_CREDITS_EXHAUSTED')
-  await changeAiCreditWalletBalance(tx, userId, -1, now)
+  await changeAiCreditWalletBalance(tx, userId, kind === 'recommendation' ? 'RECOMMENDATION' : 'PREVIEW', now)
   return { creditDayId: userId, creditSource: 'wallet', creditState: 'reserved' }
 }
 
@@ -27,7 +27,7 @@ export async function reservePreviewCredit(tx: Prisma.TransactionClient, userId:
 export async function settlePreviewCredit(tx: Prisma.TransactionClient, job: AiPreviewJob, succeeded: boolean) {
   if (job.creditState !== 'reserved' || !job.creditDayId) return
   await lockCredits(tx, job.userId)
-  if (!succeeded && job.creditSource === 'wallet') await changeAiCreditWalletBalance(tx, job.userId, 1)
+  if (!succeeded && job.creditSource === 'wallet') await changeAiCreditWalletBalance(tx, job.userId, 'REFUND')
   else if (!succeeded) {
     const field = job.creditSource === 'free' ? 'freeUsed' : 'rewardUsed'
     await tx.previewCreditDay.updateMany({ where: { id: job.creditDayId, [field]: { gt: 0 } }, data: { [field]: { decrement: 1 } } })
@@ -37,11 +37,18 @@ export async function settlePreviewCredit(tx: Prisma.TransactionClient, job: AiP
 
 /** 시간 충전되는 공통 지갑과 광고 번호를 관리한다. Google 거래 번호를 확인해 같은 광고를 중복 지급하지 않는다. */
 export const previewCreditRepository = {
+  /** 잔액 조회와 같은 잠금 아래 자동 충전을 반영해 지갑의 최신 내역을 읽는다. */
+  async history(userId: string) {
+    return aiTransaction(async (tx) => {
+      await lockCredits(tx, userId)
+      return (await readAiCreditWallet(tx, userId)).history
+    })
+  },
   /** 테스트 충전도 기존 사용자 잠금과 지갑 상한을 사용해 잔액을 최대 5개로 채운다. */
   async refillForTest(userId: string) {
     await aiTransaction(async (tx) => {
       await lockCredits(tx, userId)
-      await changeAiCreditWalletBalance(tx, userId, AI_CREDIT_CAPACITY)
+      await changeAiCreditWalletBalance(tx, userId, 'TEST_REFILL')
     })
   },
   /** 추천·룩북 어디서 읽어도 같은 잔액을 반환한다. 조회 시 지나간 시간 충전을 반영하고 다음 충전 시각을 함께 전달한다. */
@@ -96,7 +103,7 @@ export const previewCreditRepository = {
       if (input.eventAt.getTime() < session.createdAt.getTime() - 60_000 || input.eventAt > session.validUntil) throw new ServiceError('광고 보상 시간이 만료됐어요.', 'PREVIEW_REWARD_EXPIRED')
       const now = new Date()
       await tx.previewRewardReceipt.create({ data: { id: receiptId, sessionId: session.id, expiresAt: new Date(now.getTime() + 35 * 86_400_000) } })
-      await changeAiCreditWalletBalance(tx, session.userId, 1, now)
+      await changeAiCreditWalletBalance(tx, session.userId, 'REWARD', now)
       return tx.previewRewardSession.update({ where: { id: session.id }, data: { status: 'granted', rewardedAt: now } })
     })
   },
