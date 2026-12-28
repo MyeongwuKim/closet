@@ -45,6 +45,7 @@ export interface OutfitRequestPreferences {
   mood?: 'masculine'
   excludedItemIds: string[]
   strictColorScheme: boolean
+  comfortPreferred?: boolean
   occasion?: 'work' | 'casual' | 'weekend' | 'date'
   brightness?: 'lighter' | 'darker'
 }
@@ -75,15 +76,46 @@ function getOccasionScore(item: StyleRuleItem, occasion: OutfitRequestPreference
   return score + (preferred ? 0.35 : 0)
 }
 
+/** 상품명·종류 또는 확신도 높은 분석으로 확인되는 편한 차림의 단서만 순위와 설명에 함께 사용한다. */
+export function getComfortFeature(item: StyleRuleItem) {
+  const text = item.name + ' ' + (item.subcategory ?? '')
+  const attributes = getFashionAttributes(item)
+  const observed = attributes.confidence >= 0.6 ? attributes : undefined
+  if (item.category === 'shoes') {
+    if (text.includes('슬립온')) return '슬립온'
+    if (text.includes('스니커즈')) return '스니커즈'
+    if (text.includes('운동화')) return '운동화'
+  }
+  if (item.category === 'bottom' && !/스키니|슬림/.test(text)) {
+    const shape = observed?.silhouette
+    const roomy = shape && shape !== 'unknown'
+      ? shape === 'relaxed' || shape === 'oversized'
+      : /와이드|루즈|릴랙스|여유핏/.test(text)
+    if (roomy) return 'roomy'
+  }
+  if (item.category === 'top' || item.category === 'midlayer') {
+    if (text.includes('가디건')) return '가디건'
+    const material = observed?.material
+    const knit = material && material !== 'unknown' ? material === 'knit' : /니트|스웨터/.test(text)
+    if (knit) return '니트'
+  }
+  if (isOuterLayer(item) && attributes.warmth !== 'heavy' &&
+      (/경량|가벼운|얇은|점퍼|바람막이|블루종|트러커|재킷|자켓/.test(text) || observed?.warmth === 'light')) return 'outer'
+}
+
 /** 격식·명도·스타일을 개별 의류 점수에 반영한다. */
-function getRequestScore(item: StyleRuleItem, request: OutfitRequestPreferences) {
+function getRequestScore(item: StyleRuleItem, request: OutfitRequestPreferences, temperature?: number) {
   const { occasion, brightness } = request
   const formality = getOccasionScore(item, occasion)
   const lightness = brightness && item.category !== 'shoes' && item.category !== 'accessory'
     ? getItemLightness(item) : undefined
   const shade = lightness === undefined ? 0 : brightness === 'lighter' ? lightness : 1 - lightness
   const style = request.mood === 'masculine' ? getMannishStyleScore(item) : 0
-  return (formality + shade + style) * 4
+  // 출근 등 기존 목적 점수를 유지한다. 추운 날에는 얇은 겉옷이 보온성 있는 후보를 밀어내지 않게 한다.
+  const feature = request.comfortPreferred && getComfortFeature(item)
+  const comfort = !feature || (feature === 'outer' && temperature !== undefined && temperature < 5)
+    ? 0 : item.category === 'shoes' ? 1.4 : 1
+  return (formality + shade + style + comfort) * 4
 }
 
 const layerRoles = new Set(['base', 'mid', 'outer', 'single', 'unknown'])
@@ -683,8 +715,8 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
     }
     if (!availableItems.some(item => colorMatches.has(item.id))) return []
   }
-  const requestScores = request && (request.occasion || request.brightness || request.mood || colorMatches)
-    ? new Map(availableItems.map(item => [item.id, getRequestScore(item, request) + (colorMatches?.has(item.id) ? 4 : 0)]))
+  const requestScores = request && (request.occasion || request.brightness || request.mood || request.comfortPreferred || colorMatches)
+    ? new Map(availableItems.map(item => [item.id, getRequestScore(item, request, apparentTemperatureC) + (colorMatches?.has(item.id) ? 4 : 0)]))
     : undefined
   // 역할별 후보 수를 제한하기 전에 사용자가 고정한 옷을 앞에 둔다.
   const pool = (options: T[], ranks?: ReadonlyMap<string, number>) =>

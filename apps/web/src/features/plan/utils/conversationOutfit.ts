@@ -148,7 +148,7 @@ export function planConversation(
   const targets = current.filter(item => garments.some(g => g.category ? wardrobeItemHasCategory(item, g.category) : g.itemIds.includes(item.id)))
   const replace = action === 'replace' ? targets : []
   const byId = new Map(available.map(item => [item.id, item]))
-  const inherit = action === 'keep' || action === 'replace' || (!standalone && (relative || Boolean(draft) || Boolean(last?.request.pinned.length)))
+  const inherit = action === 'keep' || action === 'replace' || (!standalone && (relative || intent.comfortPreferred !== undefined || Boolean(draft) || Boolean(last?.request.pinned.length)))
   const previous = inherit ? last?.request : undefined
   if (previous && current.some(item => !byId.has(item.id))) return notice('옷장이 바뀌었어요. 새 코디를 요청해 주세요.')
   const excludedItemIds = [...new Set([...intent.excludedItemIds, ...replace.map(item => item.id)])]
@@ -168,7 +168,7 @@ export function planConversation(
   const preferredColor = intent.preferredColor ?? (clearColor ? undefined : previous?.preferredColor)
   const matches = preferredColor ? colorMatches(preferredColor, available, targetDate, excludedItemIds) : undefined
   if (matches && !matches.length) return notice('“' + preferredColor + '”에 맞는 옷이 없어요. 다른 색으로 찾아볼까요?')
-  const changedStyle = intent.mood !== undefined || intent.preferredColor || intent.occasion || intent.brightness || intent.colorScheme || intent.season
+  const changedStyle = intent.comfortPreferred !== undefined || intent.mood !== undefined || intent.preferredColor || intent.occasion || intent.brightness || intent.colorScheme || intent.season
   let pins = previous?.pinned ?? []
   if (action === 'keep' && last) {
     const fixed = targets.filter(item => garments.some(g => g.itemIds.includes(item.id)))
@@ -186,6 +186,7 @@ export function planConversation(
   }
   const scheme = intent.colorScheme ?? previous?.scheme ?? 'auto'
   const mood = intent.mood === null ? undefined : intent.mood ?? previous?.filters.mood
+  const comfortPreferred = intent.comfortPreferred ?? previous?.filters.comfortPreferred
   const priorOccasion = previous?.filters.occasion
   const occasion = relative && intent.occasion === 'casual' && (priorOccasion === 'date' || priorOccasion === 'work')
     ? priorOccasion : intent.occasion ?? priorOccasion
@@ -215,13 +216,16 @@ export function planConversation(
   if (requiredItemIds.length > 5 || excludedItemIds.length > 10 || requiredItemIds.some(id => excludedItemIds.includes(id))) {
     return notice('함께 적용하기 어려운 조건이에요. 꼭 입고 싶은 옷부터 알려주세요.')
   }
+  const occasionLabel = occasion && occasionNames[occasion]
+  const purpose = comfortPreferred ? (occasionLabel ? '편안한 ' + occasionLabel : '편안하게') : occasionLabel
   const labels = [...garments.slice(pickedId ? 1 : 0).map(g => g.label), preferredColor, mood && '남성적', scheme !== 'auto' && getColorSchemeLabel(scheme),
-    occasion && occasionNames[occasion], brightness && (brightness === 'lighter' ? '더 밝게' : '더 어둡게')].filter((s): s is string => Boolean(s))
+    purpose, brightness && (brightness === 'lighter' ? '더 밝게' : '더 어둡게')].filter((s): s is string => Boolean(s))
   return { kind: 'request', request: {
     date: targetDate, message, startsContext, directItemId: pickedId, ...(append && { leadIn }), season, explicitSeason: intent.season, preferredColor, scheme, candidates: options, labels, pinned: pins,
     anchors: keepOutfit ? anchors : replace.length ? anchors.filter(id => !excludedItemIds.includes(id))
       : [...new Set([...selected.map(item => item.id), ...fixed])],
     filters: { requiredItemIds, excludedItemIds, strictColorScheme: scheme !== 'auto', occasion, brightness, mood,
+      ...(comfortPreferred && { comfortPreferred }),
       ...(compare && { candidateItemIds: options[0].slice(0, 200).map(item => item.id) }),
       ...(matches && { preferredColorItemIds: seasonItemIds(matches, season) }) },
   } }

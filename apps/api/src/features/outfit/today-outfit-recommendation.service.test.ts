@@ -1546,3 +1546,102 @@ test('대화 범위가 빠지거나 지원하지 않는 값이면 응답을 폐�
   }
   assert.equal(fetch.mock.callCount(), count)
 })
+
+function officeWardrobe() {
+  return [
+    createItem('shirt', 'top', { name: '옥스퍼드 셔츠' }),
+    createItem('knit', 'top', { name: '라운드 니트' }),
+    createItem('hood', 'top', { name: '그래픽 후드' }),
+    createItem('slacks', 'bottom', { name: '슬림 슬랙스' }),
+    createItem('wide', 'bottom', { name: '세미와이드 슬랙스' }),
+    createItem('training', 'bottom', { name: '트레이닝 조거 팬츠' }),
+    createItem('dress-shoes', 'shoes', { name: '구두' }),
+    createItem('sneakers', 'shoes', { name: '스니커즈' }),
+    createItem('coat', 'outer', { name: '테일러드 코트' }),
+    createItem('jacket', 'outer', { name: '가벼운 재킷' }),
+  ]
+}
+
+test('편안한 출근 요청은 단정한 하의를 유지하면서 니트·여유 있는 바지·스니커즈와 재킷을 우선한다', async t => {
+  setupWardrobe(t, officeWardrobe())
+  const office = { ...input, occasion: 'work' }
+  const regular = await todayOutfitRecommendationService.recommend(userId, office)
+  const relaxed = await todayOutfitRecommendationService.recommend(userId, { ...office, comfortPreferred: true })
+  assert.ok(regular.items.some(item => item.id === 'coat'))
+  assert.ok(regular.items.some(item => item.id === 'dress-shoes'))
+  assert.deepEqual(relaxed.items.map(item => item.id).sort(), ['jacket', 'knit', 'sneakers', 'wide'])
+  assert.match(relaxed.summary, /슬랙스/)
+  assert.doesNotMatch(relaxed.summary, /착용감|편안해요|푹신/)
+  assert.equal(relaxed.source, 'fallback')
+})
+
+test('편안함 선호보다 직접 고른 코트와 한파에 필요한 보온을 우선한다', async t => {
+  setupWardrobe(t, officeWardrobe())
+  const request = { ...input, occasion: 'work', comfortPreferred: true, includeAlternatives: true }
+  const pinned = await todayOutfitRecommendationService.recommend(userId, { ...request, baseItemId: 'coat' })
+  assert.ok(pinned.items.some(item => item.id === 'coat'))
+  const forecast = (temperature: number) => ({
+    date: input.date, temperatureC: temperature, minTemperatureC: temperature - 3, maxTemperatureC: temperature + 3,
+    apparentTemperatureC: temperature, weatherCode: 0, precipitationProbability: 0, summary: '맑음',
+    recommendedSeason: 'autumn' as const, source: 'open-meteo' as const, attribution: 'Open-Meteo', attributionUrl: 'https://open-meteo.com/',
+  })
+  const mild = await todayOutfitRecommendationService.recommend(userId, { ...request, weather: forecast(7) })
+  assert.ok(mild.items.some(item => item.id === 'jacket'))
+  const cold = await todayOutfitRecommendationService.recommend(userId, { ...request, weather: forecast(-12) })
+  assert.ok(cold.items.some(item => item.id === 'knit'))
+  // 한파 대안에는 니트뿐 아니라 보온 기준을 통과한 후드도 들어갈 수 있다.
+  for (const choice of [cold, ...('alternatives' in cold ? cold.alternatives : [])]) {
+    assert.ok(choice.items.some(item => item.id === 'coat'))
+    assert.ok(choice.items.some(item => item.id === 'knit' || item.id === 'hood'))
+  }
+})
+
+test('편안함 선호는 상황과 별도로 한 번의 모델 요청과 사용권 재사용 키에 반영한다', async t => {
+  setupWardrobe(t, officeWardrobe())
+  process.env.OPENAI_API_KEY = 'test-key'
+  const reserve = t.mock.method(recommendationCreditRepository, 'reserve', async (_owner: string, _input: unknown) =>
+    ({ id: 'credit-test', token: 'token', resultText: null }))
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const body = JSON.parse(String(options.body))
+    const prompt = JSON.parse(body.input[1].content)
+    const chosen = prompt.candidates[0]
+    if (prompt.comfortPreferred) {
+      assert.match(body.input[0].content, /편안/)
+      assert.ok(chosen.evidence.some((entry: { text: string }) => entry.text.includes('슬랙스')))
+    }
+    return Response.json({ output_text: JSON.stringify({
+      candidateId: chosen.id, evidenceId: chosen.evidence[0].id, tip: '상의 앞자락을 살짝 넣어 보세요.',
+    }) })
+  })
+  for (const comfortPreferred of [undefined, false, null, true]) {
+    const result = await todayOutfitRecommendationService.recommend(userId, {
+      ...input, occasion: 'work', conversation: ['출근룩 골라줘'], comfortPreferred,
+    })
+    assert.equal(result.source, 'ai')
+  }
+  const keys = reserve.mock.calls.map(call => call.arguments[1])
+  assert.deepEqual(keys[0], keys[1])
+  assert.deepEqual(keys[1], keys[2])
+  assert.notDeepEqual(keys[2], keys[3])
+  assert.deepEqual(fetch.mock.calls.map(call => {
+    const { occasion, comfortPreferred } = JSON.parse(JSON.parse(String(call.arguments[1]?.body)).input[1].content)
+    return [occasion, comfortPreferred]
+  }), [['work', undefined], ['work', true]])
+})
+
+test('편안함 선호 설명은 슬립온을 그대로 부르고 신뢰도 높은 분석에 어긋나는 핏과 소재를 단정하지 않는다', async t => {
+  const attributes = { layerRole: 'base', silhouette: 'slim', pattern: 'solid', material: 'cotton',
+    warmth: 'medium', formality: 0.5, confidence: 0.9 }
+  setupWardrobe(t, [
+    createItem('top', 'top', { name: '니트 스타일 상의', fashionAttributes: attributes }),
+    createItem('pants', 'bottom', { name: '와이드 슬랙스', fashionAttributes: { ...attributes, layerRole: 'single' } }),
+    createItem('shoes', 'shoes', { name: '슬립온' }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, { ...input, comfortPreferred: true })
+  assert.match(result.summary, /슬립온/)
+  assert.doesNotMatch(result.summary, /운동화|스니커즈/)
+  const clothing = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, comfortPreferred: true, excludedItemIds: ['shoes'],
+  })
+  assert.doesNotMatch(clothing.summary, /여유 있는 실루엣|니트를 맞춰/)
+})

@@ -298,6 +298,20 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
     expect(sent[1]).toMatchObject({ occasion: 'date', conversation: [date], candidateItemIds: ['coat', 'jacket'], requiredItemIds: [] })
     expect(sent[1].baseItemId).toBeUndefined()
     await snap('result')
+
+    await button('새 대화').click()
+    const comfort = '편안한 출근룩 추천해줘'
+    await input.fill(comfort)
+    await input.press('Enter')
+    await expect(sheet.getByRole('heading', { name: /편안한 출근룩/ })).toBeVisible()
+    await expect(button('추천받기')).toBeInViewport({ ratio: 1 })
+    await snap('comfortable-work')
+    expect(sent).toHaveLength(2)
+    await button('추천받기').click()
+    await expect(button('테일러드 재킷 바꾸기')).toBeVisible()
+    expect(sent[2]).toMatchObject({ occasion: 'work', comfortPreferred: true, conversation: [comfort], requiredItemIds: [] })
+    expect(sent[2].candidateItemIds).toBeUndefined()
+    expect(sent[2].baseItemId).toBeUndefined()
   })
 }
 
@@ -389,8 +403,8 @@ test('데이트룩을 조정한 뒤 모델이 새 요청으로 구분하면 그 
     await expect(sheet.getByText(['추천 코디 1개', '이어서 추천한 코디 1개', '새 코디 1개', '이어서 추천한 코디 1개'][index], { exact: true })).toBeVisible()
     if (index === 2) await page.screenshot({ path: testInfo.outputPath('fresh.png'), animations: 'disabled' })
   }
-  expect(requests[1]).toMatchObject({ occasion: 'date', conversation: messages.slice(0, 2) })
-  expect(requests[2]).toMatchObject({ occasion: 'casual', conversation: messages.slice(0, 3) })
-  expect(requests[3]).toMatchObject({ occasion: 'casual', conversation: messages.slice(2) })
+  expect(requests[1]).toMatchObject({ occasion: 'date', comfortPreferred: true, conversation: messages.slice(0, 2) })
+  expect(requests[2]).toMatchObject({ occasion: 'casual', comfortPreferred: true, conversation: messages.slice(0, 3) })
+  expect(requests[3]).toMatchObject({ occasion: 'casual', comfortPreferred: true, conversation: messages.slice(2) })
   await expect(sheet.getByText(messages[0], { exact: true })).toHaveCount(1)
 })

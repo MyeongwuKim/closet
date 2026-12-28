@@ -154,3 +154,23 @@ test('일정과 입을 옷을 분리하고 나중에 지정한 약속을 우선�
   assert.equal(parse('데이트룩 말고 출근룩으로').occasion, 'work')
   assert.equal(parse('출근룩 말고 데이트룩으로').occasion, 'date')
 })
+
+test('편안함은 착용 목적과 따로 읽고 캐주얼이나 불편하다는 단어만으로 가정하지 않는다', () => {
+  for (const message of ['편안한 출근룩', '편한옷으로 출근할래', '회사에 편안하게 입고 가고 싶어', '출근길에 많이 걸어', '출근할 때 움직이기 좋은 코디']) {
+    const intent = parse(message)
+    assert.equal(intent.occasion, 'work', message)
+    assert.equal(intent.comfortPreferred, true, message)
+  }
+  assert.equal(parse('편하게 데이트').occasion, 'date')
+  assert.equal(parse('편하게 데이트').comfortPreferred, true)
+  assert.equal(parse('캐주얼 출근룩').comfortPreferred, undefined)
+  assert.equal(parse('불편한 코트 말고').comfortPreferred, undefined)
+  assert.equal(parse('편한 룩 말고 격식 있게').comfortPreferred, false)
+})
+
+test('편안함을 취소한 요청은 같은 문장에 출근이나 코디가 있어도 해제한다', () => {
+  for (const message of ['편안한 코디 말고 포멀하게', '편한 출근룩 말고 정장으로', '편한 게 아니라 단정하게']) {
+    assert.equal(parse(message).comfortPreferred, false, message)
+  }
+  assert.equal(parse('편한 출근룩 말고 편하게 데이트할 옷').comfortPreferred, true)
+})

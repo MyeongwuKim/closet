@@ -44,6 +44,7 @@ import {
   excludeOuterItems,
   getColorSchemeFitScore,
   getCoreCombinationKey,
+  getComfortFeature,
   getFashionAttributes,
   getOutfitReuseRank,
   preferWarmthFits,
@@ -60,6 +61,7 @@ export interface TodayOutfitRecommendationInput {
   mood?: string | null
   excludedItemIds?: string[] | null
   occasion?: string | null
+  comfortPreferred?: boolean | null
   brightness?: string | null
   strictColorScheme?: boolean | null
   includeAlternatives?: boolean | null
@@ -282,6 +284,7 @@ async function requestOpenAiRecommendation(
   const input = {
     season: seasonLabels[season],
     occasion: request?.occasion,
+    comfortPreferred: request?.comfortPreferred,
     mood: request?.mood,
     brightness: request?.brightness,
     apparentTemperatureC: weather?.apparentTemperatureC,
@@ -290,7 +293,7 @@ async function requestOpenAiRecommendation(
     wardrobe,
     previousItemNumbers: chat?.previous.map(item => itemNumbers.get(item.id)),
     candidates: candidates.map(({ id, items }) => {
-      const description = chat && describeSelectedCombination(items, baseItem, weather, colorScheme)
+      const description = chat && describeSelectedCombination(items, baseItem, weather, colorScheme, request?.comfortPreferred)
       const evidence = description && [...new Set([description.summary, ...description.reasons])]
         .map((text, index) => ({ id: id + '/' + index, text }))
       return { id, itemNumbers: items.map(item => itemNumbers.get(item.id)), evidence }
@@ -337,6 +340,10 @@ async function requestOpenAiRecommendation(
               ...(request?.candidateItemIds
                 ? ['요청옷후보가 참인 옷은 사용자가 말한 조건에 맞는 선택지입니다. 여러 벌이라면 각 후보의 나머지 옷까지 비교해 약속과 취향에 가장 잘 맞는 한 조합을 고르세요.']
                 : []),
+              ...(request?.comfortPreferred ? [
+                'comfortPreferred는 편안한 차림을 원하는 취향입니다. 출근이라면 단정한 하의나 상의를 남기되 니트, 여유 있는 바지, 스니커즈 등으로 격식을 덜어낸 후보를 우선하세요.',
+                '직접 고른 옷과 기온에 맞는 보온을 지키세요. 비슷한 보온의 대안이 있다면 정장 코트보다 가볍게 걸치는 겉옷도 비교하세요. 실제 착용감이나 무게를 단정하지 말고 연출법을 제안하세요.',
+              ] : []),
               ...(request?.occasion === 'date'
                 ? ['데이트는 방문 장소, 걷는 시간, 편하게 입고 싶은지 등을 고려하세요. 지나치게 격식을 갖추거나 운동복에 치우치지 않되 사용자가 직접 말한 취향을 우선하세요.']
                 : request?.occasion === 'work'
@@ -488,12 +495,26 @@ function describeTexture(items: WardrobeItemWithImages[]) {
   return null
 }
 
-/** 선택한 조합의 배색 효과를 먼저 보여주고, 실제로 확인한 핏·질감과 기온에 맞는 겹쳐 입기 방법을 덧붙인다. */
+/** 실제로 고른 옷의 조합을 설명한다. 착용감이나 신발의 기능은 추정하지 않는다. */
+function describeComfort(items: WardrobeItemWithImages[]) {
+  const features = new Set(items.map(getComfortFeature))
+  const slacks = items.some(item => item.category === 'bottom' && /슬랙스/.test(item.name + ' ' + (item.subcategory ?? '')))
+  const shoes = [...features].find(feature => feature === '슬립온' || feature === '스니커즈' || feature === '운동화')
+  const withShoes = shoes && (shoes === '슬립온' ? '슬립온으로' : shoes + '로')
+  if (slacks && withShoes) return `슬랙스로 단정함을 살리고 ${withShoes} 격식을 조금 덜었어요.`
+  if (slacks && features.has('니트')) return '슬랙스에 니트를 맞춰 단정하면서도 부드러운 인상을 살렸어요.'
+  if (slacks && features.has('가디건')) return '슬랙스에 가디건을 걸쳐 격식을 조금 덜었어요.'
+  if (features.has('roomy')) return '하의는 몸에 붙는 느낌을 줄이려고 여유 있는 실루엣으로 골랐어요.'
+  if (withShoes) return `신발은 ${withShoes} 골라 조금 더 가벼운 분위기를 냈어요.`
+}
+
+/** 선택한 조합의 연출 의도나 배색 효과를 보여주고, 확인한 핏·질감과 기온에 맞는 겹쳐 입기 방법을 덧붙인다. */
 function describeSelectedCombination(
   items: WardrobeItemWithImages[],
   baseItem?: WardrobeItemWithImages,
   weather?: WeatherSnapshot | null,
   colorScheme: TodayOutfitColorScheme = 'auto',
+  comfortPreferred = false,
 ) {
   const label = (item: WardrobeItemWithImages) => {
     const name = item.name.trim().replace(/\s+/gu, ' ')
@@ -530,7 +551,8 @@ function describeSelectedCombination(
   }
   const texture = describeTexture([inner, bottom, middle, outer].filter(item => item !== undefined))
   if (texture) reasons.push(texture)
-  const summary = colors?.summary ?? reasons.shift() ?? (bottom
+  const comfort = comfortPreferred ? describeComfort(items) : undefined
+  const summary = comfort ?? colors?.summary ?? reasons.shift() ?? (bottom
     ? '상의와 하의를 같은 계절에 입을 수 있는 옷에서 골랐어요.'
     : '원피스 한 벌로 상하의를 따로 맞출 필요가 없어요.')
   return { headline: `${label(lead)} 중심 코디`, summary, reasons }
@@ -611,9 +633,10 @@ function parseRequestPreferences(
   const preferred = input.preferredColorItemIds ?? undefined
   const candidates = input.candidateItemIds ?? undefined
   const occasion = input.occasion ?? undefined
+  const comfortPreferred = input.comfortPreferred === true
   const brightness = input.brightness ?? undefined
   if (!required.length && !excluded.length && !input.strictColorScheme &&
-      occasion === undefined && brightness === undefined && !preferred && !candidates && mood === undefined) return undefined
+      !comfortPreferred && occasion === undefined && brightness === undefined && !preferred && !candidates && mood === undefined) return undefined
   const owned = new Set(items.map(item => item.id))
   const invalidIds = (ids: string[], max: number) => ids.length > max || new Set(ids).size !== ids.length ||
     ids.some(id => !owned.has(id))
@@ -635,6 +658,7 @@ function parseRequestPreferences(
     excludedItemIds: [...excluded].sort(),
     strictColorScheme: input.strictColorScheme === true,
     occasion,
+    ...(comfortPreferred && { comfortPreferred }),
     brightness,
   }
 }
@@ -815,7 +839,7 @@ export const todayOutfitRecommendationService = {
     // 각 코디의 설명은 해당 조합의 옷으로 계산하고 AI가 고른 조합에만 모델명을 표시한다.
     const describeChoice = ({ items }: TodayOutfitCombination, model?: string | null) => {
       const colorSchemeApplied = getColorSchemeFitScore(items, colorScheme) > 0
-      const description = describeSelectedCombination(items, baseItem, weather, colorScheme)
+      const description = describeSelectedCombination(items, baseItem, weather, colorScheme, request?.comfortPreferred)
       if (!colorSchemeApplied) description.reasons.push('선택한 색감 조건을 충족하지 못해 기본 조합을 골랐어요.')
       const headline = colorScheme === 'auto' ? description.headline
         : `${colorSchemeApplied ? colorSchemeLabels[colorScheme] : '기본 추천'} · ${description.headline}`

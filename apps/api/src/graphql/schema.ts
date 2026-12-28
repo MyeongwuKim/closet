@@ -684,6 +684,7 @@ export const typeDefs = `#graphql
     requiredItemIds: [ID!]
     preferredColorItemIds: [ID!]
     candidateItemIds: [ID!]
+    comfortPreferred: Boolean
     mood: String
     excludedItemIds: [ID!]
     occasion: String
