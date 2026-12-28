@@ -1,5 +1,5 @@
 import type { ClothingCategory } from '@closet/types'
-import { ChevronRight, Pencil, Ruler } from 'lucide-react'
+import { ChevronRight, Ruler } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { AnalyzedGarmentSizeRow } from '../api/analyzeGarmentSizeChart'
 import {
@@ -93,16 +93,12 @@ function SizeEditor({ category, value, initialChart, onClose, onApply }: SizeEdi
   const [draft, setDraft] = useState(value)
   const [chart, setChart] = useState(initialChart.rows)
   const [selected, setSelected] = useState(initialChart.selected)
-  const [editing, setEditing] = useState(() =>
-    !!value.sizeLabel || getGarmentMeasurementFields(category).some(({ key }) => value[key]),
-  )
   const inputs = useRef<HTMLDivElement>(null)
 
   // 다른 표기의 치수가 섞이지 않도록 선택한 행에서 확인된 값만 새로 채운다.
   function chooseRow(index: number) {
     setSelected(index)
     setDraft(garmentSizeFromItem(chart[index]))
-    setEditing(true)
   }
 
   function replaceChart() {
@@ -123,36 +119,35 @@ function SizeEditor({ category, value, initialChart, onClose, onApply }: SizeEdi
     <RegistrationSheet
       title="사이즈 정보"
       onClose={onClose}
-      footer={editing && (
+      footer={
         <button type="button" onClick={apply} className="min-h-12 w-full rounded-xl bg-ink px-4 py-3 text-sm font-bold break-words text-white">
           {selected < 0 ? '사이즈' : chart[selected].sizeLabel} 적용
         </button>
-      )}
+      }
     >
       <div className="grid gap-4">
         {chart.length ? (
           <div>
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold">분석된 사이즈</h3>
+              <h3 className="text-sm font-bold">사이즈 선택</h3>
               <button type="button" className="min-h-11 text-sm font-semibold text-accent" onClick={replaceChart}>
                 다른 표 올리기
               </button>
             </div>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="분석된 사이즈">
+            <div className="flex flex-wrap gap-1 min-[370px]:gap-2" role="radiogroup" aria-label="분석된 사이즈">
               {chart.map((row, index) => (
                 <button
                   key={`${index}-${row.sizeLabel}`}
                   type="button"
                   role="radio"
                   aria-checked={selected === index}
-                  className="min-h-11 max-w-full min-w-11 rounded-xl border border-line px-3 text-sm font-bold wrap-anywhere whitespace-pre-wrap text-muted aria-checked:border-ink aria-checked:bg-ink aria-checked:text-white"
+                  className="min-h-11 max-w-full min-w-11 rounded-xl border border-line px-2 text-sm font-bold wrap-anywhere whitespace-pre-wrap text-muted aria-checked:border-ink aria-checked:bg-ink aria-checked:text-white"
                   onClick={() => chooseRow(index)}
                 >
                   {row.sizeLabel}
                 </button>
               ))}
             </div>
-            <p className="mt-3 text-xs leading-5 text-muted">내 옷에 맞는 사이즈를 고르고 치수를 확인해 주세요.</p>
           </div>
         ) : (
           <GarmentSizeChartAnalyzer
@@ -162,19 +157,12 @@ function SizeEditor({ category, value, initialChart, onClose, onApply }: SizeEdi
             onRows={setChart}
           />
         )}
-        {editing ? (
-          <div ref={inputs}>
-            <GarmentSizeInputs category={category} value={draft} onChange={(next) => {
-              if (next.sizeLabel !== draft.sizeLabel) setSelected(-1)
-              setDraft(next)
-            }} />
-          </div>
-        ) : (
-          <button type="button" onClick={() => setEditing(true)} className="flex min-h-12 items-center gap-3 rounded-xl bg-canvas px-4 py-3 text-sm font-semibold">
-            <Pencil size={18} aria-hidden="true" /> 직접 입력하기
-            <ChevronRight size={17} className="ml-auto" aria-hidden="true" />
-          </button>
-        )}
+        <div ref={inputs}>
+          <GarmentSizeInputs category={category} value={draft} onChange={(next) => {
+            if (next.sizeLabel !== draft.sizeLabel) setSelected(-1)
+            setDraft(next)
+          }} />
+        </div>
       </div>
     </RegistrationSheet>
   )

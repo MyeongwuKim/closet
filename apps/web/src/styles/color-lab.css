@@ -150,8 +150,7 @@
 /* 추천 결과는 실제 옷 사진이 제목보다 먼저 들어오는 한 장의 착장 보드로 표시한다. */
 /* 조건을 바꾸거나 다시 추천해도 헤더와 하단 조작 위치를 유지한다. */
 .ai-recommendation-sheet--flow { height: min(calc(41rem + env(safe-area-inset-bottom)), 92dvh); }
-.ai-recommendation-sheet--flow[data-base-item='true'] { height: min(calc(45rem + env(safe-area-inset-bottom)), 92dvh); }
-.color-lab-recommendation-photo { min-height: 150px; height: clamp(154px,23dvh,220px); grid-auto-rows: minmax(0,1fr); background: var(--studio-photo); }
+.color-lab-recommendation-photo { min-height: 150px; height: clamp(154px,21dvh,188px); grid-auto-rows: minmax(0,1fr); background: var(--studio-photo); }
 .color-lab-recommendation-photo:not([data-count='3']):not([data-count='5']) .recommendation-photo-item:nth-last-child(2):nth-child(odd) { grid-column: 1 / -1; }
 .color-lab-recommendation-photo .recommendation-photo-item { background: transparent; }
 .color-lab-recommendation-photo[data-count='1'] { grid-template-columns: 1fr; }
@@ -629,8 +628,9 @@
 @media (max-height: 680px) {
   .plan-date-history-entry { min-height: 54px; padding-block: 7px; }
 }
-.plan-wear-history-sheet { height: auto; max-height: min(72dvh, 660px); }
-@media (max-height: 600px) { .plan-wear-history-sheet { max-height: 86dvh; } }
+.plan-wear-history-sheet { height: min(64dvh, 560px); }
+.plan-wear-history-sheet[data-empty="true"] { height: auto; max-height: 86dvh; }
+@media (max-height: 600px) { .plan-wear-history-sheet { height: 80dvh; } }
 /* 날짜 아래 작업은 작은 기기에서도 가리지 않는다. */
 @media (max-height: 680px) {
   .plan-gallery-track { min-height: 110px; }

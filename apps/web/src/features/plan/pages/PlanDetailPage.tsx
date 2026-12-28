@@ -518,6 +518,7 @@ export function PlanDetailPage() {
         </div> : <div className="mx-auto grid max-w-3xl grid-cols-[0.95fr_1.05fr] gap-2">
           {requiresPreviewCredit && <div className="col-span-2"><PreviewCreditSummary /></div>}
           <AiCreditActionButton
+            hasCreditSummary
             requiresCredit={requiresPreviewCredit}
             label={hasCurrentPendingPreview ? '생성 과정 보기' : hasCompletedImage ? 'AI 룩북 보기' : isCompletedLookupError ? '이미지 다시 불러오기' : generatePreview.isPending ? '만드는 중…' : 'AI 룩북 만들기'}
             adLabel="광고 보고 AI 룩북 만들기"

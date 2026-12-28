@@ -46,7 +46,7 @@ function CreditMenuRow() {
       onClick={() => { if (me.data) void ask(me.data.id, 'info') }}>
       <Sparkles className="settings-menu-icon" size={20} strokeWidth={1.6} aria-hidden="true" />
       <span>AI 사용권</span>
-      <span className="ml-auto text-xs font-normal text-muted">잔액·충전</span>
+      <span className="ml-auto text-xs font-normal text-muted">잔액·내역</span>
       <ChevronRight className="text-muted" size={17} strokeWidth={1.6} aria-hidden="true" />
     </button>
   )

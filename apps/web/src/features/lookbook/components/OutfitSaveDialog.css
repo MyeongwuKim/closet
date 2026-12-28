@@ -30,3 +30,12 @@
   height: auto;
   background: transparent;
 }
+
+/* 키보드가 떠 있는 동안에는 이름을 첫 줄로 올리고 저장 버튼은 스크롤 밖에 둔다. */
+[data-keyboard] .outfit-save-sheet .outfit-picker-mini-look {
+  display: none;
+}
+
+[data-keyboard] .outfit-save-sheet {
+  animation: none;
+}

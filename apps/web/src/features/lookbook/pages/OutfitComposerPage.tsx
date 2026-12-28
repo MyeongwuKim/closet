@@ -170,7 +170,7 @@ export function OutfitComposerPage() {
   const duplicateOutfit = findDuplicateOutfit(outfits, selectedIds)
   const existingOutfitPath = !planDate && duplicateOutfit ? createLookbookOutfitPath(duplicateOutfit.id) : undefined
   const hasDraft = layers.length > 0 && !plannerSave.showCopyPrompt && !plannerSave.isSaving && !createOutfit.isPending
-  const blocker = useOutfitComposerLeaveGuard(hasDraft, existingOutfitPath)
+  const blocker = useOutfitComposerLeaveGuard(hasDraft, { existingOutfitPath })
   const selectedItems: OutfitWardrobeItem[] = layers.flatMap(({ wardrobeItemId, slot, isBaseLayer }) => {
     const item = items.find((candidate) => candidate.id === wardrobeItemId)
     if (!item) return []

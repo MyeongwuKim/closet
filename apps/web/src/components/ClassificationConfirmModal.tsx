@@ -229,7 +229,7 @@ export function ClassificationConfirmModal({
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit}>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <fieldset disabled={isSaving} className="mx-auto min-w-0 max-w-xl px-4 py-2 min-[370px]:px-5 min-[370px]:py-3 sm:py-5">
-            <div className="relative h-[clamp(7rem,calc(100dvh-35rem),16rem)] overflow-hidden rounded-2xl bg-[#edeae3]">
+            <div className="relative h-[clamp(6rem,calc(100dvh-39rem),15rem)] overflow-hidden rounded-2xl bg-[#edeae3]">
               <button type="button" className="relative h-full w-full p-2" onClick={() => setPreviewOpen(true)} aria-label="옷 사진 크게 보기">
                 <img src={candidate.imageUrl} alt={candidate.itemName} className="detail-image-enter h-full w-full object-contain" />
                 <span className="absolute right-1 bottom-1 grid size-11 place-items-center">
@@ -313,7 +313,7 @@ export function ClassificationConfirmModal({
                       required
                     />
                     <span className="text-xs font-normal leading-5 text-muted">
-                      {candidate.analysisFailed ? '옷의 대표 색상을 적어주세요.' : 'AI가 찾은 색상을 직접 바꿀 수 있어요.'}
+                      {candidate.analysisFailed ? '옷의 대표 색상을 적어주세요.' : '색상이 다르면 수정해 주세요.'}
                     </span>
                   </label>
 
@@ -333,7 +333,7 @@ export function ClassificationConfirmModal({
                     candidate.candidates.length > 0 && (
                       <div>
                         <p className="text-xs font-bold text-muted">
-                          판별 상위 후보
+                          다른 종류 선택
                         </p>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {candidate.candidates.map((item) => (

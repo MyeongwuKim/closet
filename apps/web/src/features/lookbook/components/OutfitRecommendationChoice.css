@@ -1,4 +1,8 @@
 .outfit-recommendation-choice {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: min(92dvh, var(--studio-recommendation-height));
   max-height: 92dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -27,3 +31,8 @@
   color: var(--color-accent);
 }
 .outfit-recommendation-choice footer > button { margin-top: 6px; }
+
+@media (max-height: 680px) {
+  .outfit-recommendation-choice { padding-block: 4px calc(8px + env(safe-area-inset-bottom)); }
+  .outfit-recommendation-choice__features { margin: 0 0 5px; gap: 4px; padding-block: 7px; }
+}

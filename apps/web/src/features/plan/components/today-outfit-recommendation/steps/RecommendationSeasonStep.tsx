@@ -34,9 +34,9 @@ export function RecommendationSeasonStep({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex min-h-full flex-col justify-center gap-5 py-1">
           <RecommendationAssistantMessage>
-            <p className="font-black">어떤 계절의 코디를 찾을까요?</p>
+            <p className="font-black">계절 선택</p>
             <p className="mt-0.5 text-muted">
-              {registeredSeasons ? '선택한 옷에 등록된 계절을 골라주세요.' : `${weatherLabel}를 선택하거나 계절을 직접 골라주세요.`}
+              {registeredSeasons ? '선택한 옷에 등록된 계절을 골라주세요.' : '날씨나 계절을 선택하세요.'}
             </p>
           </RecommendationAssistantMessage>
 

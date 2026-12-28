@@ -1,3 +1,4 @@
+import { confirmCredit } from './support/creditConfirmation'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { expect, test, createWardrobeItem } from './support/fixture'
 
@@ -64,6 +65,7 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
     await page.screenshot({ path: `.playwright-mcp/rediscovery/manual-${viewport.name}.png`, animations: 'disabled' })
     expect(mockApi.operations).not.toContain('TodayOutfitRecommendation')
     await section.getByRole('button', { name: `${oldShirt.name} 코디 추천` }).click()
+    await confirmCredit(page, 'recommendation')
     const sheet = page.getByRole('dialog', { name: '이 옷으로 AI 코디 추천' })
     await expect(sheet.getByText(oldShirt.name, { exact: true })).toBeVisible()
     await expect(sheet.getByText('셔츠를 다시 입는 코디')).toBeVisible()

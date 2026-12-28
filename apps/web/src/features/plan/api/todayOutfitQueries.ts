@@ -7,6 +7,8 @@
  * 요청한 날짜와 기준 아이템이 맞는 유효한 결과만 로컬 추천 기록에 저장한다.
  * 새 추천은 조회 전에 잔액과 광고 지급을 확인한다. 실행 중 다른 요청이 횟수를 쓰면 같은 조건으로 한 번 재확인한다.
  */
+import { useState } from 'react'
+import { outfitRecommendationRevisionKey } from '../../lookbook/api/outfitRecommendationCache'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { canReuseWardrobeRecommendation } from '@closet/types/wardrobe-preferences'
 import type {
@@ -18,7 +20,7 @@ import type {
 } from '@closet/types'
 import { GraphqlRequestError, graphqlRequest } from '../../../lib/graphql'
 import { previewCreditKeys } from '../../lookbook/api/previewCreditQueries'
-import { requireAiCredit } from '../../lookbook/api/requireAiCredit'
+import { confirmAiCredit, requireAiCredit } from '../../lookbook/api/requireAiCredit'
 import { queryKeys } from '../../../lib/queryKeys'
 import type { ColorScheme } from '../data/colorSchemes'
 import { normalizeRecommendationText } from '../utils/recommendationText'
@@ -61,6 +63,7 @@ interface TodayOutfitRecommendationPayload
 }
 
 interface TodayOutfitRecommendationQueryOptions {
+  onCancelCredit: () => void
   includeAlternatives?: boolean
   wardrobe?: WardrobeItem[]
   preferenceKey?: string
@@ -114,6 +117,7 @@ export function useTodayOutfitRecommendationQuery(
   variation: number,
   excludedOuterItemIds: string[],
   {
+    onCancelCredit,
     includeAlternatives = false,
     wardrobe,
     preferenceKey,
@@ -124,9 +128,11 @@ export function useTodayOutfitRecommendationQuery(
     baseItemId,
     weather,
     thermalContext,
-  }: TodayOutfitRecommendationQueryOptions = {},
+  }: TodayOutfitRecommendationQueryOptions,
 ) {
   const client = useQueryClient()
+  // 열린 화면에서 옷을 편집해도 추천을 자동 실행하지 않는다. 다음 진입부터 새 옷장으로 구분한다.
+  const [wardrobeRevision] = useState(() => client.getQueryData<number>(outfitRecommendationRevisionKey) ?? 0)
   const meanTemperatureC = getThermalRecommendationMean(weather)
   const thermalContextRevision = meanTemperatureC !== null ? thermalContext?.revision : undefined
   const weatherKey = getWeatherKey(weather)
@@ -146,7 +152,7 @@ export function useTodayOutfitRecommendationQuery(
       previousDayOutfits,
       seenOutfits,
       recentShoeItemIds,
-    ), ...(includeAlternatives ? ['alternatives'] : [])],
+    ), wardrobeRevision, ...(includeAlternatives ? ['alternatives'] : [])],
     enabled: enabled && Boolean(viewerId) && Boolean(date) && (meanTemperatureC === null || Boolean(thermalContextRevision)),
     meta: { includeAlternatives, baseItemId, colorScheme, weatherKey, thermalContextRevision, preferenceKey },
     placeholderData: (previousData, previousQuery) =>
@@ -171,6 +177,7 @@ export function useTodayOutfitRecommendationQuery(
       return validateRecommendationBaseItem(recommendation, baseItemId)
     },
     staleTime: 5 * 60_000,
+    refetchOnReconnect: false,
     retry: false,
     refetchOnWindowFocus: false,
     queryFn: async ({ signal, queryKey }): Promise<TodayOutfitRecommendation> => {
@@ -181,7 +188,12 @@ export function useTodayOutfitRecommendationQuery(
       // 저장한 결과를 다시 읽을 때는 광고를 요구하지 않는다. 새 조건의 추천은 실행 전에 잔액을 확인한다.
       const cached = client.getQueryData<TodayOutfitRecommendation>(queryKey)
       const hasCurrentCache = cached && matchesRecommendationDate(cached, date) && matchesThermalRecommendationContext(cached, thermalContextRevision) && matchesTodayRecommendationBaseItem(cached, baseItemId)
-      if (!hasCurrentCache && !await requireAiCredit(client, viewerId, 'recommendation', signal)) throw new Error('잔액을 확인한 뒤 추천받기 버튼을 다시 눌러주세요.')
+      if (hasCurrentCache && cached.ready && [cached, ...(cached.alternatives ?? [])].every(matchesPreferences)) return cached
+      if (!await requireAiCredit(client, viewerId, 'recommendation', signal)) throw new Error('잔액을 확인한 뒤 추천받기 버튼을 다시 눌러주세요.')
+      if (!await confirmAiCredit(client, viewerId, 'recommendation', signal)) {
+        onCancelCredit()
+        throw new Error('코디 추천을 취소했어요.')
+      }
       const request = async (retryConnection = true): Promise<{ todayOutfitRecommendation: TodayOutfitRecommendationPayload }> => {
         try {
           return await graphqlRequest<

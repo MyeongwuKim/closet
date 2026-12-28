@@ -356,6 +356,15 @@ export interface OutfitPreviewJob {
 /** 공통 AI 사용권을 이용하는 진입 기능을 구분한다. 추천과 이미지 생성은 같은 잔액을 사용한다. */
 export type AiCreditKind = 'preview' | 'recommendation'
 
+/** 본인 지갑의 실제 증감량과 반영 직후 잔액. 시각은 ISO 8601 문자열이다. */
+export interface AiCreditHistoryEntry {
+  id: string
+  kind: 'REFILL' | 'REWARD' | 'RECOMMENDATION' | 'PREVIEW' | 'REFUND' | 'TEST_REFILL'
+  delta: number
+  balance: number
+  createdAt: string
+}
+
 /** 이용권 잔액. 진행 중 예약은 이미 차감된 값이다. capacity가 있으면 시간 충전 지갑이고, 없으면 날짜별 이미지 생성권이다. */
 export interface PreviewCredits {
   /** 개발 서버가 광고 없는 테스트 충전을 허용하는지 여부. */

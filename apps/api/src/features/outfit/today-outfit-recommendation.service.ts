@@ -19,7 +19,7 @@ import { requestAiJson } from '../../lib/ai/ai-http.js'
  * 완성할 조합이 없으면 ready=false와 부족한 구성 설명을 반환한다.
  */
 import { createHash } from 'node:crypto'
-import type { TodayOutfitColorScheme, ThermalRecommendationContext } from '@closet/types'
+import type { FashionTexture, TodayOutfitColorScheme, ThermalRecommendationContext } from '@closet/types'
 import { getThermalRecommendationContext } from './thermal-recommendation.service.js'
 import { isWardrobeRecommendationPaused } from '@closet/types/wardrobe-preferences'
 import type {
@@ -391,7 +391,26 @@ function createEmptyRecommendation(
   }
 }
 
-/** 실제 추천 옷의 이름으로 제목과 요약을 만들고, 확인된 색·레이어·핏만 이유로 제시한다. */
+const textureLabels: Partial<Record<FashionTexture, string>> = {
+  corduroy: '코듀로이의 골', ribbed: '골지의 결', cableKnit: '꽈배기 짜임',
+  boucle: '부클의 올록볼록한 결', quilted: '누빔의 입체감', twill: '능직의 사선 결',
+}
+
+/** 확인된 질감 한 가지를 골라 함께 입는 단색 옷과 어떤 차이가 생기는지 설명한다. */
+function describeTexture(items: WardrobeItemWithImages[]) {
+  for (const item of items) {
+    if (!items.some(other => other !== item && other.colorMode === 'solid')) continue
+    // 저장된 질감이 없으면 추천 순위용 추정값을 설명에 사용하지 않는다.
+    const attributes = item.fashionAttributes
+    if (!attributes || typeof attributes !== 'object' || !('texture' in attributes)) continue
+    const texture = getObservedRecommendationAttributes(item)?.texture
+    const detail = texture && textureLabels[texture]
+    if (detail && item.category) return `단색 옷과 함께 입으면 ${categoryLabels[item.category]}에 있는 ${detail}이 더 또렷하게 보여요.`
+  }
+  return null
+}
+
+/** 선택한 조합의 배색 효과를 먼저 보여주고, 실제로 확인한 핏·질감과 기온에 맞는 겹쳐 입기 방법을 덧붙인다. */
 function describeSelectedCombination(
   items: WardrobeItemWithImages[],
   baseItem?: WardrobeItemWithImages,
@@ -402,17 +421,15 @@ function describeSelectedCombination(
     const name = item.name.trim().replace(/\s+/gu, ' ')
     return isRecommendationText(name, 24) ? name : item.category ? categoryLabels[item.category] : '옷'
   }
-  const reasons: string[] = [describeOutfitColors(items.map((item) => ({ ...item, name: label(item) })), colorScheme)]
+  const reasons: string[] = []
   const top = items.find((item) => hasCategory(item, 'top') && !['mid', 'outer'].includes(getFashionAttributes(item).layerRole))
   const bottom = items.find((item) => item.category === 'bottom')
   const outer = [...items].reverse().find((item) => item !== top && (hasCategory(item, 'outer') || getFashionAttributes(item).layerRole === 'outer'))
   const inner = top ?? items.find((item) => item.category === 'dress') ?? items[0]!
   const middle = items.find((item) => item !== outer && item !== inner && (hasCategory(item, 'midlayer') || getFashionAttributes(item).layerRole === 'mid'))
   const lead = baseItem ?? outer ?? inner
-  const base = bottom ? `${label(inner)}에 ${label(bottom)}` : label(inner)
-  const summary = outer
-    ? `${base}, 겉에는 ${label(outer)}까지 매치했어요.`
-    : `${base}${bottom ? '까지 매치했어요.' : ' 중심으로 맞췄어요.'}`
+  const colors = describeOutfitColors(items.map(item => ({ ...item, name: label(item) })), colorScheme)
+  if (colors) reasons.push(colors.reason)
   if (top && bottom) {
     const topAttributes = getFashionAttributes(top)
     const bottomAttributes = getFashionAttributes(bottom)
@@ -430,8 +447,15 @@ function describeSelectedCombination(
     reasons.push(middle
       ? `체감 ${weather.apparentTemperatureC}°C에 맞춰 ${label(middle)} 위에 겉옷을 겹쳐 입는 구성이에요.`
       : `체감 ${weather.apparentTemperatureC}°C라 겉옷을 더해 보온을 챙겼어요.`)
+  } else if (colors?.outerReason) {
+    reasons.push(colors.outerReason)
   }
-  return { headline: `${label(lead)} 중심 코디`, summary, reasons: reasons.slice(0, 3) }
+  const texture = describeTexture([inner, bottom, middle, outer].filter(item => item !== undefined))
+  if (texture) reasons.push(texture)
+  const summary = colors?.summary ?? reasons.shift() ?? (bottom
+    ? '상의와 하의를 같은 계절에 입을 수 있는 옷에서 골랐어요.'
+    : '원피스 한 벌로 상하의를 따로 맞출 필요가 없어요.')
+  return { headline: `${label(lead)} 중심 코디`, summary, reasons }
 }
 
 function isFiniteNumber(value: unknown): value is number {
@@ -641,6 +665,7 @@ export const todayOutfitRecommendationService = {
     const describeChoice = ({ items }: TodayOutfitCombination, model?: string | null) => {
       const colorSchemeApplied = getColorSchemeFitScore(items, colorScheme) > 0
       const description = describeSelectedCombination(items, baseItem, weather, colorScheme)
+      if (!colorSchemeApplied) description.reasons.push('선택한 색감 조건을 충족하지 못해 기본 조합을 골랐어요.')
       const headline = colorScheme === 'auto' ? description.headline
         : `${colorSchemeApplied ? colorSchemeLabels[colorScheme] : '기본 추천'} · ${description.headline}`
       return {
@@ -652,7 +677,7 @@ export const todayOutfitRecommendationService = {
         summary: description.summary,
         style: null,
         items,
-        reasons: thermalReason ? [thermalReason, ...description.reasons].slice(0, 3) : description.reasons,
+        reasons: (thermalReason ? [thermalReason, ...description.reasons] : description.reasons).slice(0, 3),
         thermalContext,
         profileSummary: [],
         model: model ?? `wardrobe-combination-${COLOR_RULES_VERSION}`,

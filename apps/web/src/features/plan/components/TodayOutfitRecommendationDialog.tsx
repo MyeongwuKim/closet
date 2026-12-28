@@ -4,6 +4,7 @@ import type { OutfitPreview, Season, WardrobeItem } from '@closet/types'
 import type { OutfitStyle } from '../../../constants/styleOptions'
 import type { OutfitWardrobeItem } from '../../lookbook/types'
 import {
+  Bookmark,
   CalendarPlus,
   ChevronLeft,
   ImagePlus,
@@ -141,8 +142,10 @@ export function TodayOutfitRecommendationDialog({
         }
       : undefined)
   const lookbookOffer = useRecommendationPlannerOffer(onApply, onApplied ?? onClose)
-  const isSaving = isApplyingRecommendation || lookbookOffer.isApplying || Boolean(lookbookOffer.draft)
-  const applyToPlanner = () => lookbookOffer.apply({ name: dialogTitle, season, style, items: selectedItems, preview: generatedPreview })
+  const applyingToPlanner = isApplyingRecommendation || lookbookOffer.isApplying
+  const isSaving = applyingToPlanner || Boolean(lookbookOffer.draft)
+  const look = { name: dialogTitle, season, style, items: selectedItems, preview: generatedPreview }
+  const applyToPlanner = () => lookbookOffer.apply(look)
 
   useEffect(() => {
     previewKeyRef.current = previewKey
@@ -343,7 +346,7 @@ export function TodayOutfitRecommendationDialog({
                 adLabel="광고 보고 AI 룩북 만들기"
                 onClick={openOrGeneratePreview}
                 disabled={Boolean(completionMessage) || (!isPreviewInProgress && !hasRestorablePreview && !(preview.status === 'success' && preview.imageUrl) && (generateOutfitPreview.isPending || generateOutfitPreview.isRestoringCompleted))}
-                className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-3.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
+                className="col-span-2 flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-brand-secondary-ink text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {preview.status === 'success' && preview.imageUrl ? (
                   <Sparkles size={16} />
@@ -353,16 +356,24 @@ export function TodayOutfitRecommendationDialog({
               </AiCreditActionButton>
               <button
                 type="button"
+                onClick={(event) => lookbookOffer.openLookbook(look, event.currentTarget)}
+                disabled={Boolean(completionMessage) || isSaving}
+                className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-1 text-sm font-bold disabled:opacity-40"
+              >
+                <Bookmark size={16} /> 코디북에 저장
+              </button>
+              <button
+                type="button"
                 onClick={() => { if (!completionMessage) void applyToPlanner() }}
                 disabled={Boolean(completionMessage) || isSaving}
                 className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-3.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm"
               >
-                {isSaving ? (
+                {applyingToPlanner ? (
                   <LoaderCircle className="shrink-0 animate-spin" size={18} />
                 ) : (
                   <CalendarPlus className="shrink-0" size={18} />
                 )}
-                <span className="min-w-0 break-keep text-balance">{isSaving
+                <span className="min-w-0 break-keep text-balance">{applyingToPlanner
                   ? '일정에 담는 중…'
                   : applyLabel}</span>
               </button>

@@ -549,6 +549,14 @@ export const typeDefs = `#graphql
     recommendation
   }
 
+  type AiCreditHistoryEntry {
+    id: ID!
+    kind: String!
+    delta: Int!
+    balance: Int!
+    createdAt: String!
+  }
+
   type PreviewCredits {
     testRefillAvailable: Boolean!
     freeRemaining: Int!
@@ -997,6 +1005,7 @@ export const typeDefs = `#graphql
   }
 
   type Query {
+    aiCreditHistory: [AiCreditHistoryEntry!]!
     previewCredits(kind: AiCreditKind = preview): PreviewCredits!
     previewRewardSession(id: ID!): PreviewRewardSession!
     wardrobePage(input: WardrobePageInput): WardrobePage!

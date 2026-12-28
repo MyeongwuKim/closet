@@ -290,50 +290,77 @@ export function getColorMatchEvidence(selected: ColorRuleItem[], candidate: Colo
   return { relation: 'soft-balance', reason: '고른 옷 모두와 대표색을 비교했으며, 특정 톤 조합으로 확정하지는 않았어요.' }
 }
 
-/** 완성 코디의 실제 색 관계를 한 문장으로 설명한다. 요청한 색감을 충족하지 못하면 그 사실을 함께 알린다. */
+/**
+ * 추천 카드에는 배색의 효과를, 상세에는 실제로 비교한 옷과 근거를 표시한다.
+ * 패턴이나 미확인 색은 단색 비교에서 제외하고, 두 벌만 비교할 때는 그 옷만 언급한다.
+ */
 export function describeOutfitColors(items: ColorRuleItem[], scheme: TodayOutfitColorScheme = 'auto') {
-  if (scheme !== 'auto' && getColorSchemeFitScore(items, scheme)) {
-    const reasons = {
-      'tone-on-tone': '같은 색 계열에서 밝기를 달리한 톤온톤 조합이에요.',
-      'tone-in-tone': '서로 다른 색 계열의 밝기와 채도가 비슷한 톤인톤 조합이에요.',
-      achromatic: '확인된 대표색은 검정·흰색·회색 범위의 무채색 조합이에요.',
-      accent: '차분한 색들을 바탕으로 한 아이템의 상대적으로 채도가 높은 색을 포인트로 사용했어요.',
-    }
-    if (scheme === 'tone-on-tone' || scheme === 'tone-in-tone') {
-      const garments = items
-        .filter(({ category }) => category && mainCategories.has(category))
-        .map(({ name, colorHex }) => ({ name, color: toOklch(colorHex)! }))
-        .sort((left, right) => left.color.lightness - right.color.lightness)
-      for (const [index, darker] of garments.entries()) {
-        const lighter = garments.slice(index + 1).reverse().find((right) =>
-          matchesScheme([darker.color, right.color], scheme),
-        )
-        if (!lighter) continue
-        return scheme === 'tone-on-tone'
-          ? `짙은 ${darker.name}에서 한층 밝은 ${lighter.name}까지, 같은 계열 안에서 밝기 차이를 줬어요.`
-          : `${darker.name}, ${lighter.name}의 서로 다른 색을 비슷한 밝기와 채도로 맞춰 차분하게 이어줬어요.`
+  const main = items.filter(({ category }) => category && mainCategories.has(category))
+  const measured = items.flatMap(item => {
+    const color = !isComplex(item) && toOklch(item.colorHex)
+    return color ? [{ name: item.name, category: item.category, color }] : []
+  })
+  const solid = measured.filter(item => item.category && mainCategories.has(item.category))
+  // 두 벌의 대비가 뚜렷하다면 자동 추천에서 다른 옷끼리의 미세한 색 관계보다 먼저 설명한다.
+  const first = solid.find(item => item.category === 'top') ?? solid[0]
+  const second = solid.find(item => item.category === 'bottom' && item !== first) ?? solid.find(item => item !== first)
+  const difference = first && second ? Math.abs(first.color.lightness - second.color.lightness) : 0
+  const contrast = difference >= 0.2
+  const tone = (['tone-on-tone', 'tone-in-tone'] as const).find(candidate =>
+    (scheme === candidate || (scheme === 'auto' && !contrast)) && getColorSchemeFitScore(items, candidate),
+  )
+  if (tone) {
+    const garments = [...solid].sort((left, right) => left.color.lightness - right.color.lightness)
+    for (const [index, darker] of garments.entries()) {
+      const lighter = garments.slice(index + 1).reverse().find(right => matchesScheme([darker.color, right.color], tone))
+      if (!lighter) continue
+      return tone === 'tone-on-tone' ? {
+        summary: '비슷한 색끼리 입어도 밝기를 달리하면 옷의 경계가 또렷해요.',
+        reason: `짙은 ${darker.name}에서 한층 밝은 ${lighter.name}까지, 같은 계열 안에서 밝기 차이를 줬어요.`,
+      } : {
+        summary: '한쪽만 튀지 않아 두 가지 색을 함께 입기 좋아요.',
+        reason: `${darker.name}, ${lighter.name}의 서로 다른 색을 비슷한 밝기와 채도로 맞춰 차분하게 이어줬어요.`,
       }
     }
-    return reasons[scheme]
   }
-  const [first, ...rest] = items
-  const match = first ? getColorMatchEvidence(rest, first) : null
-  // 색 차이가 확인된 두 옷을 직접 언급해 설명이 코디에 있는 옷과 연결되게 한다.
-  let contrast: string | undefined
-  if (first && match?.relation === 'clean-contrast') {
-    const reference = rest.find((item) => item.category === 'bottom') ?? rest[0]!
-    const [lighter, darker] = toOklch(first.colorHex)!.lightness > toOklch(reference.colorHex)!.lightness
-      ? [first, reference] : [reference, first]
-    contrast = `${lighter.name}에 더 짙은 ${darker.name}까지 매치했어요.`
+  if ((scheme === 'accent' || scheme === 'auto') && getColorSchemeFitScore(items, 'accent')) {
+    const accent = getAccentColor(measured.map(({ color }) => color))
+    const point = measured.find(({ color }) => color === accent)
+    if (point) return {
+      summary: '한 가지 색에만 시선이 가도록 나머지 색을 차분하게 골랐어요.',
+      reason: `${point.name}의 색이 가장 선명해서 따로 포인트를 더하지 않아도 돼요.`,
+    }
   }
-  const evidence = first && items.length === 1 && !isComplex(first) && toOklch(first.colorHex)
-    ? getColorSchemeFitScore(items, 'achromatic')
-      ? '이 아이템의 확인된 대표색은 무채색이에요.'
-      : '한 아이템의 대표색을 사용했으며, 두 색 사이의 톤 관계는 확정하지 않았어요.'
-    : contrast ?? match?.reason ?? '확인할 대표색이 없어요.'
-  return scheme !== 'auto' && !getColorSchemeFitScore(items, scheme)
-    ? `선택한 색감 조건을 충족하지 못해 기본 조합을 골랐어요. ${evidence}`
-    : evidence
+
+  const patterned = main.find(item => item.colorMode === 'patterned')
+  const plain = main.find(item => item.colorMode === 'solid')
+  if (patterned && plain) return {
+    summary: '무늬가 복잡해 보이지 않도록 단색 옷을 곁들였어요.',
+    reason: `${plain.name} 쪽은 단색이라 ${patterned.name}의 패턴이 더 잘 보여요.`,
+  }
+  if (!first || !second) return null
+  const [lighter, darker] = first.color.lightness >= second.color.lightness ? [first, second] : [second, first]
+  const neutral = matchesScheme([lighter.color, darker.color], 'achromatic')
+  const names = `${first.name}, ${second.name}`
+  const separates = first.category === 'top' && second.category === 'bottom'
+  let summary = '밝기를 조금씩 달리해 두 옷이 자연스럽게 구분돼요.'
+  if (contrast) {
+    summary = separates
+      ? '상의와 하의의 밝기 차이로 허리선이 또렷해져요.'
+      : '밝기 차이 덕분에 옷이 겹치는 부분에서도 경계가 뚜렷해요.'
+  } else if (difference < rules.similarLightnessDifference) {
+    summary = separates ? '상하의 밝기가 비슷해 허리선에서 색이 뚝 끊기지 않아요.' : '두 옷의 밝기가 비슷해 부드럽게 이어져요.'
+  }
+  const reason = difference >= rules.toneLightnessDifference
+    ? `더 짙은 ${darker.name} 덕분에 ${lighter.name} 쪽으로 시선이 가요.`
+    : neutral ? `${names} 모두 무채색이라 색보다 옷의 질감과 선이 더 잘 보여요.`
+      : `${names} 두 벌은 밝기가 가까워 함께 입어도 한쪽만 밝게 튀지 않아요.`
+  const outer = solid.find(item => item.category === 'outer')
+  const outerReason = outer && contrast && separates &&
+    Math.abs(second.color.lightness - outer.color.lightness) < rules.toneLightnessDifference
+    ? `${outer.name}까지 하의와 비슷한 밝기로 맞춰, 겉옷을 입으면 위아래가 한결 차분하게 이어져요.`
+    : null
+  return { summary, reason, outerReason }
 }
 
 function toHex(color: OklchColor): string {

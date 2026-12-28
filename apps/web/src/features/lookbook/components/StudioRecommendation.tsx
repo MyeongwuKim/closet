@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { WardrobeItem } from '@closet/types'
-import { ChevronDown, Sparkles } from 'lucide-react'
+import { ChevronDown, History, Sparkles } from 'lucide-react'
 import { trapDialogFocus } from '../../../lib/dialogFocus'
 import { useOutfitRecommendationQuery } from '../api/outfitRecommendationQueries'
 import { usePreviewCreditDialogStore } from '../stores/usePreviewCreditDialogStore'
@@ -51,6 +51,7 @@ export function useStudioRecommendation({
   const results = useRef<HTMLElement>(null)
   const candidateTrigger = useRef<HTMLElement | null>(null)
   const [mode, setMode] = useState<RecommendationMode | 'choice' | null>(null)
+  const [reopened, setReopened] = useState(false)
   const [candidate, setCandidate] = useState<MatchCandidatePreview | null>(null)
 
   // 기준 옷·계정·날짜·옷장이 달라지면 이전 사용권 확인 버튼과 후보를 즉시 제거한다.
@@ -113,6 +114,7 @@ export function useStudioRecommendation({
       className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-accent/10 px-3 text-xs font-bold text-accent"
       onClick={() => {
         onOpen?.()
+        setReopened(Boolean(query.data))
         setMode(reusable ? defaultMode : 'choice')
       }}
     >
@@ -148,6 +150,11 @@ export function useStudioRecommendation({
       </div>
       <div key={mode} id={id} role="tabpanel" aria-labelledby={id + '-' + mode}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-live="polite">
+        {reopened && query.data && (
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
+            <History size={14} aria-hidden /> 이전 추천이에요. 사용권은 차감되지 않아요.
+          </p>
+        )}
         <RecommendationResults
           category={target}
           mode={mode}

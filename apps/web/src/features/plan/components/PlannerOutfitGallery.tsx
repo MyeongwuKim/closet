@@ -33,6 +33,9 @@ export function PlannerOutfitGallery({ outfits, items, focusedId, onFocus, isAss
     onFocus(outfits[next].id)
   }
   if (!focused) return null
+  // 후보가 하나면 같은 옷을 썸네일로 반복하지 않고 표지에서 바로 선택한다.
+  const single = outfits.length === 1
+  const Cover = single ? 'button' : 'article'
 
   const caption = (outfit: SavedOutfit, number: number, showNumber = false) => (
     <div className="planner-picker-caption">
@@ -75,16 +78,19 @@ export function PlannerOutfitGallery({ outfits, items, focusedId, onFocus, isAss
             {[-1, 0, 1].map((offset) => {
               const outfit = outfits[index + offset]
               if (!outfit) return null
-              return <article key={outfit.id} className="planner-picker-cover" data-picker-outfit-id={outfit.id} data-picker-focused={offset === 0 ? true : undefined} data-position={offset === 0 ? 'center' : offset < 0 ? 'previous' : 'next'} aria-hidden={offset !== 0 || undefined}>
+              return <Cover key={outfit.id}
+                {...(single ? { type: 'button' as const, 'aria-label': outfit.name, 'aria-pressed': true, disabled, onClick: () => onFocus(outfit.id) } : {})}
+                className="planner-picker-cover text-left" data-picker-outfit-id={outfit.id} data-picker-focused={offset === 0 ? true : undefined}
+                data-position={offset === 0 ? 'center' : offset < 0 ? 'previous' : 'next'} aria-hidden={offset !== 0 || undefined}>
                 <OutfitCardVisual outfit={outfit} items={items} className="planner-picker-cover-visual aspect-[4/5]" />
                 {caption(outfit, index + offset, true)}
-              </article>
+              </Cover>
             })}
           </div>
-          <button type="button" className="planner-picker-arrow previous" aria-label="이전 코디" disabled={disabled || index === 0} onClick={() => move(-1)}><ChevronLeft size={19} aria-hidden="true" /></button>
-          <button type="button" className="planner-picker-arrow next" aria-label="다음 코디" disabled={disabled || index === outfits.length - 1} onClick={() => move(1)}><ChevronRight size={19} aria-hidden="true" /></button>
+          {!single && <button type="button" className="planner-picker-arrow previous" aria-label="이전 코디" disabled={disabled || index === 0} onClick={() => move(-1)}><ChevronLeft size={19} aria-hidden="true" /></button>}
+          {!single && <button type="button" className="planner-picker-arrow next" aria-label="다음 코디" disabled={disabled || index === outfits.length - 1} onClick={() => move(1)}><ChevronRight size={19} aria-hidden="true" /></button>}
         </div>
-        <PlannerOutfitThumbnailRail outfits={outfits} items={items} focusedId={focused.id} index={index} disabled={disabled} onFocus={onFocus} />
+        {!single && <PlannerOutfitThumbnailRail outfits={outfits} items={items} focusedId={focused.id} index={index} disabled={disabled} onFocus={onFocus} />}
       </> : (
         <div className="planner-picker-list" aria-label="코디 목록">
           {outfits.map((outfit, number) => <button type="button" key={outfit.id} className="planner-picker-list-card"

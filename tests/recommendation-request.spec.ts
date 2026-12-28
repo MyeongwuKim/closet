@@ -1,3 +1,4 @@
+import { confirmCredit } from './support/creditConfirmation'
 import { createWardrobeItem, expect, test } from './support/fixture'
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
@@ -31,6 +32,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const trigger = page.getByRole('button', { name: 'AI 코디 추천', exact: true })
     await trigger.click()
     const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+    const height = (await sheet.boundingBox())!.height
     const history = sheet.getByRole('button', { name: '추천 기록 보기' })
     await history.focus()
     await page.keyboard.press('Shift+Tab')
@@ -49,7 +51,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await page.keyboard.press('Escape')
     await expect(trigger).toBeFocused()
     await trigger.click()
-    await sheet.getByText('원하는 옷을 말해보세요').click()
+    await sheet.getByText('입고 싶은 옷으로 추천').click()
+    expect((await sheet.boundingBox())!.height).toBeCloseTo(height, 0)
     const input = sheet.getByRole('searchbox')
     await input.fill('빨간 아우터')
     await expect(sheet.getByText(/맞는 옷이 없어요/)).toBeVisible()
@@ -62,18 +65,22 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await page.screenshot({ path: testInfo.outputPath('request.png'), animations: 'disabled' })
     await sheet.getByText('이 옷으로 최대 3가지 코디 추천').click()
     try {
+      await confirmCredit(page, 'recommendation')
       await expect(sheet.getByText('오늘의 조합을 고르고 있어요')).toBeVisible()
+      expect.soft((await sheet.boundingBox())!.height).toBeCloseTo(height, 0)
       await page.screenshot({ path: testInfo.outputPath('loading.png'), animations: 'disabled' })
     } finally {
       release()
     }
     await sheet.getByRole('button', { name: '코디 2', exact: true }).click()
     await expect(sheet.getByText('니트와 재킷', { exact: true })).toBeVisible()
+    expect.soft((await sheet.boundingBox())!.height).toBeCloseTo(height, 0)
+    await expect.soft(sheet.getByRole('button', { name: '설명 전체 보기' })).toBeInViewport({ ratio: 1, timeout: 1000 })
     await page.screenshot({ path: testInfo.outputPath('choices.png'), animations: 'disabled' })
     await page.setViewportSize(viewport.width === 390 ? { width: 320, height: 568 } : { width: 844, height: 390 })
     await expect(sheet.getByRole('button', { name: '코디 2', exact: true })).toBeInViewport({ ratio: 1 })
     if (viewport.width === 1440) {
-      await expect(sheet.getByText('이 옷을 포함한 코디를 추천해요.')).toBeHidden()
+      await expect(sheet.locator('header').getByText('블랙 재킷')).toBeInViewport()
       expect((await sheet.locator('header').boundingBox())!.height).toBeLessThanOrEqual(50)
     }
     const preview = sheet.getByRole('button', { name: '추천 코디 구성 변경하기' })
@@ -83,9 +90,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const apply = sheet.getByRole('button', { name: '오늘 일정에 담기' })
     await apply.scrollIntoViewIfNeeded()
     await expect(apply).toBeInViewport({ ratio: 1 })
-    const unavailable = sheet.getByText('지금 조건에서는 다른 조합이 없어요.')
-    await expect(unavailable).toBeInViewport({ ratio: 1 })
-    expect(await unavailable.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
+    const choiceCount = sheet.getByText('추천 코디 2개')
+    await expect(choiceCount).toBeInViewport({ ratio: 1 })
+    expect(await choiceCount.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
     await page.screenshot({ path: testInfo.outputPath('actions.png'), animations: 'disabled' })
     await page.setViewportSize(viewport)
     await sheet.getByRole('button', { name: '봄 니트 바꾸기' }).click()
@@ -107,7 +114,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await preview.click()
     await expect(page.getByRole('dialog', { name: '오늘의 추천 코디 상세' }).getByRole('group', { name: /봄 니트, 테스트 바지, 블랙 재킷/ })).toBeVisible()
     await page.getByRole('button', { name: '추천 코디로 돌아가기' }).click()
-    await sheet.getByText('뒤로가기', { exact: true }).click()
+    await sheet.getByRole('button', { name: '뒤로가기', exact: true }).click()
     await expect(picked).toHaveAttribute('aria-pressed', 'true')
     expect(requests).toEqual([expect.objectContaining({ baseItemId: 'jacket', includeAlternatives: true })])
     expect(JSON.stringify(requests)).not.toContain('검은색')

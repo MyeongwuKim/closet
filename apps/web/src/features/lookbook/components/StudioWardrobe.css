@@ -243,7 +243,7 @@
 }
 @media (max-height: 570px) {
   .studio-wardrobe-body { overflow-y: auto; }
-  .studio-wardrobe-grid { flex: none; height: 50dvh; }
+  .studio-wardrobe-grid { flex: 1 0 120px; }
   .studio-facets > div:last-child { flex: none; }
 }
 @media (max-width: 370px) {

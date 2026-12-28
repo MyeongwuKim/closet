@@ -34,10 +34,48 @@ test('MongoDB 공통 AI 사용권·시간 충전·광고 보상 통합 검증', 
   t.after(() => prisma.wardrobeItem.deleteMany({ where: { id: { in: [...itemIdsByUser.values()].flat() } } }))
   const emptyWallet = (userId: string) => prisma.aiCreditWallet.create({ data: { userId, balance: 0, refillStartedAt: new Date() } })
 
+  await t.test('내역이 없는 기존 지갑도 시간별 충전과 실제 증감만 최신순으로 보존한다', async () => {
+    const userId = user()
+    const start = Date.now() - 150 * 60_000
+    await prisma.aiCreditWallet.create({ data: { userId, balance: 1, refillStartedAt: new Date(start) } })
+    await prisma.$runCommandRaw({
+      update: 'AiCreditWallet',
+      updates: [{ q: { _id: { $oid: userId } }, u: { $unset: { history: '' } } }],
+    })
+    const changes = await previewCreditService.history(userId)
+    assert.deepEqual(changes.map(({ kind, balance, delta, createdAt }) => [kind, balance, delta, Date.parse(createdAt)]), [
+      ['REFILL', 3, 1, start + 120 * 60_000], ['REFILL', 2, 1, start + 60 * 60_000],
+    ])
+    assert.deepEqual(await previewCreditService.history(user()), [])
+    await previewCreditRepository.refillForTest(userId)
+    await previewCreditRepository.refillForTest(userId)
+    const full = await previewCreditService.history(userId)
+    assert.deepEqual(full.map(({ delta }) => delta), [2, 1, 1])
+    assert.deepEqual(full.slice(1), changes)
+  })
+
+  await t.test('가장 최근 50개 내역만 유지하고 실패한 트랜잭션은 잔액과 함께 되돌린다', async () => {
+    const userId = user()
+    const history = Array.from({ length: 50 }, () => ({
+      id: randomUUID(), kind: 'REFILL' as const, balance: 5, delta: 1, createdAt: new Date(),
+    }))
+    await prisma.aiCreditWallet.create({ data: { userId, history } })
+    await assert.rejects(aiTransaction(async (tx) => {
+      await reservePreviewCredit(tx, userId)
+      throw new Error('rollback')
+    }), /rollback/)
+    assert.deepEqual(await previewCreditRepository.history(userId), history)
+    await aiTransaction((tx) => reservePreviewCredit(tx, userId))
+    const entries = await previewCreditRepository.history(userId)
+    assert.equal(entries[0]?.balance, 4)
+    assert.deepEqual(entries.slice(1), history.slice(0, 49))
+  })
+
   await t.test('추천과 이미지의 동시 예약을 합쳐 5개까지만 사용한다', async () => {
     const userId = user()
     const results = await Promise.allSettled(Array.from({ length: 6 }, (_, index) => aiTransaction((tx) => reservePreviewCredit(tx, userId, new Date(), index % 2 ? 'preview' : 'recommendation'))))
     assert.equal(results.filter((result) => result.status === 'fulfilled').length, 5)
+    assert.deepEqual((await previewCreditService.history(userId)).map((entry) => entry.balance), [0, 1, 2, 3, 4])
     assert.equal((await previewCreditRepository.balance(userId)).totalRemaining, 0)
     assert.equal((await previewCreditRepository.balance(userId, 'recommendation')).totalRemaining, 0)
     await assert.rejects(aiTransaction((tx) => reservePreviewCredit(tx, userId)), { code: 'PREVIEW_CREDITS_EXHAUSTED' })
@@ -54,6 +92,7 @@ test('MongoDB 공통 AI 사용권·시간 충전·광고 보상 통합 검증', 
     assert.equal((await previewJobRepository.fail(failed, 'failed', 'fixture', 'fixture')).count, 1)
     assert.equal((await previewJobRepository.fail(failed, 'failed', 'fixture', 'fixture')).count, 0)
     assert.equal((await previewCreditRepository.balance(userId, 'recommendation')).totalRemaining, 5)
+    assert.deepEqual((await previewCreditService.history(userId)).map(({ kind, delta }) => [kind, delta]), [['REFUND', 1], ['PREVIEW', -1]])
   })
 
   await t.test('추천 1회와 룩북 1회는 같은 지갑에서 2개를 차감하며 완료 결과 조회는 추가 차감하지 않는다', async () => {
@@ -66,6 +105,7 @@ test('MongoDB 공통 AI 사용권·시간 충전·광고 보상 통합 검증', 
     assert.equal((await previewCreditRepository.balance(userId)).totalRemaining, 3)
     assert.equal((await previewCreditRepository.balance(userId, 'recommendation')).totalRemaining, 3)
     assert.equal((await previewJobRepository.findOwned(userId, job.id))?.status, 'completed')
+    assert.deepEqual((await previewCreditService.history(userId)).map(({ kind }) => kind), ['PREVIEW', 'RECOMMENDATION'])
     assert.equal((await previewCreditRepository.balance(userId)).totalRemaining, 3)
   })
 
@@ -197,6 +237,7 @@ test('MongoDB 공통 AI 사용권·시간 충전·광고 보상 통합 검증', 
     await Promise.all([previewCreditService.completeTestReward(userId, session.id), previewCreditService.completeTestReward(userId, session.id)])
     assert.equal((await previewCreditRepository.balance(userId)).totalRemaining, 5)
     await assert.rejects(previewCreditService.startReward(userId), { code: 'AI_CREDITS_FULL' })
+    assert.deepEqual((await previewCreditService.history(userId)).map(({ kind }) => kind), ['REWARD'])
   })
 
   await t.test('정책 전환 전 추천 예약의 실패 반환은 이전 날짜에 반영한다', async () => {

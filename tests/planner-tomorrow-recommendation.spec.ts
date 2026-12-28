@@ -1,3 +1,4 @@
+import { confirmCredit } from './support/creditConfirmation'
 import type { Page } from '@playwright/test'
 import type { WeatherSnapshot } from '../packages/types/src/index'
 import { createOutfit, createWardrobeItem, expect, test, type MockApi } from './support/fixture'
@@ -111,6 +112,7 @@ test('한국 기준 내일의 예보로 다음 주 일정에 코디를 담고 �
   await page.screenshot({ path: testInfo.outputPath('tomorrow-forecast-mobile.png'), animations: 'disabled' })
 
   await page.getByRole('button', { name: '내일 코디 추천', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
   const sheet = page.getByRole('dialog', { name: '내일의 AI 코디 추천', exact: true })
   await expect(sheet.getByRole('heading', { name: recommendedName })).toBeVisible()
   const addToTomorrow = sheet.getByRole('button', { name: '내일 일정에 담기', exact: true })
@@ -198,6 +200,7 @@ test('데스크톱 날짜 상세에는 예보 없이 코디를 보여주고 하�
   await page.screenshot({ path: testInfo.outputPath('tomorrow-forecast-desktop.png'), animations: 'disabled' })
 
   await page.getByRole('button', { name: '내일 코디 추천', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
   const sheet = page.getByRole('dialog', { name: '내일의 AI 코디 추천', exact: true })
   await sheet.getByRole('button', { name: '추천 코디 구성 변경하기' }).click()
   const recommendationDetail = page.getByRole('dialog', { name: '내일의 추천 코디 상세', exact: true })

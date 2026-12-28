@@ -374,12 +374,31 @@ model AiPreviewJob {
   @@index([expiresAt])
 }
 
+enum CreditChangeKind {
+  REFILL
+  REWARD
+  RECOMMENDATION
+  PREVIEW
+  REFUND
+  TEST_REFILL
+}
+
+// 잔액 변경과 함께 지갑 문서에 최신 50건만 남긴다. 계정 삭제 시 지갑과 함께 제거된다.
+type CreditChange {
+  id        String
+  kind      CreditChangeKind
+  delta     Int
+  balance   Int
+  createdAt DateTime
+}
+
 // 시간 충전되는 AI 사용권. 가득 차면 refillStartedAt을 null로 저장해 충전을 멈춘다.
 model AiCreditWallet {
-  userId          String   @id @map("_id") @db.ObjectId
-  balance         Int      @default(5)
+  userId          String         @id @map("_id") @db.ObjectId
+  balance         Int            @default(5)
+  history         CreditChange[]
   refillStartedAt DateTime?
-  updatedAt       DateTime @updatedAt
+  updatedAt       DateTime       @updatedAt
 }
 
 // 한국 시간 날짜·이용권 종류별 잔액. 종류는 해시 ID로 구분한다. used에는 진행 중 예약도 포함하며 실패 시 같은 날짜에서 돌려준다.

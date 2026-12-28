@@ -13,6 +13,18 @@ export function PreviewCreditSummary({ kind = 'preview' }: { kind?: AiCreditKind
   const creditLabel = 'AI 사용권'
   const remaining = useCreditRefillCountdown(credits.data?.nextRefillAt, credits.data?.serverNow, credits.dataUpdatedAt)
   const ask = usePreviewCreditDialogStore((state) => state.ask)
+  if (kind === 'preview' && credits.data?.capacity && credits.data.totalRemaining > 0) {
+    const balance = credits.data.totalRemaining
+    return (
+      <button type="button" disabled={!me.data} aria-label="AI 사용권 안내"
+        aria-description={`1개 사용 시 보유 ${balance}개에서 ${balance - 1}개가 남아요.`}
+        onClick={() => { if (me.data) void ask(me.data.id, 'info', kind) }}
+        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-1 text-xs text-muted">
+        <span className="font-semibold text-ink">AI 사용권 1개 사용</span>
+        <span className="tabular-nums underline underline-offset-2">보유 {balance}개 → 잔여 {balance - 1}개</span>
+      </button>
+    )
+  }
   return <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-muted">
     <span aria-live="polite">{credits.data ? usesWallet ? `AI 사용권 ${credits.data.totalRemaining}/${credits.data.capacity}` : `오늘 무료 ${credits.data.freeRemaining}회 · 광고 ${creditLabel} ${credits.data.rewardRemaining}회` : credits.isError ? `${creditLabel} 정보를 불러오지 못했어요` : `${creditLabel} 확인 중…`}</span>
     {usesWallet && remaining !== null && <span aria-live="off">· 다음 충전 {formatCreditRefillTime(remaining)} 후</span>}

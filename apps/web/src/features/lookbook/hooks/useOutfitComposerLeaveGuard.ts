@@ -1,13 +1,13 @@
 import { useEffect } from 'react'
 import { useBlocker } from 'react-router-dom'
 
-/** 옷이 남은 편집 화면을 벗어날 때만 확인한다. 선택·미리보기 URL 갱신과 저장된 코디 열기는 그대로 진행한다. */
-export function useOutfitComposerLeaveGuard(hasDraft: boolean, existingOutfitPath?: string) {
+/** 새 코디는 선택·미리보기 URL 갱신을 허용한다. 저장 코디 수정은 같은 경로에서 다른 상세로 이동할 때도 확인한다. */
+export function useOutfitComposerLeaveGuard(hasDraft: boolean, options: { existingOutfitPath?: string; editingSavedOutfit?: boolean }) {
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) =>
     hasDraft && nextLocation.pathname !== '/login'
-    && currentLocation.pathname !== nextLocation.pathname
+    && (currentLocation.pathname !== nextLocation.pathname || (options.editingSavedOutfit === true && currentLocation.search !== nextLocation.search))
     && !(historyAction === 'REPLACE' && (
-      nextLocation.state?.composerSaved || nextLocation.pathname + nextLocation.search === existingOutfitPath
+      nextLocation.state?.composerSaved || nextLocation.pathname + nextLocation.search === options.existingOutfitPath
     )),
   )
 

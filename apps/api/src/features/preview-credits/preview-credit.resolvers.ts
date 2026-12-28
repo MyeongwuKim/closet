@@ -13,6 +13,7 @@ function owned<TArgs>(operation: (userId: string, args: TArgs) => Promise<unknow
 
 export const previewCreditResolvers = {
   Query: {
+    aiCreditHistory: owned((userId) => previewCreditService.history(userId)),
     previewCredits: owned((userId, { kind }: { kind?: AiCreditKind }) => previewCreditService.balance(userId, kind)),
     previewRewardSession: owned((userId, { id }: { id: string }) => previewCreditService.rewardSession(userId, id)),
   },

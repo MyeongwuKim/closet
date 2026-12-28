@@ -1,3 +1,4 @@
+import { confirmCredit, creditConfirmation } from './support/creditConfirmation'
 import { test, expect, createWardrobeItem } from './support/fixture'
 import type { Page } from '@playwright/test'
 import type { ClosetNativeBridge } from '../apps/web/src/native-bridge/types'
@@ -69,6 +70,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     })
     const choice = await openStyleChoice(page)
     await choice.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+    await confirmCredit(page, 'recommendation')
     const result = page.getByRole('region', { name: '스타일 추천', exact: true })
     await expect(result.getByText('톤인톤', { exact: true })).toBeVisible()
     await expect(result.getByText(reason, { exact: true })).toBeVisible()
@@ -96,7 +98,27 @@ async function openStyleChoice(page: Page, navigate = true) {
   await composer.getByRole('button', { name: '테스트 셔츠 빠르게 담기' }).click()
   await composer.getByRole('button', { name: '하의 아이템 고르기' }).click()
   await page.getByRole('button', { name: 'AI 추천', exact: true }).click()
-  return page.getByRole('dialog', { name: '색상과 옷을 함께 추천해요' })
+  return page.getByRole('dialog', { name: '스타일 추천' })
+}
+
+for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
+  test(`${viewport.width}px: 추가 아이템과 추천 색상 세 가지가 가려지지 않고 안내와 결과의 높이가 같다`, async ({ page, mockApi }) => {
+    await page.setViewportSize(viewport)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await installStyleCredits(page, mockApi.wardrobeItems[1])
+    const choice = await openStyleChoice(page)
+    const height = (await choice.boundingBox())!.height
+    const board = page.locator('.studio-editor__stage')
+    expect(await board.evaluate(node => node.scrollHeight <= node.clientHeight)).toBe(true)
+    await choice.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+    await confirmCredit(page, 'recommendation')
+    const result = page.getByRole('region', { name: '스타일 추천', exact: true })
+    await expect(result.getByText('차분한 색감이 어울려요.')).toBeVisible()
+    expect((await result.boundingBox())!.height).toBeCloseTo(height, 0)
+    await result.getByRole('tab', { name: '어울리는 색상 찾기' }).click()
+    await expect(result.getByRole('button', { name: /레드 색상/ })).toBeInViewport({ ratio: 1 })
+    expect((await result.boundingBox())!.height).toBeCloseTo(height, 0)
+  })
 }
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
@@ -107,6 +129,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(choice.getByText('AI 사용권 1/5', { exact: true })).toBeVisible()
     expect(state.requests).toHaveLength(0)
     await choice.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+    await confirmCredit(page, 'recommendation')
     const result = page.getByRole('region', { name: '스타일 추천', exact: true })
     await expect(result.getByText('차분한 색감이 어울려요.', { exact: true })).toBeVisible()
     const footer = page.locator('.outfit-composer__footer')
@@ -122,6 +145,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(footer).toBeVisible()
     await page.getByRole('button', { name: '결과 보기', exact: true }).click()
     await expect(choice).toHaveCount(0)
+    await expect(result.getByText('이전 추천이에요. 사용권은 차감되지 않아요.')).toBeVisible()
+    await expect(creditConfirmation(page, 'recommendation')).toHaveCount(0)
+    await page.screenshot({ path: testInfo.outputPath('style-reopened.png'), animations: 'disabled' })
     await expect(result.getByText('차분한 색감이 어울려요.', { exact: true })).toBeVisible()
     expect(state.requests).toHaveLength(1)
     expect(state.requests[0].mode).toBeUndefined()
@@ -130,7 +156,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 
-  test(`${viewport.width}px: 0개면 충전 선택을 보여주고 광고 지급 후 다음 클릭에서 함께 추천한다`, async ({ page, mockApi }) => {
+  test(`${viewport.width}px: 사용권이 없으면 충전을 안내하고 광고 보상 후에도 차감을 확인해야 추천한다`, async ({ page, mockApi }) => {
     await page.setViewportSize(viewport)
     const state = await installStyleCredits(page, mockApi.wardrobeItems[1], 0)
     const choice = await openStyleChoice(page)
@@ -146,6 +172,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(choice.getByText('AI 사용권 1/5', { exact: true })).toBeVisible()
     expect(state.requests).toHaveLength(0)
     await choice.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+    await expect(creditConfirmation(page, 'recommendation')).toBeVisible()
+    expect(state.balance).toBe(1)
+    expect(state.requests).toHaveLength(0)
+    await confirmCredit(page, 'recommendation')
     await expect(page.getByRole('region', { name: '스타일 추천', exact: true }).getByRole('tab', { name: '내 옷장에서 찾기' })).toBeVisible()
     expect(state.requests).toHaveLength(1)
     expect(state.ads).toBe(1)
@@ -158,11 +188,13 @@ test('추천 오류는 자동 재요청하지 않고 사용자가 다시 누른 
   state.failNext = true
   const choice = await openStyleChoice(page)
   await choice.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+  await confirmCredit(page, 'recommendation')
   const result = page.getByRole('region', { name: '스타일 추천', exact: true })
   await expect(result.getByText('추천을 불러오지 못했어요')).toBeVisible()
   await result.getByRole('tab', { name: '어울리는 색상 찾기' }).click()
   expect(state.requests).toHaveLength(1)
   await result.getByRole('button', { name: '다시 추천받기' }).click()
+  await confirmCredit(page, 'recommendation')
   await expect(result.getByRole('button', { name: '화이트 색상의 하의 아이템 옷장에서 보기' })).toBeVisible()
   expect(state.requests).toHaveLength(2)
   expect(state.balance).toBe(0)
@@ -174,6 +206,7 @@ test('옷 수정·보관 후 예전 스타일 후보를 숨기며 다음 클릭 
   const state = await installStyleCredits(page, () => mockApi.wardrobeItems.find((item) => item.category === 'bottom' && !item.archivedAt), 3)
   let choice = await openStyleChoice(page)
   await choice.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+  await confirmCredit(page, 'recommendation')
   const result = page.getByRole('region', { name: '스타일 추천', exact: true })
   await expect(result.getByText('테스트 바지', { exact: true })).toBeVisible()
 
@@ -202,6 +235,7 @@ test('옷 수정·보관 후 예전 스타일 후보를 숨기며 다음 클릭 
   expect(state.requests).toHaveLength(1)
   expect(state.balance).toBe(2)
   await choice.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+  await confirmCredit(page, 'recommendation')
   await expect(result.getByText('수정한 바지', { exact: true })).toBeVisible()
   await expect(result.getByText('테스트 바지', { exact: true })).toHaveCount(0)
 
@@ -216,6 +250,7 @@ test('옷 수정·보관 후 예전 스타일 후보를 숨기며 다음 클릭 
   expect(state.requests).toHaveLength(2)
   expect(state.balance).toBe(1)
   await choice.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+  await confirmCredit(page, 'recommendation')
   await expect(result.getByText('남겨둘 바지', { exact: true })).toBeVisible()
   await expect(result.getByText('수정한 바지', { exact: true })).toHaveCount(0)
   expect(state.requests).toHaveLength(3)
@@ -230,6 +265,7 @@ test('추천 중 화면을 닫고 다시 열어도 진행 중인 요청 하나�
   try {
     const choice = await openStyleChoice(page)
     await choice.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+    await confirmCredit(page, 'recommendation')
     await expect.poll(() => state.requests.length).toBe(1)
     const result = page.getByRole('region', { name: '스타일 추천', exact: true })
     await result.getByRole('button', { name: '옷장으로 돌아가기' }).click()
@@ -250,6 +286,7 @@ test('색상별 이유와 수량을 확인하고 내 옷장에서 돌아와 추�
   })
   const choice = await openStyleChoice(page)
   await choice.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+  await confirmCredit(page, 'recommendation')
   const result = page.getByRole('region', { name: '스타일 추천', exact: true })
   await result.getByRole('tab', { name: '어울리는 색상 찾기' }).click()
   const color = result.getByRole('button', { name: '차콜 색상의 하의 아이템 옷장에서 보기' })
@@ -281,6 +318,7 @@ test('저장한 코디 수정에서도 교체할 옷을 제외한 코디로 추�
   await expect(detail.getByRole('region', { name: '옷장 빠른 선택' })).toBeVisible()
   await detail.getByRole('button', { name: 'AI 추천', exact: true }).click()
   await page.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+  await confirmCredit(page, 'recommendation')
   await detail.getByRole('region', { name: '스타일 추천' }).getByText(nextPants.name, { exact: true }).click()
   await page.getByRole('button', { name: '이 옷으로 바꾸기' }).click()
   await expect(detail.getByRole('button', { name: '추천 데님 코디에서 빼기' })).toBeVisible()
@@ -304,6 +342,7 @@ test('패턴 옷은 단색 후보만 설명하고 확인할 수 없는 조합에
   expect((await choice.boundingBox())!.height).toBeLessThan(360)
   await page.screenshot({ path: testInfo.outputPath('compact-choice.png'), animations: 'disabled' })
   await choice.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+  await confirmCredit(page, 'recommendation')
   const results = page.getByRole('region', { name: '스타일 추천' })
   await expect(results.getByText('단색이라 고른 옷의 무늬가 돋보여요.')).toHaveCount(1)
   await expect(results.getByText(reason)).toHaveCount(0)
@@ -328,6 +367,7 @@ test('플래너 새 코디에서 추천 결과가 일정과 저장 버튼을 덮
   await expect(save).toBeVisible()
   await page.getByRole('button', { name: 'AI 추천', exact: true }).click()
   await page.getByRole('button', { name: '색상·옷장 함께 추천받기' }).click()
+  await confirmCredit(page, 'recommendation')
   await expect(page.getByText('차분한 색감이 어울려요.')).toHaveCount(3)
   await expect(save).toBeHidden()
   await expect(page.getByText('입을 예정', { exact: true })).toBeHidden()

@@ -1,9 +1,11 @@
 import { AiCreditActionButton } from '../../../lookbook/components/AiCreditActionButton'
 import { PreviewCreditSummary } from '../../../lookbook/components/PreviewCreditSummary'
 import { useState } from 'react'
+import { usePreviewCreditDialogStore } from '../../../lookbook/stores/usePreviewCreditDialogStore'
 import { Link } from 'react-router-dom'
 import type { Season, WardrobeItem, WeatherSnapshot } from '@closet/types'
 import {
+  Bookmark,
   CalendarPlus,
   ChevronRight,
   LoaderCircle,
@@ -29,6 +31,7 @@ import { WeatherSnapshotSummary } from '../../../weather/components/WeatherSnaps
 import { recommendationDayLabels, type RecommendationMode } from './recommendationFlow'
 
 interface TodayOutfitRecommendationResultProps {
+  onCancelCredit: () => void
   viewerId: string
   date: string
   season: Season
@@ -102,6 +105,7 @@ function RecommendationRefreshLoading({
 
 /** 계절·색감·기준 옷에 맞춘 조합과 설명을 표시한다. 재추천·일정 적용·코디북 저장을 제공하고 구성 편집과 긴 설명은 별도 팝업으로 연다. */
 export function TodayOutfitRecommendationResult({
+  onCancelCredit,
   viewerId,
   date,
   season,
@@ -138,6 +142,7 @@ export function TodayOutfitRecommendationResult({
     isSaving: isApplyingRecommendation,
     actions,
   } = useTodayOutfitRecommendationResult({
+    onCancelCredit,
     viewerId,
     date,
     season,
@@ -148,9 +153,12 @@ export function TodayOutfitRecommendationResult({
     hasScheduledOutfit,
     mode,
   })
-  const lookbookOffer = useRecommendationPlannerOffer(actions.applyRecommendation, () => onApplied?.())
-  const isSaving = isApplyingRecommendation || lookbookOffer.isApplying || Boolean(lookbookOffer.draft)
+  const lookbookOffer = useRecommendationPlannerOffer(actions.applyRecommendation, () => onApplied?.(), recommendationQuery.isFetching)
+  const applyingToPlanner = isApplyingRecommendation || lookbookOffer.isApplying
+  const isSaving = applyingToPlanner || Boolean(lookbookOffer.draft)
 
+  const awaitingCredit = usePreviewCreditDialogStore(state => state.request?.kind === 'recommendation' && state.request.purpose !== 'info')
+  if (recommendationQuery.isLoading && awaitingCredit) return null
   if (recommendationQuery.isLoading) {
     return <TodayOutfitRecommendationLoading dayLabel={dayLabel} fetching={recommendationQuery.fetchStatus === 'fetching'} />
   }
@@ -167,7 +175,7 @@ export function TodayOutfitRecommendationResult({
         <p className="mt-2 text-xs leading-5 text-muted" role="alert">
           {errorMessage}
         </p>
-        <AiCreditActionButton
+        <AiCreditActionButton confirmInQuery
           kind="recommendation"
           label="다시 시도"
           adLabel="광고 보고 추천받기"
@@ -222,6 +230,7 @@ export function TodayOutfitRecommendationResult({
     )
   }
 
+  const look = { items: recommendation.items, name: formatRecommendationHeadline(recommendation.headline), season, style: recommendation.style }
   const isColorSchemeFallback =
     colorScheme !== 'auto' && recommendation.colorSchemeApplied === false
   const recommendationLabel = isColorSchemeFallback
@@ -238,7 +247,7 @@ export function TodayOutfitRecommendationResult({
         aria-busy={recommendationQuery.isFetching || lookbookOffer.isApplying}
         inert={Boolean(lookbookOffer.draft)}
       >
-        {recommendationQuery.isFetching ? (
+        {recommendationQuery.isFetching && !awaitingCredit ? (
           <RecommendationRefreshLoading
             items={
               refreshSourceItems.length > 0
@@ -289,7 +298,7 @@ export function TodayOutfitRecommendationResult({
                 코디 편집 <ChevronRight size={15} aria-hidden="true" />
               </button>
             </div>
-            <div className="mt-3 min-w-0">
+            <div className="mt-2 min-w-0">
               <div className="flex items-center gap-2">
                 <span
                   className="inline-flex min-w-0 items-center gap-1 rounded-full bg-sage px-2.5 py-1 text-xs font-semibold text-accent"
@@ -305,7 +314,7 @@ export function TodayOutfitRecommendationResult({
               >
                 {formatRecommendationHeadline(recommendation.headline)}
               </h2>
-              <p className="mt-1.5 break-keep text-sm leading-6 text-muted wrap-anywhere">
+              <p className="mt-1 break-keep text-sm leading-5 text-muted wrap-anywhere">
                 {recommendation.summary}
               </p>
               {isColorSchemeFallback && (
@@ -317,7 +326,7 @@ export function TodayOutfitRecommendationResult({
                     {getColorSchemeLabel(colorScheme)} 조합을 찾지 못했어요
                   </strong>
                   <span className="mt-0.5 block text-muted">
-                    이번에는 기본 추천을 보여드려요.
+                    대신 다른 색으로 맞췄어요.
                   </span>
                 </div>
               )}
@@ -339,16 +348,17 @@ export function TodayOutfitRecommendationResult({
           </div>
         )}
 
-        <div className="shrink-0 pb-2"><PreviewCreditSummary kind="recommendation" /></div>
-        <div className={`grid shrink-0 gap-2 border-t border-line/70 pt-3 ${hasOtherCombination ? 'min-[375px]:grid-cols-2' : ''}`}>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-1 border-t border-line/70">
+          <PreviewCreditSummary kind="recommendation" />
           {hasOtherCombination ? (
-            <AiCreditActionButton
+            <AiCreditActionButton confirmInQuery
               kind="recommendation"
+              hasCreditSummary
               label="다른 추천"
               adLabel="광고 보고 다른 추천"
               onClick={actions.requestAnotherRecommendation}
               disabled={recommendationQuery.isFetching || isSaving}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-secondary-soft bg-brand-secondary-soft px-3 py-3 text-xs font-bold text-brand-secondary-ink disabled:opacity-50"
+              className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-1 text-xs font-bold text-brand-secondary-ink disabled:opacity-50"
             >
               <RefreshCw
                 className={recommendationQuery.isFetching ? 'animate-spin' : ''}
@@ -356,15 +366,27 @@ export function TodayOutfitRecommendationResult({
               />
             </AiCreditActionButton>
           ) : (
-            <p className="text-center text-xs text-muted">지금 조건에서는 다른 조합이 없어요.</p>
+            <p className="pb-1 text-xs text-muted">
+              {choices.length > 1 ? `추천 코디 ${choices.length}개` : '다른 조합이 없어요.'}
+            </p>
           )}
+        </div>
+        <div className="grid shrink-0 grid-cols-2 gap-2 pt-1">
           <button
             type="button"
-            onClick={() => void lookbookOffer.apply({ items: recommendation.items, name: formatRecommendationHeadline(recommendation.headline), season })}
+            onClick={(event) => lookbookOffer.openLookbook(look, event.currentTarget)}
             disabled={recommendationQuery.isFetching || isSaving}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-3 text-sm font-bold text-surface disabled:opacity-50"
+            className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-line bg-canvas px-1 text-sm font-bold disabled:opacity-50"
           >
-            {isSaving ? (
+            <Bookmark size={16} /> 코디북에 저장
+          </button>
+          <button
+            type="button"
+            onClick={() => void lookbookOffer.apply(look)}
+            disabled={recommendationQuery.isFetching || isSaving}
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-accent px-1 py-3 text-sm font-bold text-surface disabled:opacity-50"
+          >
+            {applyingToPlanner ? (
               <LoaderCircle className="animate-spin" size={16} />
             ) : (
               <CalendarPlus size={16} />

@@ -1,3 +1,4 @@
+import { confirmCredit, creditConfirmation } from './support/creditConfirmation'
 import { createOutfit, createWardrobeItem, expect, test } from './support/fixture'
 
 type ColorScheme = 'auto' | 'tone-on-tone' | 'tone-in-tone' | 'achromatic' | 'accent'
@@ -54,6 +55,7 @@ for (const previousDayRepeatOnly of [false, true]) test(`전날 조합을 제외
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
   await sheet.getByRole('button', { name: '봄', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
   if (previousDayRepeatOnly) {
     await expect(sheet.getByText('전날과 다른 코디를 찾지 못했어요', { exact: true })).toBeVisible()
     await sheet.getByRole('link', { name: '전날 코디 보기' }).click()
@@ -64,7 +66,7 @@ for (const previousDayRepeatOnly of [false, true]) test(`전날 조합을 제외
   expect(requested).toEqual([[['item-1', 'item-2'], ['item-2', 'previous-top']]])
 })
 
-test('기준 코트에서 바로 추천받고 다시 열어도 본 코디와 최근 신발을 전달한다', async ({ page, mockApi }) => {
+test('기준 코트에서 사용권 확인을 취소하면 요청하지 않고 새 추천 시 본 코디와 최근 신발을 전달한다', async ({ page, mockApi }) => {
   const coat = createWardrobeItem({ id: 'duke-coat', name: '듀크 코트', category: 'outer', seasons: ['autumn'] })
   const pants = createWardrobeItem({ id: 'jeans', name: '데님', category: 'bottom' })
   const tops = ['니트', '셔츠', '가디건'].map((name, index) => createWardrobeItem({ id: `top-${index}`, name }))
@@ -91,11 +93,20 @@ test('기준 코트에서 바로 추천받고 다시 열어도 본 코디와 최
   const requestForCoat = () => page.getByRole('button', { name: '이 옷으로 코디 추천', exact: true }).click()
 
   await requestForCoat()
+  await expect(creditConfirmation(page, 'recommendation')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(creditConfirmation(page, 'recommendation')).toHaveCount(0)
+  await expect(sheet).toHaveCount(0)
+  expect(requests).toHaveLength(0)
+  await requestForCoat()
+  await confirmCredit(page, 'recommendation')
   await expect(sheet.getByRole('heading', { name: '듀크 코트 추천 1' })).toBeVisible()
   await sheet.getByRole('button', { name: '다른 추천', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
   await expect(sheet.getByRole('heading', { name: '듀크 코트 추천 2' })).toBeVisible()
   await sheet.getByRole('button', { name: 'AI 코디 추천 닫기' }).click()
   await requestForCoat()
+  await confirmCredit(page, 'recommendation')
   await expect(sheet.getByRole('heading', { name: '듀크 코트 추천 3' })).toBeVisible()
 
   expect(requests.map(({ baseItemId, season, colorScheme }) => [baseItemId, season, colorScheme]))
@@ -153,9 +164,11 @@ test('여러 계절이 등록된 기준 옷은 고른 계절로 추천하고 결
   expect(recommendationInputs).toEqual([])
   await page.screenshot({ path: testInfo.outputPath('base-item-season-selection.png'), animations: 'disabled' })
   await sheet.getByRole('button', { name: '가을', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
   await expect(sheet.getByRole('heading', { name: '간절기 코트 추천 1' })).toBeVisible()
   await sheet.getByRole('button', { name: '뒤로가기', exact: true }).click()
   await sheet.getByRole('button', { name: '겨울', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
   await expect(sheet.getByRole('heading', { name: '간절기 코트 추천 2' })).toBeVisible()
 
   expect(forecastRequests).toBe(0)
@@ -198,6 +211,7 @@ for (const viewport of [
     await expect(sheet).toHaveAttribute('data-stage', 'season')
     expect((await sheet.boundingBox())!.height).toBeCloseTo(introHeight, 0)
     await sheet.getByRole('button', { name: '봄', exact: true }).click()
+    await confirmCredit(page, 'recommendation')
     await expect(sheet.getByRole('heading', { name: '니트 중심 코디' })).toBeVisible()
     const resultHeight = (await sheet.boundingBox())!.height
     expect(resultHeight).toBeCloseTo(introHeight, 0)
@@ -239,6 +253,7 @@ test('옷 정보를 바꾼 뒤 다시 추천받으면 이전 기록 대신 갱�
     await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
     await page.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
     await page.getByRole('button', { name: '봄', exact: true }).click()
+    await confirmCredit(page, 'recommendation')
   }
   await page.goto('/plan')
   await openRecommendation()
@@ -281,7 +296,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
     await page.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
     await page.getByRole('button', { name: '봄', exact: true }).click()
-    await expect(page.getByText('지금 조건에서는 다른 조합이 없어요.')).toBeVisible()
+    await confirmCredit(page, 'recommendation')
+    await expect(page.getByText('다른 조합이 없어요.')).toBeVisible()
     await expect(page.getByRole('button', { name: /다른 추천/ })).toHaveCount(0)
     await expect(page.getByRole('button', { name: '오늘 일정에 담기', exact: true })).toBeEnabled()
   })

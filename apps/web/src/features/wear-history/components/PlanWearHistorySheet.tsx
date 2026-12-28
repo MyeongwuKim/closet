@@ -39,7 +39,7 @@ export function PlanWearHistorySheet({ date, from, temperature, temperaturePendi
     <div className="option-picker-backdrop fixed inset-0 z-[80] flex items-end justify-center bg-ink/25" onMouseDown={(event) => {
       if (!selected && event.target === event.currentTarget) onClose()
     }}>
-      <section ref={sheetRef} className="option-sheet-enter plan-wear-history-sheet flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.5rem] border border-line bg-surface shadow-2xl"
+      <section data-empty={!isLoading && !groups.length} ref={sheetRef} className="option-sheet-enter plan-wear-history-sheet flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.5rem] border border-line bg-surface shadow-2xl"
         role="dialog" aria-modal="true" aria-label="기온별 착용 코디" inert={selected !== null}
         onKeyDown={(event) => {
           if (selected) return

@@ -11,7 +11,7 @@ const RESERVATION_MS = 4 * 60_000
 
 /** 추천 실패·만료 시 사용권 1개를 지갑에 돌려준다. 이전 날짜별 예약은 원래 날짜의 잔액으로 반환한다. 호출자는 사용자 잠금과 상태 전환을 함께 수행한다. */
 async function refund(tx: Prisma.TransactionClient, use: { userId: string; creditDayId: string; creditSource: string }) {
-  if (use.creditSource === 'wallet') { await changeAiCreditWalletBalance(tx, use.userId, 1); return }
+  if (use.creditSource === 'wallet') { await changeAiCreditWalletBalance(tx, use.userId, 'REFUND'); return }
   const field = use.creditSource === 'free' ? 'freeUsed' : 'rewardUsed'
   await tx.previewCreditDay.updateMany({ where: { id: use.creditDayId, [field]: { gt: 0 } }, data: { [field]: { decrement: 1 } } })
 }

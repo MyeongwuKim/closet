@@ -1,3 +1,4 @@
+import { confirmCredit, creditConfirmation } from './support/creditConfirmation'
 import { mkdirSync } from 'node:fs'
 import { test, expect } from './support/fixture'
 import type { ClosetNativeBridge } from '../apps/web/src/native-bridge/types'
@@ -5,7 +6,7 @@ import type { ClosetNativeBridge } from '../apps/web/src/native-bridge/types'
 const walletFields = (remaining = 0) => ({ capacity: 5, nextRefillAt: remaining >= 5 ? null : new Date(Date.now() + 60 * 60_000).toISOString(), serverNow: new Date().toISOString() })
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-  test(`${viewport.width}px: 추천 무료 5회 소진 후 광고로 1회 추가하고 재추천한다`, async ({ page, mockApi }) => {
+  test(`${viewport.width}px: 추천 무료 5회 소진 후 광고로 1회 추가하고 재추천한다`, async ({ page, mockApi }, testInfo) => {
     await page.setViewportSize(viewport)
     let free = 5
     let rewards = 0
@@ -57,10 +58,25 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(sheet.getByRole('button', { name: '봄', exact: true })).toBeVisible()
     expect(await sheet.evaluate(element => Math.round(element.getBoundingClientRect().height))).toBe(introHeight)
     await sheet.getByRole('button', { name: '봄', exact: true }).click()
+    const confirmation = creditConfirmation(page, 'recommendation')
+    await expect(confirmation.getByRole('button', { name: '추천받기', exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(confirmation.getByText('보유 5개 → 사용 후 4개', { exact: true })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('recommendation-credit-confirm.png'), animations: 'disabled' })
+    expect(requests).toHaveLength(0)
+    await confirmation.getByRole('button', { name: '취소', exact: true }).click()
+    await expect(confirmation).toHaveCount(0)
+    expect(requests).toHaveLength(0)
+    await sheet.getByRole('button', { name: '봄', exact: true }).click()
+    await confirmCredit(page, 'recommendation')
     await expect(sheet.getByText('추천 코디 1', { exact: true })).toBeVisible()
     expect(await sheet.evaluate(element => Math.round(element.getBoundingClientRect().height))).toBe(introHeight)
+    await sheet.getByRole('button', { name: '다른 추천', exact: true }).click()
+    await confirmation.getByRole('button', { name: '취소', exact: true }).click()
+    await expect(sheet.getByText('추천 코디 1', { exact: true })).toBeVisible()
+    expect(requests).toHaveLength(1)
     for (let index = 2; index <= 5; index++) {
       await sheet.getByRole('button', { name: /^(다른 추천|광고 보고 다른 추천)$/ }).click()
+      await confirmCredit(page, 'recommendation')
       await expect(sheet.getByText(`추천 코디 ${index}`, { exact: true })).toBeVisible()
     }
     await expect(sheet.getByText('AI 사용권 0/5', { exact: true })).toBeVisible()
@@ -81,6 +97,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       expect(requests).toHaveLength(4 + round)
       if (round === 1) await page.screenshot({ path: `.playwright-mcp/recommendation-ready-${viewport.width}.png`, animations: 'disabled' })
       await sheet.getByRole('button', { name: '다른 추천', exact: true }).click()
+      await expect(confirmation.getByText('보유 1개 → 사용 후 0개', { exact: true })).toBeVisible()
+      expect(requests).toHaveLength(4 + round)
+      await confirmCredit(page, 'recommendation')
       await expect(sheet.getByText(`추천 코디 ${5 + round}`, { exact: true })).toBeVisible()
     }
     expect(free).toBe(0)
@@ -210,7 +229,7 @@ test('충전 대기 시간과 광고 즉시 지급을 선택하고 보상 후 �
   await expect(dialog).toHaveCount(0)
   await expect(sheet.getByRole('button', { name: '오늘 날씨로 바로 추천', exact: true })).toBeEnabled()
   await expect(sheet.getByText('AI 사용권 1/5', { exact: true })).toBeVisible()
-  await expect(sheet.getByRole('heading', { name: '오늘 입을 코디를 골라드릴까요?', exact: true })).toBeVisible()
+  await expect(sheet.getByRole('heading', { name: '오늘 뭐 입지?', exact: true })).toBeVisible()
   expect(recommendationCalls).toBe(0)
   await page.screenshot({ path: '.playwright-mcp/ai-credit-recommendation-ready.png', animations: 'disabled' })
   await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
@@ -252,6 +271,7 @@ test('추천 서버에 저장된 결과를 첫 응답 연결이 끊긴 뒤 다�
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   await sheet.getByRole('button', { name: '조건 바꾸기', exact: true }).click()
   await sheet.getByRole('button', { name: '봄', exact: true }).click()
+  await confirmCredit(page, 'recommendation')
   await expect(sheet.getByText('복구한 추천 코디', { exact: true })).toBeVisible()
   expect(inputs).toHaveLength(2)
   expect(inputs[0]).toEqual(inputs[1])

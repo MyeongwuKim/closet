@@ -206,8 +206,8 @@ export function SimilarWardrobeItems({
           </h3>
           <p className="mt-1 text-xs leading-5 text-muted">
             {statusCopy?.description ?? (matches.length > visibleMatchLimit
-              ? `유사도가 높은 ${visibleMatchLimit}개를 보여드려요.`
-              : '보유한 옷을 눌러 상세 정보를 확인하세요.')}
+              ? `가장 비슷한 ${visibleMatchLimit}벌만 표시해요.`
+              : '누르면 옷 정보를 볼 수 있어요.')}
           </p>
         </div>
       </div>
