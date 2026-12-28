@@ -113,7 +113,6 @@ export function PlanCircularGallery({ slides, today, dateNavigation, onSelect }:
             <div className="plan-gallery-visual">{visual}</div>
             {(!isCenter || hasOutfit || status !== 'ready') && <span className="plan-gallery-card-caption">
               {status === 'loading' ? <span className="plan-gallery-placeholder-line" /> : <span className="plan-gallery-name">{status === 'error' ? '불러오기 실패' : entry.title || '코디 미정'}</span>}
-              {isCenter && detailPath && <span className="plan-gallery-detail-hint">코디 보기 ›</span>}
             </span>}
           </>
           return (
@@ -123,7 +122,10 @@ export function PlanCircularGallery({ slides, today, dateNavigation, onSelect }:
                 {dateHeading}
                 {detailPath ? <Link className="plan-gallery-card-body plan-gallery-detail-link" to={detailPath} aria-label={detailLabel}>{contents}</Link>
                   : <div className="plan-gallery-card-body">{contents}</div>}
-                {isCenter && <div className="plan-gallery-card-actions">{actions}</div>}
+                {isCenter && <div className="plan-gallery-card-actions">
+                  {detailPath && <Link className="plan-gallery-view" to={detailPath}>코디 보기</Link>}
+                  {actions}
+                </div>}
               </div>
             </article>
           )

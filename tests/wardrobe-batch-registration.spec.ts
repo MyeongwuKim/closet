@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect } from './support/fixture'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9s1gAAAABJRU5ErkJggg==', 'base64')
@@ -6,6 +7,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   test(`${viewport.width}px: 여러 옷을 확인해 저장하고 실패한 옷만 같은 요청으로 재시도한다`, async ({ page, mockApi }, testInfo) => {
     await page.setViewportSize(viewport)
     mockApi.wardrobeItems = []
+    const shirt = readFileSync('tests/support/mock-shirt.png')
     let failFirst = true
     const requestIds: string[] = []
     await page.route('**/graphql', async (route) => {
@@ -23,8 +25,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await page.goto('/closet')
     await page.getByRole('button', { name: '옷장에 옷 추가' }).click()
     await page.locator('input[type=file][multiple]').setInputFiles([
-      { name: 'first.png', mimeType: 'image/png', buffer: png },
-      { name: 'second.png', mimeType: 'image/png', buffer: png },
+      { name: 'first.png', mimeType: 'image/png', buffer: shirt },
+      { name: 'second.png', mimeType: 'image/png', buffer: shirt },
     ])
     await page.getByRole('dialog', { name: '사진 자르기' }).getByRole('button', { name: '이대로 분석' }).click()
     const dialog = page.getByRole('dialog', { name: '옷 여러 벌 등록' })
@@ -78,6 +80,33 @@ test('뒤늦은 분석 결과가 편집한 이름을 덮지 않고 현재 저장
     await expect(dialog).toHaveCount(0)
     expect(mockApi.wardrobeItems).toHaveLength(2)
   } finally { release() }
+})
+
+test('사진을 눌러 선택하고 전체 해제와 재선택 뒤에도 수정한 이름과 계절을 유지한다', async ({ page, mockApi }) => {
+  mockApi.wardrobeItems = []
+  await page.setViewportSize({ width: 320, height: 660 })
+  await page.goto('/closet')
+  await page.getByRole('button', { name: '옷장에 옷 추가' }).click()
+  await page.locator('input[type=file][multiple]').setInputFiles([
+    { name: 'first.png', mimeType: 'image/png', buffer: png },
+    { name: 'second.png', mimeType: 'image/png', buffer: png },
+  ])
+  await page.getByRole('dialog', { name: '사진 자르기' }).getByRole('button', { name: '이대로 분석' }).click()
+  const dialog = page.getByRole('dialog', { name: '옷 여러 벌 등록' })
+  await expect(dialog.getByRole('checkbox')).toHaveCount(2)
+  const row = dialog.getByRole('article', { name: 'first.png 등록 정보' })
+  await row.getByRole('textbox', { name: '아이템 이름' }).fill('긴팔 셔츠')
+  await dialog.getByRole('button', { name: '가을', exact: true }).click()
+  await dialog.getByRole('button', { name: '전체 해제' }).click()
+  await expect(dialog.getByRole('button', { name: '선택한 0벌 저장' })).toBeDisabled()
+  await row.getByRole('img', { name: '긴팔 셔츠' }).click()
+  await expect(row.getByRole('checkbox')).toBeChecked()
+  await expect(dialog.getByRole('button', { name: '선택한 1벌 저장' })).toBeEnabled()
+  await dialog.getByRole('button', { name: '전체 선택' }).click()
+  await expect(row.getByRole('textbox')).toHaveValue('긴팔 셔츠')
+  await expect(row.getByText('가을', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '선택한 2벌 저장' })).toBeEnabled()
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
 })
 
 test('공통 계절은 선택한 행만 바꾸고 제외한 행은 기존 값을 유지한다', async ({ page, mockApi }) => {

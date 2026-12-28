@@ -1,5 +1,5 @@
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react'
-import { useUiStore } from '../stores/useUiStore'
+import { TOAST_DURATION_MS, useUiStore } from '../stores/useUiStore'
 
 const toastStyles = {
   info: {
@@ -32,10 +32,15 @@ export function ToastViewport() {
 
         return (
           <div
-            className={`${toast.isLeaving ? 'toast-leave' : 'toast-enter'} pointer-events-auto flex items-center gap-2.5 rounded-[16px] bg-ink py-1.5 pr-1.5 pl-3 text-surface shadow-lg`}
+            className={`${toast.isLeaving ? 'toast-leave' : 'toast-enter'} pointer-events-auto relative flex overflow-hidden items-center gap-2.5 rounded-[16px] bg-ink py-1.5 pr-1.5 pl-3 text-surface shadow-lg`}
+            data-variant={toast.variant}
             role={toast.variant === 'error' ? 'alert' : 'status'}
             key={toast.id}
           >
+            {toast.variant === 'success' && (
+              <span aria-hidden="true" className="toast-remaining absolute inset-x-0 bottom-0 h-0.5 origin-left bg-surface/50"
+                style={{ animationDuration: `${TOAST_DURATION_MS}ms` }} />
+            )}
             <span className={`grid size-8 shrink-0 place-items-center rounded-full ${style.className}`} aria-hidden="true">
               <Icon size={18} strokeWidth={2} />
             </span>
@@ -46,7 +51,7 @@ export function ToastViewport() {
               className="grid size-11 shrink-0 place-items-center rounded-full text-surface/70 hover:bg-surface/10 hover:text-surface focus-visible:outline-surface"
               aria-label="알림 닫기"
             >
-              <X size={17} />
+              <X size={20} />
             </button>
           </div>
         )

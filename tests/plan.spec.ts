@@ -1,5 +1,36 @@
 import { test, expect, createOutfit } from './support/fixture'
 
+test('주간 빈 날짜에서 코디북을 바로 열고 월간에서도 배정 표시를 확인한다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.clock.setFixedTime(new Date('2026-12-02T03:00:00Z'))
+  const date = '2026-12-10'
+  mockApi.plannerEntries = []
+  mockApi.outfits = [createOutfit({ name: '출근 코디' })]
+  await page.goto('/plan?view=week&date=2026-12-07')
+  const add = page.getByRole('button', { name: `${date} 코디북에서 고르기` })
+  await expect(add).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('week-add.png'), animations: 'disabled' })
+  await add.click()
+  const picker = page.getByRole('dialog', { name: '코디 고르기' })
+  await expect(picker.getByRole('heading', { name: '12월 10일에 넣을 코디' })).toBeVisible()
+  await picker.getByRole('button', { name: /출근 코디/ }).click()
+  const close = picker.getByRole('button', { name: '코디 고르기 닫기' })
+  const save = picker.getByRole('button', { name: /에 담기/ })
+  await close.focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(save).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(close).toBeFocused()
+  await save.click()
+  await expect(picker).toHaveCount(0)
+  expect(mockApi.plannerEntries.map(entry => entry.date)).toEqual([date])
+  await expect(page.locator(`[data-plan-date="${date}"]`)).toContainText('출근 코디')
+  await page.getByRole('radio', { name: '월간' }).click()
+  const assigned = page.getByRole('link', { name: `${date}, 출근 코디` })
+  await expect(assigned.getByRole('img', { name: '코디 배정' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('month-assigned.png'), animations: 'disabled' })
+})
+
 test.describe('주간 플래너 터치 이동', () => {
   test.use({ hasTouch: true })
   test('높이가 큰 오늘 행의 코디를 다음 날짜로 드래그해도 날짜와 저장 대상을 맞춘다', async ({ page, mockApi }) => {
@@ -321,9 +352,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(page).toHaveURL(detailUrl)
     await direct.click()
     await composer.getByRole('button', { name: '상의·원피스 아이템 고르기' }).click()
-    await composer.getByRole('button', { name: '테스트 셔츠 코디에 추가' }).click()
+    await page.getByRole('button', { name: '옷장 펼치기', exact: true }).click()
+    await page.getByRole('button', { name: '테스트 셔츠 코디에 추가' }).click()
     await composer.getByRole('button', { name: '하의 아이템 고르기' }).click()
-    await composer.getByRole('button', { name: '테스트 바지 코디에 추가' }).click()
+    await page.getByRole('button', { name: '옷장 펼치기', exact: true }).click()
+    await page.getByRole('button', { name: '테스트 바지 코디에 추가' }).click()
     await page.screenshot({ path: testInfo.outputPath(`weekly-composer-${viewport.width}.png`), animations: 'disabled' })
     await composer.getByRole('button', { name: '플래너에 추가하기', exact: true }).click()
     await page.getByRole('alertdialog', { name: '코디북에도 추가할까요?' }).getByRole('button', { name: '나중에' }).click()

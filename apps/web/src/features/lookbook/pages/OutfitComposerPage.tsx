@@ -14,7 +14,6 @@ import type {
   Season,
   WardrobeItem,
 } from '@closet/types'
-import { MAX_OUTFIT_ITEMS } from '@closet/types'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { outfitStyleOptions } from '../../../constants/styleOptions'
 import { allSeasons } from '../../../constants/seasons'
@@ -63,14 +62,7 @@ import {
   readCachedOutfitPreview,
 } from '../utils/outfitPreviewCache'
 import {
-  getOutfitSelectionCategory,
-  getOutfitSelectionCapacity,
-  applyOutfitLayerSlot,
-  getOutfitLayerSlot,
-  getOutfitSlotId,
-  getRecommendedTargetCategory,
-  outfitSelectionOrder,
-  type OutfitSelectionCategory,
+  applyOutfitLayerSlot, getOutfitLayerSlot,
 } from '../utils/outfitSelection'
 import type { OutfitWardrobeItem } from '../types'
 import './OutfitComposerPage.css'
@@ -160,22 +152,11 @@ export function OutfitComposerPage() {
   const [outfitSeasons, setOutfitSeasons] = useState<Season[]>(() =>
     getCommonSeasons(initialItems),
   )
-  const [outfitName, setOutfitName] = useState(() =>
-    getDefaultOutfitName(initialItems, outfits.length),
-  )
+  // 사용자가 직접 입력한 이름은 저장 시트를 닫고 옷을 교체해도 보존한다.
+  const [customName, setOutfitName] = useState<string | null>(null)
   const [isSavedLookbookOpen, setIsSavedLookbookOpen] = useState(false)
-  /** 모바일 옷장 시트가 열리면 하단 진행 버튼을 가리고, 보드가 시트 높이만큼 줄어든다. */
-  const [isWardrobeExpanded, setIsWardrobeExpanded] = useState(false)
-  /** 채운 Look 칸을 다시 열었을 때 새 후보와 맞바꿀 현재 아이템 ID. */
-  const [replacementItemId, setReplacementItemId] = useState<string | null>(null)
-  const composerRootRef = useRef<HTMLElement>(null)
-  const composerFooterRef = useRef<HTMLElement>(null)
-  /** 시트를 닫을 때 진행 버튼을 다시 보여주고, 다음 칸 선택에 교체 대상이 남지 않게 한다. */
-  const changeWardrobeExpanded = useCallback((expanded: boolean) => {
-    setIsWardrobeExpanded(expanded)
-    if (!expanded) setReplacementItemId(null)
-  }, [])
-  const { layers, targetCategory, step } = composerState
+  const [isWardrobeExpanded, changeWardrobeExpanded] = useState(false)
+  const { layers, step } = composerState
   const availableStyleOptions = useMemo(() => {
     const defaultValues = new Set<string>(
       outfitStyleOptions.map((option) => option.value),
@@ -196,7 +177,7 @@ export function OutfitComposerPage() {
     const positionedItem = applyOutfitLayerSlot(item, slot)
     return [isBaseLayer ? { ...positionedItem, isBaseLayer: true } : positionedItem]
   })
-  const mainItems = selectedItems.filter((item) => !item.isBaseLayer)
+  const outfitName = customName ?? getDefaultOutfitName(selectedItems, outfits.length)
   const outfitCompletionMessage = getOutfitCompletionMessage(selectedItems)
   const previewMutation = useGenerateOutfitPreviewMutation(outfitCompletionMessage ? undefined : { selectedItemIds: selectedIds, style })
   const currentPreviewCompositionKey = getOutfitPreviewCompositionKey(
@@ -216,20 +197,6 @@ export function OutfitComposerPage() {
     )
   const isSaveStepOpen = step === 'save'
 
-  // 실제 버튼 영역 높이를 시트와 보드에 공유해 두 경계가 함께 움직이게 한다.
-  useEffect(() => {
-    const footer = composerFooterRef.current
-    const root = composerRootRef.current
-    if (!footer || !root) return
-
-    const updateFooterHeight = () => {
-      root.style.setProperty('--outfit-footer-height', `${footer.getBoundingClientRect().height}px`)
-    }
-    updateFooterHeight()
-    const observer = new ResizeObserver(updateFooterHeight)
-    observer.observe(footer)
-    return () => observer.disconnect()
-  }, [isSaveStepOpen])
   const shouldReturnToOrigin = shouldExitOutfitComposer(composerState)
 
   const goBackStep = useCallback(() => {
@@ -245,7 +212,6 @@ export function OutfitComposerPage() {
       navigate(backPath, { replace: true })
       return
     }
-    setReplacementItemId(null)
     dispatch({ type: 'GO_BACK' })
   }, [backPath, changeWardrobeExpanded, isSavedLookbookOpen, isWardrobeExpanded, navigate, shouldReturnToOrigin])
 
@@ -297,7 +263,7 @@ export function OutfitComposerPage() {
     const syncDetailsTimer = window.setTimeout(() => {
       setStyle(routeStyle ?? '')
       setOutfitSeasons(getCommonSeasons(resolvedItems))
-      setOutfitName(getDefaultOutfitName(resolvedItems, outfits.length))
+      setOutfitName(null)
     }, 0)
     return () => window.clearTimeout(syncDetailsTimer)
   }, [
@@ -406,33 +372,6 @@ export function OutfitComposerPage() {
   const canUseSavedLookbookPreview = Boolean(
     savedLookbookImageUrl && composerState.compositionRevision === 0,
   )
-  const selectedSlotCounts = mainItems.reduce<Record<string, number>>(
-    (counts, item) => {
-      const slotId = getOutfitSlotId(item)
-      if (slotId) counts[slotId] = (counts[slotId] ?? 0) + 1
-      return counts
-    },
-    {},
-  )
-  const hasDress = selectedItems.some((item) => item.category === 'dress')
-  const hasBottom = selectedItems.some((item) => item.category === 'bottom')
-  const targetOptions = outfitSelectionOrder.filter((category) => {
-    if (hasDress && ['top', 'bottom', 'dress'].includes(category)) return false
-    if (hasBottom && category === 'dress') return false
-    const slotId = getOutfitSlotId(category)
-    const slotLimit = getOutfitSelectionCapacity(category, selectedItems)
-    return (selectedSlotCounts[slotId ?? category] ?? 0) < slotLimit
-  })
-  const recommendedTargetCategory = getRecommendedTargetCategory(
-    selectedItems,
-    targetOptions,
-  )
-  // 첫 아이템을 고르기 전에도 빈 보드 슬롯에서 해당 종류의 옷장을 열 수 있다.
-  const activeTargetCategory =
-    targetCategory && (targetOptions.includes(targetCategory) || Boolean(replacementItemId))
-      ? targetCategory
-      : null
-
   useEffect(() => {
     if (!initializedFromQueryRef.current) return
     if (
@@ -463,111 +402,21 @@ export function OutfitComposerPage() {
     setSearchParams(nextSearchParams, { replace: true })
   }
 
-  /** 선택 목록의 빼기는 현재 열린 교체 대상과 관계없이 해당 아이템만 제거한다. */
-  const removeItem = (item: (typeof items)[number]) => {
-    if (!selectedIds.includes(item.id)) return
+  /** 공통 편집기의 한 번의 변경을 기존 초안 명령으로 전달해 교체 위치와 원본 복귀 규칙을 유지한다. */
+  const updateItems = (next: OutfitWardrobeItem[]) => {
+    const added = next.find(item => !item.isBaseLayer && !selectedIds.includes(item.id))
+    const removed = selectedItems.find(item => !item.isBaseLayer && !next.some(candidate => candidate.id === item.id))
+    const itemIds = next.filter(item => item.isBaseLayer).map(item => item.id)
+    const previous = layers.filter(layer => layer.isBaseLayer).map(layer => layer.wardrobeItemId)
+    if (!added && !removed && previous.length === itemIds.length && previous.every((id, i) => id === itemIds[i])) return
     invalidateStoredPreview()
-    dispatch({ type: 'REMOVE_ITEM', itemId: item.id })
-    changeWardrobeExpanded(false)
-  }
-
-  const toggleItem = (wardrobeItem: (typeof items)[number]) => {
-    const layerSlot = getOutfitLayerSlot(wardrobeItem, activeTargetCategory)
-    const slot = layerSlot !== wardrobeItem.category ? layerSlot : undefined
-    const item = applyOutfitLayerSlot(wardrobeItem, slot)
-    const replacingItem = replacementItemId
-      ? selectedItems.find((selectedItem) => selectedItem.id === replacementItemId)
-      : null
-
-    if (replacingItem) {
-      if (item.id === replacingItem.id) return
-      if (selectedIds.includes(item.id)) {
-        pushToast('이미 코디에 담긴 아이템이에요.', 'error')
-        return
-      }
-      if (getOutfitSlotId(item) !== getOutfitSlotId(replacingItem)) {
-        pushToast('같은 칸에 넣을 수 있는 아이템을 골라주세요.', 'error')
-        return
-      }
-
-      const otherSelectedItems = mainItems.filter((selectedItem) => selectedItem.id !== replacingItem.id)
-      const hasOtherDress = otherSelectedItems.some((selectedItem) => selectedItem.category === 'dress')
-      const hasOtherTopOrBottom = otherSelectedItems.some((selectedItem) =>
-        selectedItem.category === 'top' || selectedItem.category === 'bottom',
-      )
-      if (
-        (item.category === 'dress' && hasOtherTopOrBottom) ||
-        (hasOtherDress && (item.category === 'top' || item.category === 'bottom'))
-      ) {
-        pushToast('원피스는 상의나 하의와 함께 선택할 수 없어요.', 'error')
-        return
-      }
-
-      invalidateStoredPreview()
-      dispatch({
-        type: 'REPLACE_ITEM',
-        oldItemId: replacingItem.id,
-        newItemId: item.id,
-        slot,
-      })
-      changeWardrobeExpanded(false)
-      return
-    }
-
-    const isSelected = layers.some(
-      (layer) => layer.wardrobeItemId === item.id,
-    )
-
-    if (isSelected) {
-      removeItem(item)
-      return
-    }
-
-    const hasSelectedDress = selectedItems.some(
-      (selectedItem) => selectedItem.category === 'dress',
-    )
-    const hasSelectedTopOrBottom = mainItems.some(
-      (selectedItem) =>
-        selectedItem.category === 'top' || selectedItem.category === 'bottom',
-    )
-    if (
-      (item.category === 'dress' && hasSelectedTopOrBottom) ||
-      (hasSelectedDress &&
-        (item.category === 'top' || item.category === 'bottom'))
-    ) {
-      pushToast('원피스는 상의나 하의와 함께 선택할 수 없어요.', 'error')
-      return
-    }
-
-    const sameSlotItems = mainItems.filter(
-      (selectedItem) => getOutfitSlotId(selectedItem) === getOutfitSlotId(item),
-    )
-    const selectionCategory = getOutfitSelectionCategory(item)
-    const slotLimit = selectionCategory
-      ? getOutfitSelectionCapacity(selectionCategory, selectedItems)
-      : 1
-
-    if (sameSlotItems.length >= slotLimit) {
-      pushToast(
-        selectedItems.length >= MAX_OUTFIT_ITEMS
-          ? `코디에는 최대 ${MAX_OUTFIT_ITEMS}개까지 넣을 수 있어요. 다른 아이템을 빼고 골라주세요.`
-          : selectionCategory === 'accessory'
-            ? '액세서리는 네 개까지 선택할 수 있어요.'
-            : selectionCategory === 'bag'
-              ? '가방은 한 개만 선택할 수 있어요.'
-              : item.category === 'midlayer'
-                ? '중간 아우터는 두 개까지 선택할 수 있어요.'
-                : '같은 위치의 아이템은 한 개만 선택할 수 있어요.',
-        'error',
-      )
-      return
-    }
-
-    invalidateStoredPreview()
-    dispatch({
-      type: 'ADD_ITEM',
-      layer: { ...createOutfitLayer(item, layers), slot },
-    })
+    if (added) {
+      const original = items.find(item => item.id === added.id)
+      const slot = original && original.category !== added.category ? getOutfitLayerSlot(original, added.category) : undefined
+      if (removed) dispatch({ type: 'REPLACE_ITEM', oldItemId: removed.id, newItemId: added.id, slot })
+      else dispatch({ type: 'ADD_ITEM', layer: { ...createOutfitLayer(added, layers), slot } })
+    } else if (removed) dispatch({ type: 'REMOVE_ITEM', itemId: removed.id })
+    else dispatch({ type: 'SET_BASE_LAYERS', itemIds })
     changeWardrobeExpanded(false)
   }
 
@@ -575,20 +424,9 @@ export function OutfitComposerPage() {
     invalidateStoredPreview()
     changeWardrobeExpanded(false)
     dispatch({ type: 'RESET' })
+    setOutfitName(null)
     setOutfitSeasons([])
     pushToast('선택한 옷을 모두 해제했어요.')
-  }
-
-  const selectTargetCategory = (category: OutfitSelectionCategory) => {
-    setReplacementItemId(null)
-    dispatch({ type: 'SELECT_CATEGORY', category })
-  }
-
-  /** 이미 채운 칸에서 바꿀 아이템을 지정하고, 같은 종류의 옷장을 연다. */
-  const selectReplacementItem = (itemId: string, category: OutfitSelectionCategory) => {
-    if (!selectedIds.includes(itemId)) return
-    setReplacementItemId(itemId)
-    dispatch({ type: 'SELECT_CATEGORY', category })
   }
 
   const plannerAddLabel = plannerSave.confirmWorn ? '입은 코디로 기록' : '플래너에 추가하기'
@@ -615,7 +453,6 @@ export function OutfitComposerPage() {
       pushToast(duplicateMessage!, 'error')
       return
     }
-    setOutfitName(getDefaultOutfitName(selectedItems, outfits.length))
     if (outfitSeasons.length === 0) {
       setOutfitSeasons(getCommonSeasons(selectedItems))
     }
@@ -631,7 +468,6 @@ export function OutfitComposerPage() {
       pushToast(duplicateMessage!, 'error')
       return
     }
-    setOutfitName(getDefaultOutfitName(selectedItems, outfits.length))
     if (outfitSeasons.length === 0) {
       setOutfitSeasons(getCommonSeasons(selectedItems))
     }
@@ -883,24 +719,10 @@ export function OutfitComposerPage() {
     items,
     selectedIds,
     selectedItems,
-    targetCategory: activeTargetCategory,
-    targetOptions,
-    replacementItemId,
-    recommendedCategory: recommendedTargetCategory,
+    updateItems,
     step: step === 'save' ? composerState.returnStep : step,
     isSaveOpen: isSaveStepOpen,
     preview: composerState.preview,
-    toggleItem,
-    setBaseLayers: (baseLayers: OutfitWardrobeItem[]) => {
-      const itemIds = baseLayers.map((item) => item.id)
-      const existing = layers.filter((layer) => layer.isBaseLayer).map((layer) => layer.wardrobeItemId)
-      if (existing.length === itemIds.length && existing.every((id, index) => id === itemIds[index])) return
-      invalidateStoredPreview()
-      dispatch({ type: 'SET_BASE_LAYERS', itemIds })
-    },
-    removeItem,
-    selectTargetCategory,
-    selectReplacementItem,
     goBackStep,
     requestClose,
     reset: resetLayout,
@@ -923,18 +745,18 @@ export function OutfitComposerPage() {
 
   return createPortal(
     <OutfitComposerContext.Provider value={composerSession}>
-      <section ref={composerRootRef} inert={blocker.state === 'blocked'} className="classification-page-enter fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas" role="dialog" aria-modal="true" aria-label="코디 맞춰보기">
-        <div inert={plannerSave.isSaving || plannerSave.showCopyPrompt}>
+      <section inert={blocker.state === 'blocked'} className="classification-page-enter fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas" role="dialog" aria-modal="true" aria-label="코디 맞춰보기">
+        <div inert={plannerSave.isSaving || plannerSave.showCopyPrompt || isSaveStepOpen || isWardrobeExpanded}>
           <OutfitComposerHeader onOpenInfo={planDate && !outfitCompletionMessage ? openSaveStep : undefined}
             isInfoDisabled={isWardrobeExpanded || plannerSave.isSaving || plannerSave.showCopyPrompt} />
         </div>
 
-        <div className="min-h-0 flex-1 bg-canvas" inert={plannerSave.isSaving || plannerSave.showCopyPrompt}>
+        <div className="outfit-composer__editor min-h-0 flex-1 bg-canvas" inert={plannerSave.isSaving || plannerSave.showCopyPrompt || isSaveStepOpen || isWardrobeExpanded}>
           <OutfitMatchPanel isWardrobeExpanded={isWardrobeExpanded} onWardrobeExpandedChange={changeWardrobeExpanded} />
         </div>
 
         {!isSaveStepOpen && (
-          <footer ref={composerFooterRef} className={`outfit-composer__footer shrink-0 border-t border-line bg-surface px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(27,27,24,0.06)]${isWardrobeExpanded ? ' outfit-composer__footer--covered' : ''}`}>
+          <footer className={`outfit-composer__footer shrink-0 border-t border-line bg-surface px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(27,27,24,0.06)]${isWardrobeExpanded ? ' outfit-composer__footer--covered' : ''}`}>
             <div className="mx-auto max-w-2xl">
               {planDate && planDate <= plannerSave.today && !outfitCompletionMessage && <div className="mb-2">
                 <PlannerSaveIntent date={planDate} today={plannerSave.today} confirmWorn={plannerSave.confirmWorn}

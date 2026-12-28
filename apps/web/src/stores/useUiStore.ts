@@ -47,6 +47,7 @@ interface Toast {
   isLeaving: boolean
 }
 
+export const TOAST_DURATION_MS = 3500
 const TOAST_EXIT_DURATION_MS = 260
 
 interface UiState {
@@ -115,7 +116,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       toasts: [...state.toasts, { id, message, variant, isLeaving: false }],
     }))
 
-    window.setTimeout(() => get().dismissToast(id), 3500)
+    window.setTimeout(() => get().dismissToast(id), TOAST_DURATION_MS)
   },
   dismissToast: (id) => {
     const toast = get().toasts.find((item) => item.id === id)

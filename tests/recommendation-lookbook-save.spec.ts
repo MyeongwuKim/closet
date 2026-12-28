@@ -11,6 +11,9 @@ test('오늘 날씨 추천으로 일정을 바꾼 뒤 코디북 이름·스타�
   })
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date())
   const planned = createOutfit({ name: '이미 정해둔 코디' })
+  const recommendedItems = [...mockApi.wardrobeItems]
+  const spare = createWardrobeItem({ id: 'book-bottom', name: '코디북용 데님', category: 'bottom' })
+  mockApi.wardrobeItems.push(spare)
   mockApi.outfits = []
   mockApi.plannerEntries = [{
     date: today, title: planned.name, occasion: null, temperatureC: null, weatherSummary: null,
@@ -36,7 +39,7 @@ test('오늘 날씨 추천으로 일정을 바꾼 뒤 코디북 이름·스타�
       await route.fulfill({ json: { data: { todayOutfitRecommendation: {
         date, season, colorScheme, colorSchemeApplied: true, ready: true,
         headline: '맑은 날의 추천 코디', summary: '오늘 기온에 맞춰 골랐어요.',
-        items: mockApi.wardrobeItems, reasons: [], profileSummary: [], style: null,
+        items: recommendedItems, reasons: [], profileSummary: [], style: null,
         source: 'fallback', model: null, thermalContext, weather,
       } } } })
     } else await route.fallback()
@@ -63,13 +66,25 @@ test('오늘 날씨 추천으로 일정을 바꾼 뒤 코디북 이름·스타�
   await expect(seasons.getByRole('button', { name: '봄', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await seasons.getByRole('button', { name: '봄', exact: true }).click()
   await seasons.getByRole('button', { name: '가을', exact: true }).click()
+  await save.getByRole('button', { name: '새 코디 스타일 추가' }).click()
+  const style = page.getByRole('dialog', { name: '새 스타일 추가' })
+  await style.getByRole('textbox').press('Escape')
+  await expect(style).toHaveCount(0)
+  await save.getByRole('button', { name: '코디 수정', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: '코디북에 추가할 코디 수정' })
+  await editor.getByRole('button', { name: /하의 아이템 바꾸기/ }).click()
+  await page.getByRole('button', { name: '옷장 펼치기', exact: true }).click()
+  await page.getByRole('dialog', { name: '하의 옷 선택' }).getByRole('button', { name: /코디북용 데님/ }).click()
+  await editor.getByRole('button', { name: '코디 저장하기', exact: true }).click()
+  await expect(save.getByRole('textbox', { name: '코디 이름' })).toHaveValue('날씨 보고 저장한 코디')
   await page.screenshot({ path: testInfo.outputPath('recommendation-lookbook-info.png'), animations: 'disabled' })
   await save.getByRole('button', { name: '코디북에 저장', exact: true }).click()
   await expect(save).toHaveCount(0)
   await expect(sheet).toHaveCount(0)
   expect(mockApi.outfits).toHaveLength(1)
   expect(mockApi.outfits[0]).toMatchObject({ name: '날씨 보고 저장한 코디', style: 'minimal', seasons: ['autumn'] })
-  expect(mockApi.outfits[0].items.map((item) => item.wardrobeItemId)).toEqual(mockApi.wardrobeItems.map((item) => item.id))
+  expect(mockApi.outfits[0].items.map((item) => item.wardrobeItemId)).toEqual([recommendedItems[0].id, spare.id])
+  expect(mockApi.plannerEntries[0].outfit?.items.map((item) => item.wardrobeItemId)).toEqual(recommendedItems.map((item) => item.id))
   expect(mockApi.plannerEntries[0].title).toBe('맑은 날의 추천 코디')
   expect(mockApi.operations.filter((item) => item === 'SetDirectPlannerEntry')).toHaveLength(1)
   expect(mockApi.operations).not.toContain('StartOutfitPreview')
@@ -107,17 +122,19 @@ test('추천 상세의 공통 보드에서 바꾼 옷과 레이어를 날짜 코
 
   const detail = page.getByRole('dialog', { name: '오늘의 추천 코디 상세' })
   await detail.getByRole('button', { name: /하의 아이템 바꾸기/ }).click()
+  await page.getByRole('button', { name: '옷장 펼치기', exact: true }).click()
   const picker = page.getByRole('dialog', { name: '하의 옷 선택' })
   await picker.getByRole('button', { name: /추천 코디에 바꿀 바지/ }).click()
-  await picker.getByRole('button', { name: '1개 선택 완료' }).click()
+  await expect(picker).toHaveCount(0)
   await detail.getByRole('button', { name: '받쳐 입는 옷 추가' }).click()
   const basePicker = page.getByRole('dialog', { name: '받쳐 입는 옷 선택' })
   await basePicker.getByRole('button', { name: /이너 티셔츠/ }).click()
   await basePicker.getByRole('button', { name: '1개 선택 완료' }).click()
   await detail.getByRole('button', { name: '중간 아우터 아이템 고르기', exact: true }).click()
+  await page.getByRole('button', { name: '옷장 펼치기', exact: true }).click()
   const layerPicker = page.getByRole('dialog', { name: '중간 아우터 옷 선택' })
   await layerPicker.getByRole('button', { name: /겸용 재킷/ }).click()
-  await layerPicker.getByRole('button', { name: '1개 선택 완료' }).click()
+  await expect(layerPicker).toHaveCount(0)
   await detail.getByRole('heading', { name: '편집할 추천 코디', exact: true }).scrollIntoViewIfNeeded()
   await page.screenshot({ path: testInfo.outputPath('recommendation-edit-board.png'), animations: 'disabled' })
   await expect(detail.getByRole('button', { name: 'AI 룩북 만들기' })).toBeVisible()

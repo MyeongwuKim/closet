@@ -42,7 +42,7 @@ interface CollectionFilterDrawerProps {
 /** 목록 필터의 배경·제목·닫기·하단 버튼을 공통으로 배치한다. 필터 내용과 열림 상태는 호출부에서 관리한다. */
 export function CollectionFilterDrawer({ title, titleId, panelId, panelRef, isOpen, inert, onDismiss, actionLabel, footerContent, children }: CollectionFilterDrawerProps) {
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center bg-ink/30 sm:items-center sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) onDismiss() }}>
+    <div className="option-picker-backdrop fixed inset-0 z-[120] flex items-end justify-center bg-ink/30 sm:items-center sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) onDismiss() }}>
       <section ref={panelRef} id={panelId} role="dialog" aria-modal="true" aria-labelledby={titleId} inert={inert}
         data-state={isOpen ? 'open' : 'closing'} className="room-drawer-sheet flex h-[min(32rem,calc(100dvh-1.5rem))] w-full max-w-lg flex-col">
         <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">

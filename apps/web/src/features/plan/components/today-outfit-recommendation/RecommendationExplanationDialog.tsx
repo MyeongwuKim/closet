@@ -92,7 +92,7 @@ export function RecommendationExplanationDialog({
             <button
               type="button"
               onClick={onClose}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-canvas"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-canvas"
               aria-label={backLabel}
               autoFocus
             >
@@ -109,19 +109,16 @@ export function RecommendationExplanationDialog({
             >
               이 조합을 추천한 이유
             </h2>
-            <p className="mt-1 text-xs text-muted">
-              실루엣과 아이템 조합을 기준으로 설명해요.
-            </p>
           </div>
           {!backLabel && (
             <button
               type="button"
               onClick={onClose}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-canvas"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-canvas"
               aria-label={closeLabel}
               autoFocus
             >
-              <X size={18} />
+              <X size={20} />
             </button>
           )}
         </header>
@@ -130,10 +127,10 @@ export function RecommendationExplanationDialog({
           <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1.5 text-[11px] font-black text-accent">
             <Sparkles size={12} /> {seasonLabels[season]} · {recommendationLabel}
           </span>
-          <h3 className="mt-3 text-lg leading-7 font-semibold tracking-[-0.025em]">
+          <h3 className="mt-3 break-keep text-lg leading-7 font-semibold tracking-[-0.025em] wrap-anywhere">
             {formatRecommendationHeadline(headline)}
           </h3>
-          <p className="mt-3 text-sm leading-6 text-muted">{summary}</p>
+          <p className="mt-1.5 break-keep text-sm leading-6 text-muted wrap-anywhere">{summary}</p>
           {isColorSchemeFallback && (
             <div
               className="mt-3 rounded-xl border border-accent/20 bg-accent/5 px-3 py-2.5 text-xs leading-5 text-ink"
@@ -150,18 +147,18 @@ export function RecommendationExplanationDialog({
 
           {reasons.length > 0 && (
             <div className="mt-5 border-t border-line pt-4">
-              <p className="text-xs font-black">조합 포인트</p>
-              <ul className="mt-3 space-y-2.5">
+              <h3 className="text-sm font-semibold">조합 포인트</h3>
+              <ol className="mt-3 space-y-3">
                 {reasons.map((reason, index) => (
                   <li
-                    className="flex items-start gap-2 text-xs leading-5 text-muted"
+                    className="flex items-start gap-2.5 text-sm leading-6 text-ink"
                     key={`${reason}-${index}`}
                   >
-                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />
-                    <span>{reason}</span>
+                    <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-sage text-xs font-semibold text-accent">{index + 1}</span>
+                    <span className="break-keep wrap-anywhere">{reason}</span>
                   </li>
                 ))}
-              </ul>
+              </ol>
             </div>
           )}
         </div>

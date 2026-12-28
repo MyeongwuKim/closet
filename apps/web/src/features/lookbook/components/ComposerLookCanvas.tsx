@@ -10,17 +10,15 @@ import { outfitSlots, type OutfitSlot } from './outfitSlots'
 import './ComposerLookCanvas.css'
 
 interface ComposerLookCanvasProps {
-  /** 현재 코디에 담긴 옷. 저장 확인에서는 배열 순서대로 이름도 표시한다. */
+  activeSlot?: OutfitSlot['id']
   selectedItems: OutfitWardrobeItem[]
   baseLayerControl?: ReactNode
-  /** 저장된 번호가 아닌 편집 화면의 표지 문구. 기본값은 NEW LOOK이다. */
-  lookLabel?: string
-  /** 표지에 표시할 임시 코디 이름. 비어 있으면 기본 제목을 표시한다. */
+  /** 조합 보드를 읽을 때 사용할 코디 이름. */
   lookName?: string
-  /** 빈 칸 또는 채워진 칸에서 아이템을 더 고를 수 있는 종류. 생략하면 모든 종류를 선택할 수 있다. */
+  /** 원피스를 함께 고를 수 있을 때 상의 칸에 표시한다. */
   selectableCategories?: OutfitSelectionCategory[]
   className?: string
-  /** 칸을 누르면 해당 종류의 옷장을 열도록 부모에 전달한다. 선택된 옷의 교체나 저장은 여기서 수행하지 않는다. */
+  /** 칸을 누르면 아래 옷장을 해당 종류로 전환하도록 부모에 전달한다. 선택된 옷의 교체나 저장은 여기서 수행하지 않는다. */
   onSlotSelect?: (category: OutfitSelectionCategory) => void
   /** 착장 보드의 개별 제거 버튼을 누르면 해당 옷을 부모에 전달한다. */
   onItemRemove?: (item: WardrobeItem) => void
@@ -29,14 +27,14 @@ interface ComposerLookCanvasProps {
 function ComposerLookSlot({
   slot,
   items,
-  canSelect,
+  active,
   canSelectDress,
   onSelect,
   onRemove,
 }: {
   slot: OutfitSlot
   items: WardrobeItem[]
-  canSelect: boolean
+  active: boolean
   canSelectDress: boolean
   onSelect?: (category: OutfitSelectionCategory) => void
   onRemove?: (item: WardrobeItem) => void
@@ -52,7 +50,7 @@ function ComposerLookSlot({
     <div
       className={`composer-look-canvas__slot composer-look-canvas__slot--${slot.id}${isDress ? ' composer-look-canvas__slot--dress' : ''}`}
       data-empty={isEmpty}
-      data-multiple={items.length > 1}
+      data-active={active}
     >
       {items.length > 0 && (
         <span className="composer-look-canvas__slot-visual" aria-hidden={!onRemove}>
@@ -84,11 +82,12 @@ function ComposerLookSlot({
           <ClothingCategoryIcon category={slot.iconCategory} size={22} strokeWidth={1.25} />
         </span>
       )}
-      {canSelect && onSelect && (
+      {onSelect && (
         <button
           type="button"
           ref={slotActionRef}
           className="composer-look-canvas__slot-action"
+          aria-pressed={active}
           onClick={() => onSelect(category)}
           aria-label={
             isEmpty
@@ -101,106 +100,38 @@ function ComposerLookSlot({
   )
 }
 
-/**
- * 코디 맞춰보기의 편집 중인 조합을 한 장의 룩북 페이지로 표시한다.
- * 상의·하의·신발을 가운데에, 아우터·소품을 주변에 배치하고 원피스는 상·하의 자리를 함께 쓴다.
- * 칸 선택과 아이템 제거는 부모 콜백에 전달하며 데이터 조회나 저장은 수행하지 않는다.
- */
+/** 주요 네 칸은 보드에 고정하고 이너와 추가 칸은 아래에서 바로 열 수 있게 한다. */
 export function ComposerLookCanvas({
-  selectedItems,
-  baseLayerControl,
-  lookLabel = 'NEW LOOK',
-  lookName,
-  selectableCategories,
-  className = '',
-  onSlotSelect,
-  onItemRemove,
+  selectedItems, baseLayerControl, lookName, activeSlot, selectableCategories, className = '', onSlotSelect, onItemRemove,
 }: ComposerLookCanvasProps) {
-  const hasDress = selectedItems.some((item) => item.category === 'dress')
+  const hasDress = selectedItems.some(item => item.category === 'dress' && !item.isBaseLayer)
   const title = lookName?.trim() || '새로운 코디'
-
+  const primary = ['outer', 'top', 'shoes', 'bottom']
+  const colors = [...new Set(selectedItems.map(item => item.colorHex).filter(Boolean))]
+  const renderSlot = (slot: OutfitSlot) => (
+    <ComposerLookSlot key={slot.id} slot={slot} active={activeSlot === slot.id}
+      items={selectedItems.filter(item => !item.isBaseLayer && slot.matches(item))}
+      canSelectDress={slot.id === 'top' && Boolean(selectableCategories?.includes('dress'))}
+      onSelect={onSlotSelect} onRemove={onItemRemove} />
+  )
   return (
     <section className={`composer-look-canvas ${className}`} aria-label="편집 중인 코디">
-      <div className="composer-look-canvas__paper">
-        <div className="composer-look-canvas__masthead" aria-hidden="true">
-          <span>WEARROOM</span>
-          <span>MY STYLE JOURNAL</span>
-        </div>
-        <div className="composer-look-canvas__heading">
-          <div className="composer-look-canvas__heading-copy">
-            <span className="composer-look-canvas__look-label">{lookLabel}</span>
-            <h2 title={title}>{title}</h2>
+      <div role="group" className="composer-look-canvas__board"
+        aria-label={`${title} 조합 보드: ${selectedItems.map(item => item.name).join(', ') || '선택한 옷 없음'}`}>
+        <div className="composer-look-canvas__paper">
+          <div className="composer-look-canvas__heading" aria-hidden="true">
+            <span>YOUR LOOK</span>
+            {colors.map(color => <i key={color} style={{ backgroundColor: color }} />)}
           </div>
-          <span className="composer-look-canvas__piece-count">
-            {String(selectedItems.length).padStart(2, '0')} PIECES
-          </span>
+          <div className="composer-look-canvas__composition">
+            {outfitSlots.filter(slot => primary.includes(slot.id) && !(hasDress && slot.id === 'bottom')).map(renderSlot)}
+          </div>
         </div>
-
-        <div
-          className="composer-look-canvas__composition"
-          role="group"
-          aria-label={`${title} 조합 보드: ${selectedItems.length > 0 ? selectedItems.map((item) => item.name).join(', ') : '선택한 옷 없음'}`}
-        >
-          {outfitSlots.map((slot) => {
-            if (hasDress && slot.id === 'bottom') return null
-            const slotItems = selectedItems.filter((item) => !item.isBaseLayer && slot.matches(item)).slice(0, slot.limit ?? 1)
-            const slotCategory = slot.id === 'top' && slotItems[0]?.category === 'dress'
-              ? 'dress'
-              : slot.id
-            const canSelect = slotItems.length > 0 || !selectableCategories || selectableCategories.includes(slotCategory)
-
-            const renderedSlot = (
-              <ComposerLookSlot
-                key={slot.id}
-                slot={slot}
-                items={slotItems}
-                canSelect={canSelect}
-                canSelectDress={slot.id === 'top' && Boolean(selectableCategories?.includes('dress'))}
-                onSelect={onSlotSelect}
-                onRemove={onItemRemove}
-              />
-            )
-            if (slot.id !== 'top' || !baseLayerControl) return renderedSlot
-            return (
-              <div key={slot.id} className={`composer-look-canvas__top-stack${hasDress ? ' composer-look-canvas__top-stack--dress' : ''}`}>
-                {renderedSlot}
-                {baseLayerControl}
-              </div>
-            )
-          })}
-          <span className="composer-look-canvas__stage-note" aria-hidden="true">
-            STYLE IT<br />YOUR WAY
-          </span>
-          <span className="composer-look-canvas__stage-rule" aria-hidden="true" />
-        </div>
-
-        <div className="composer-look-canvas__footnote" aria-hidden="true">
-          <span>CURATED FROM YOUR CLOSET</span>
-          <span>WEARROOM / LOOKBOOK</span>
+        <div className="composer-look-canvas__extras">
+          {baseLayerControl}
+          {outfitSlots.filter(slot => !primary.includes(slot.id)).map(renderSlot)}
         </div>
       </div>
-
-      {!onItemRemove && selectedItems.length > 0 && (
-        <div className="composer-look-canvas__selected" aria-label="현재 코디에 담긴 아이템">
-          <span className="composer-look-canvas__selected-label">IN THIS LOOK</span>
-          <ul className="composer-look-canvas__selected-list">
-            {selectedItems.map((item) => (
-              <li className="composer-look-canvas__selected-chip" key={item.id}>
-                <span
-                  className="composer-look-canvas__swatch"
-                  style={{ backgroundColor: item.colorHex }}
-                  aria-hidden="true"
-                />
-                <span className="composer-look-canvas__selected-name" title={item.name}>
-                  {item.name}
-                  {item.archivedAt && <span className="sr-only">, 삭제된 옷</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {selectedItems.length === 0 && <p className="composer-look-canvas__empty-note">옷장에서 옷을 골라 코디를 만들어보세요.</p>}
     </section>
   )
 }

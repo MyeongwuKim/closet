@@ -8,6 +8,8 @@ type RegistrationIconName = Season | 'all' | FashionMaterial | FashionWarmth | '
 interface RegistrationIconProps {
   name: RegistrationIconName
   size?: number
+  /** 목록 필터에서는 입자가 퍼지는 범위와 재생 시간을 줄인다. */
+  compact?: boolean
   /** 선택지 목록처럼 동작 피드백이 필요 없는 곳에서는 효과 레이어를 생략한다. */
   animated?: boolean
   /** 선택창이 열릴 때 현재 소재나 보온감에 효과를 한 번 표시한다. */
@@ -187,7 +189,7 @@ function animateParticle(el: Element, index: number, name: RegistrationIconName)
 }
 
 /** 계절을 누르거나 소재·보온감을 확인하고 변경할 때 아이콘 주변에 짧은 효과를 낸다. */
-export function RegistrationIcon({ name, size = 25, animated = true, playOnOpen = false }: RegistrationIconProps) {
+export function RegistrationIcon({ name, size = 25, compact = false, animated = true, playOnOpen = false }: RegistrationIconProps) {
   const effectsRef = useRef<SVGSVGElement>(null)
   const previous = useRef(name)
   const count = name === 'winter' || name === 'summer' ? 8 : 5
@@ -204,6 +206,7 @@ export function RegistrationIcon({ name, size = 25, animated = true, playOnOpen 
       running.forEach((animation) => animation.cancel())
       if (!layer.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
       running = Array.from(layer.children, (el, index) => animateParticle(el, index, name))
+      if (compact) running.forEach((animation) => { animation.playbackRate = 1.6 })
     }
 
     if (changed || playOnOpen) play()
@@ -212,13 +215,13 @@ export function RegistrationIcon({ name, size = 25, animated = true, playOnOpen 
       button.removeEventListener('click', play)
       running.forEach((animation) => animation.cancel())
     }
-  }, [animated, name, playOnOpen])
+  }, [animated, compact, name, playOnOpen])
 
   return (
     <span className="registration-icon" style={{ width: size, height: size }} aria-hidden="true">
       {icons[name]}
       {animated && (
-        <svg className="registration-icon-effects" ref={effectsRef} viewBox="-32 -32 64 64">
+        <svg className="registration-icon-effects" ref={effectsRef} viewBox={compact ? '-50 -50 100 100' : '-32 -32 64 64'}>
           {offsets.slice(0, count).map((x, index) => (
             <g key={x}>{particle(name, index)}</g>
           ))}

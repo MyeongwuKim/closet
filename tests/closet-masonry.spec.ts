@@ -58,16 +58,17 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(cards.nth(1)).toHaveAttribute('data-selected', 'true')
 
     const categories = page.getByLabel('옷 카테고리')
+    const toolbar = page.locator('.closet-results-toolbar')
+    const before = (await toolbar.boundingBox())!.y
     await categories.getByRole('button', { name: '상의', exact: true }).click()
-    await expect(categories.getByRole('button', { name: '아우터', exact: true })).toBeVisible()
-    const subtype = page.getByRole('button', { name: '세부 종류 선택', exact: true })
-    await subtype.click()
-    const picker = page.getByRole('dialog', { name: '상의 세부 종류' })
+    const picker = page.getByRole('group', { name: '상의 세부 종류' })
+    await expect(picker.getByRole('button', { name: '상의 전체' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('group', { name: '옷 카테고리' })).toHaveCount(0)
+    expect((await toolbar.boundingBox())!.y).toBeCloseTo(before)
     await picker.getByRole('button', { name: '니트', exact: true }).click()
-    await expect(picker).toHaveCount(0)
+    await expect(picker.getByRole('button', { name: '니트' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: '케이블 니트 옷 상세 보기' })).toBeVisible()
     await expect(page.getByRole('button', { name: '코튼 셔츠 옷 상세 보기' })).toHaveCount(0)
-    await subtype.click()
     await picker.getByRole('button', { name: '셔츠', exact: true }).click()
     await expect(page.getByRole('button', { name: '코튼 셔츠 옷 상세 보기' })).toBeVisible()
     await expect(page.getByRole('button', { name: '케이블 니트 옷 상세 보기' })).toHaveCount(0)
@@ -99,11 +100,32 @@ test('종류가 많은 옷장에서는 목록을 밀지 않고 좌우로 탐색�
     const top = (await firstPhoto.boundingBox())!.y
     release()
     const next = page.getByRole('button', { name: '다음 옷 종류', exact: true })
+    const previous = page.getByRole('button', { name: '이전 옷 종류', exact: true })
+    const rail = page.getByRole('group', { name: '옷 카테고리' })
     await expect(next).toBeVisible()
+    await expect(previous).toBeHidden()
+    const bounds = (await rail.boundingBox())!
+    const right = (await next.boundingBox())!
+    expect(right.x + right.width).toBeCloseTo(bounds.x + bounds.width, 0)
     expect((await firstPhoto.boundingBox())!.y).toBeCloseTo(top, 0)
     await page.screenshot({ path: testInfo.outputPath('closet-overflow-categories.png'), animations: 'disabled' })
     await next.click()
-    await expect(page.getByRole('button', { name: '이전 옷 종류', exact: true })).toBeEnabled()
+    await expect(previous).toBeVisible()
+    await expect(next).toBeVisible()
+    expect((await previous.boundingBox())!.x).toBeCloseTo(bounds.x, 0)
+    await page.locator('.closet-category-rail').screenshot({ path: testInfo.outputPath('middle.png') })
+    await next.click()
+    await expect(next).toBeHidden()
+    await expect(previous).toBeVisible()
+    await page.locator('.closet-category-rail').screenshot({ path: testInfo.outputPath('end.png') })
+    await previous.click()
+    await expect(next).toBeVisible()
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(previous).toBeHidden()
+    await expect(next).toBeHidden()
+    await page.locator('.closet-category-rail').screenshot({ path: testInfo.outputPath('wide.png') })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(next).toBeVisible()
     await page.getByLabel('옷 카테고리').getByRole('button', { name: '기타', exact: true }).click()
     await expect(page).toHaveURL(/category=other/)
     await expect(page.getByRole('button', { name: '종류별 옷 8 옷 상세 보기' })).toBeVisible()
@@ -111,3 +133,76 @@ test('종류가 많은 옷장에서는 목록을 밀지 않고 좌우로 탐색�
     release()
   }
 })
+
+test('세부 종류를 가로로 넘겨도 뒤로가기는 고정되고 선택을 해제한 뒤 대분류로 돌아간다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const kinds = ['티셔츠', '셔츠', '니트', '맨투맨', '후드티', '블라우스', '폴로 셔츠']
+  mockApi.wardrobeItems = kinds.map((subcategory, index) =>
+    createWardrobeItem({ id: String(index), name: '데일리 ' + subcategory, category: 'top', subcategory }),
+  )
+  await page.goto('/closet')
+  const top = page.getByRole('group', { name: '옷 카테고리' }).getByRole('button', { name: '상의', exact: true })
+  await top.click()
+  const picker = page.getByRole('group', { name: '상의 세부 종류' })
+  const back = picker.getByRole('button', { name: '큰 카테고리로 돌아가기' })
+  await expect(back).toBeFocused()
+  await expect(back).toBeInViewport({ ratio: 1 })
+  const left = (await page.locator('.closet-category-rail').boundingBox())!.x
+  await expect.poll(async () => (await back.boundingBox())!.x).toBeCloseTo(left)
+  const last = picker.getByRole('button', { name: '폴로 셔츠' })
+  await last.scrollIntoViewIfNeeded()
+  await last.click()
+  await expect(last).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: '데일리 폴로 셔츠 옷 상세 보기' })).toBeVisible()
+  expect((await back.boundingBox())!.x).toBeCloseTo(left)
+  await page.screenshot({ path: testInfo.outputPath('subcategory-scroll.png'), animations: 'disabled' })
+  await last.click()
+  await expect(page).toHaveURL('/closet?category=top')
+  await expect(picker.getByRole('button', { name: '상의 전체' })).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: testInfo.outputPath('subcategory-all.png'), animations: 'disabled' })
+  await back.click()
+  await expect(top).toBeFocused()
+  await expect(page).toHaveURL('/closet')
+})
+
+for (const width of [390, 1440]) {
+  test(`${width}px: 이름 길이와 브랜드 유무가 달라도 빠른 보기와 탐색 버튼 위치가 유지된다`, async ({ page, mockApi }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    mockApi.wardrobeItems = [
+      createWardrobeItem({ id: 'short', name: 'blucher 08 leather brown', brandName: '그라더스' }),
+      createWardrobeItem({ id: 'long', name: 'moccasin 02 leather taupe (men)', brandName: '그라더스', colorDetailName: '라이트 그레이시 파스텔 스카이 블루' }),
+      createWardrobeItem({ id: 'plain', name: '셔츠', brandName: null }),
+    ]
+    await page.goto('/closet')
+    await page.locator('.closet-gallery-card').first().getByRole('button', { name: /옷 상세 보기/ }).click()
+    const dialog = page.getByRole('dialog', { name: '옷 빠른 보기' })
+    const next = dialog.getByRole('button', { name: '다음 옷' })
+    await expect(next).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const bounds = async () => [await dialog.boundingBox(), await next.boundingBox()]
+    const photo = dialog.locator('.closet-focus-photo')
+    const imageBox = (await photo.boundingBox())!
+    const arrowBox = (await next.boundingBox())!
+    expect(arrowBox.y + arrowBox.height / 2).toBeCloseTo(imageBox.y + imageBox.height / 2, 0)
+    await expect(dialog.getByText('1 / 3')).toBeVisible()
+    const initial = await bounds()
+    const brand = dialog.getByText('그라더스')
+    const brandPosition = await brand.boundingBox()
+    await page.screenshot({ path: testInfo.outputPath('short-' + width + '.png') })
+    await next.click()
+    await expect(dialog.getByRole('heading')).toHaveText('moccasin 02 leather taupe (men)')
+    await expect(dialog.getByText('2 / 3')).toBeVisible()
+    await expect(brand).toBeVisible()
+    expect(await brand.boundingBox()).toEqual(brandPosition)
+    expect(await bounds()).toEqual(initial)
+    await page.screenshot({ path: testInfo.outputPath('focus-' + width + '.png') })
+    await next.click()
+    await expect(next).toBeDisabled()
+    await expect(brand).toHaveCount(0)
+    expect(await bounds()).toEqual(initial)
+    await dialog.getByRole('button', { name: '이전 옷' }).click()
+    await expect(next).toBeEnabled()
+    expect(await bounds()).toEqual(initial)
+  })
+}

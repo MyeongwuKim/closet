@@ -58,6 +58,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     expect(center.width * center.height).toBeGreaterThan(side.width * side.height)
     await expect(page.getByRole('button', { name: 'AI 코디 추천', exact: true })).toHaveCount(0)
     await expect(page.getByRole('group', { name: '일간 날짜 선택' })).toHaveCount(0)
+    const viewOutfit = focusedDate.getByRole('link', { name: '코디 보기', exact: true })
+    await expect(viewOutfit).toHaveAttribute('href', /plan\/2026-12-02/)
+    const viewBounds = (await viewOutfit.boundingBox())!
+    const changeBounds = (await focusedDate.getByRole('button', { name: 'AI 코디 변경' }).boundingBox())!
+    expect(viewBounds.y).toBeCloseTo(changeBounds.y, 0)
+    expect(viewBounds.x + viewBounds.width).toBeLessThan(changeBounds.x)
     await screenshot('daily')
     // 한 장 안에 날짜와 그 날짜에 저장된 착장이 있고, 스와이프는 사진이 아닌 날짜를 바꾼다.
     const track = (await gallery.locator('.plan-gallery-track').boundingBox())!
@@ -73,6 +79,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(todayReturn).toBeVisible()
     await expect(page.locator('.plan-gallery-toolbar').getByRole('button', { name: '오늘', exact: true })).toHaveCount(0)
     await expect(gallery.getByRole('button', { name: '다음 날짜', exact: true })).toHaveAttribute('aria-description', '2026-12-04 일간 플래너 보기')
+    const choices = await focusedDate.locator('.decision-option').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
+    expect(choices[0].y).toBeCloseTo(choices[1].y, 0)
+    const suggest = (await focusedDate.getByRole('button', { name: '내일 코디 추천' }).boundingBox())!
+    expect(suggest.y).toBeGreaterThan(choices[0].bottom)
+    expect(suggest.width).toBeCloseTo(choices[1].right - choices[0].left, 0)
     await screenshot('daily-empty')
     await focusedDate.getByRole('button', { name: '코디북에서 고르기' }).click()
     const outfitPicker = page.getByRole('dialog', { name: '코디 고르기', exact: true })
@@ -91,9 +102,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(quick).not.toContainText(/개 담김|MY CLOSET/)
       await screenshot('picker-manual-compact')
       await composer.getByRole('button', { name: '신발 아이템 고르기' }).click()
-      await expect(composer.getByRole('button', { name: '페니 로퍼 코디에 추가' })).toBeVisible()
+      await page.getByRole('button', { name: '옷장 펼치기', exact: true }).click()
+      await expect(page.getByRole('button', { name: '페니 로퍼 코디에 추가' })).toBeVisible()
       await screenshot('picker-manual-expanded')
-      await composer.getByRole('button', { name: '옷장 닫기' }).click()
+      await page.getByRole('button', { name: '옷장 닫기' }).click()
     }
     await composer.getByRole('button', { name: '코디 만들기 닫기' }).click()
     if (viewport.width < 768) await page.getByRole('alertdialog', { name: '코디 만들기를 닫을까요?' }).getByRole('button', { name: '닫기', exact: true }).click()
@@ -171,10 +183,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await screenshot('closet-focus')
     await page.getByRole('button', { name: '빠른 보기 닫기' }).click()
     await page.getByLabel('옷 카테고리').getByRole('button', { name: '상의', exact: true }).click()
-    await page.getByRole('button', { name: '세부 종류 선택', exact: true }).click()
-    await expect(page.getByRole('dialog', { name: '상의 세부 종류' })).toBeVisible()
+    await expect(page.getByRole('group', { name: '상의 세부 종류' })).toBeVisible()
     await screenshot('closet-subcategory')
-    await page.getByRole('button', { name: '세부 종류 닫기' }).click()
+    await page.getByRole('button', { name: '큰 카테고리로 돌아가기' }).click()
     await nav.getByRole('link', { name: '코디북', exact: true }).click()
     await expect(page.getByRole('button', { name: `${work.name} 코디 상세 보기` })).toBeVisible()
     const archive = page.locator('.lookbook-archive-grid')

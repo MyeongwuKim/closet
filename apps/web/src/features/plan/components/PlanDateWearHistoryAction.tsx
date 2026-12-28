@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { ChevronRight, Thermometer } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { PlanWearHistorySheet } from '../../wear-history/components/PlanWearHistorySheet'
 import { formatWearTemperature } from '../../wear-history/utils/temperatureHistory'
@@ -39,13 +39,20 @@ export function PlanDateWearHistoryAction({ entry, today, isEntryLoading, foreca
     <div className="plan-date-history-action">
       <button ref={triggerRef} type="button" onClick={() => setOpenedAt(location.key)} aria-haspopup="dialog" aria-expanded={isOpen}
         aria-label="기온별 착용 코디 보기" aria-describedby={descriptionId} className="plan-date-history-entry">
-        <Thermometer className="plan-date-history-icon" size={22} strokeWidth={1.6} aria-hidden="true" />
+        <svg className="plan-date-history-icon" width="40" height="44" viewBox="0 0 40 44" fill="none"
+          stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+          <circle cx="13" cy="14" r="6" fill="#f4ce9e" stroke="none" />
+          <path d="M13 4v2M3 14H1M6 7 4 5M20 7l2-2M13 22v2M5 20l-2 2" />
+          <path d="M19 12a4 4 0 0 1 8 0v14a8 8 0 1 1-8 0Z" fill="var(--color-surface)" />
+          <path d="M23 18v14M31 14h4m-4 5h2m-2 5h4" />
+          <circle cx="23" cy="32" r="3" fill="currentColor" />
+        </svg>
         <span className="plan-date-history-copy">
           <strong>기온별 착용 코디</strong>
           <small id={descriptionId}>{description}</small>
         </span>
         <span className="plan-date-history-cta" aria-hidden="true">
-          코디 보기 <ChevronRight size={15} strokeWidth={2} />
+          <ArrowRight size={20} strokeWidth={1.6} />
         </span>
       </button>
       {isOpen && <PlanWearHistorySheet date={entry.date} from={`${location.pathname}${location.search}`} temperature={temperature}

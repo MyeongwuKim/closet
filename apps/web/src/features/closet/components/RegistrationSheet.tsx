@@ -39,7 +39,7 @@ export function RegistrationSheet({ title, onClose, children, footer }: Registra
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-end justify-center bg-ink/40 sm:items-center sm:p-4"
+      className="option-picker-backdrop fixed inset-0 z-[100] flex items-end justify-center bg-ink/40 sm:items-center sm:p-4"
       onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
     >
       <section
@@ -47,14 +47,14 @@ export function RegistrationSheet({ title, onClose, children, footer }: Registra
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="option-picker-enter flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] text-ink sm:rounded-3xl"
+        className="option-sheet-enter flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] text-ink sm:rounded-3xl"
         onKeyDown={(event) => event.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 px-5 pt-3 pb-2">
           <h3 id={titleId} className="text-xl font-bold tracking-tight">{title}</h3>
           <button type="button" aria-label={`${title} 닫기`} onClick={onClose}
             className="-mr-2 grid size-11 place-items-center rounded-full text-muted hover:bg-canvas">
-            <X size={21} />
+            <X size={20} />
           </button>
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>

@@ -1,6 +1,9 @@
 import type { ClothingCategory } from '@closet/types'
-import { ChevronLeft, ChevronRight, Ellipsis, Grid2x2, Shirt, ShoppingBag } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Grid2x2 } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { ClosetSubcategoryPicker } from './ClosetSubcategoryPicker'
+import { ClothingCategoryIcon } from '../../../components/ClothingCategoryIcon'
 import { closetCategoryLabels } from '../constants'
 import '../../../styles/ClosetCategoryControls.css'
 
@@ -12,50 +15,35 @@ interface ClosetCategoryFilterProps {
   availableSubcategories: string[]
   /** 옵션을 처음 조회하는 동안 같은 높이에 종류 버튼의 자리를 유지한다. */
   isLoading?: boolean
-  /** 카탈로그는 대분류를 계속 유지하고 세부 종류는 별도 팝오버에서 선택한다. */
+  /** 옷장에서는 아이콘 줄과 세부 종류 줄이 같은 자리를 사용한다. */
   presentation?: 'drilldown' | 'catalog'
   onCategoryChange: (value: ClothingCategory | null) => void
   onSubcategoryChange: (value: string | null) => void
 }
 
-/** 옷 종류를 선택한다. 코디 매칭 화면의 기존 대분류/세부 종류 전환과 옷장의 고정 대분류 레일을 구분한다. */
+/** 옷장의 아이콘 탐색과 코디 생성 화면의 텍스트 탐색을 구분한다. */
 export function ClosetCategoryFilter(props: ClosetCategoryFilterProps) {
   return props.presentation === 'catalog'
     ? <CatalogCategoryRail {...props} />
     : <DrilldownCategoryFilter {...props} />
 }
 
-const categorySilhouettes: Partial<Record<ClothingCategory, string>> = {
-  bottom: 'M6 3h12l2 18h-6l-2-11-2 11H4L6 3Zm0 5h12m-6-5v4',
-  outer: 'm7 3-5 5 2 13h5V11h6v10h5l2-13-5-5-5 5-5-5Zm5 5v13',
-  midlayer: 'M7 3 3 5l3 6v10h12V11l3-6-4-2-5 7-5-7Zm5 7v11',
-  dress: 'M8 3 5 5l4 5-5 11h16l-5-11 4-5-3-2-4 4-4-4Zm1 7h6',
-  shoes: 'M3 14v-4l5 3 3-6 4 7 5 1c2 1 2 3 1 5H3c-1 0-2-1-2-2 0-2 1-3 2-4Zm8 0 2-2m1 4 2-2',
-}
-
-function CategoryIcon({ category }: { category: ClothingCategory | null }) {
-  const props = { 'aria-hidden': true as const, size: 21, strokeWidth: 1.6 }
-  const silhouette = category && categorySilhouettes[category]
-  if (silhouette) {
-    return <svg aria-hidden="true" viewBox="0 0 24 24" width={21} height={21} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d={silhouette} /></svg>
-  }
-  if (category === null) return <Grid2x2 {...props} />
-  if (category === 'top') return <Shirt {...props} />
-  if (category === 'accessory') return <ShoppingBag {...props} />
-  return <Ellipsis {...props} />
-}
-
-/** 대분류 레일은 선택 후에도 같은 위치에 유지하고, 실제로 잘리는 경우에만 좌우 이동 버튼을 표시한다. */
 function CatalogCategoryRail({
   className = '',
   category,
+  subcategory,
+  availableSubcategories,
+  onSubcategoryChange,
   availableCategories,
   isLoading = false,
   onCategoryChange,
 }: ClosetCategoryFilterProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentsRef = useRef<HTMLDivElement>(null)
-  const activeRef = useRef<HTMLButtonElement>(null)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  const detail = useRef<HTMLDivElement>(null)
+  const reduceMotion = useReducedMotion()
+  const transition = { duration: reduceMotion ? 0 : 0.26, ease: 'easeOut' as const }
   const [edges, setEdges] = useState({ left: false, right: false })
 
   useLayoutEffect(() => {
@@ -64,11 +52,10 @@ function CatalogCategoryRail({
     if (!container || !contents) return
 
     const measureEdges = () => {
-      // 이동 버튼의 공간을 제외해도 전체 레일 폭에 모두 들어오면 버튼을 숨긴다.
-      const fullWidth = container.parentElement?.clientWidth ?? container.clientWidth
-      const overflows = contents.scrollWidth > fullWidth + 1
-      const left = overflows && container.scrollLeft > 1
-      const right = overflows && container.scrollLeft + container.clientWidth < container.scrollWidth - 1
+      // 화살표는 레일 위에 겹치므로 실제 스크롤 가능 거리만 확인한다.
+      const remaining = container.scrollWidth - container.clientWidth - container.scrollLeft
+      const left = container.scrollLeft > 1
+      const right = remaining > 1
       setEdges((previous) => previous.left === left && previous.right === right ? previous : { left, right })
     }
     measureEdges()
@@ -82,47 +69,71 @@ function CatalogCategoryRail({
     }
   }, [])
 
-  useEffect(() => {
-    const container = scrollRef.current
-    const active = activeRef.current
-    if (!container || !active || isLoading) return
-    const rail = container.getBoundingClientRect()
-    const tab = active.getBoundingClientRect()
-    // 선택한 대분류가 잘렸을 때만 가로 위치를 이동해 나머지 탭은 제자리에 둔다.
-    const distance = tab.left < rail.left ? tab.left - rail.left : tab.right > rail.right ? tab.right - rail.right : 0
-    if (distance) container.scrollBy({ left: distance, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  }, [category, isLoading])
+  // 직접 연 경우에만 초점을 옮겨 상세에서 복귀할 때나 URL로 진입할 때의 초점을 보존한다.
+  useLayoutEffect(() => {
+    if (!trigger.current) return
+    if (category) {
+      detail.current?.querySelector('button')?.focus({ preventScroll: true })
+    } else {
+      trigger.current.focus({ preventScroll: true })
+      trigger.current = null
+    }
+  }, [category])
 
   const scroll = (direction: -1 | 1) => {
     scrollRef.current?.scrollBy({ left: direction * 180, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
+  const chooseCategory = ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
+    const value = availableCategories.find(option => option === currentTarget.value) ?? null
+    if (value) trigger.current = currentTarget
+    onCategoryChange(value)
+  }
+  const loadingCategories = !category && isLoading
   const categories = [null, ...availableCategories]
 
   return (
-    <div className={`closet-category-rail ${className}`} aria-busy={isLoading}>
-      {!isLoading && (edges.left || edges.right) && (
-        <div className="closet-category-arrows">
-          <button type="button" aria-label="이전 옷 종류" disabled={!edges.left} onClick={() => scroll(-1)}><ChevronLeft size={14} aria-hidden="true" /></button>
-          <button type="button" aria-label="다음 옷 종류" disabled={!edges.right} onClick={() => scroll(1)}><ChevronRight size={14} aria-hidden="true" /></button>
-        </div>
-      )}
-      <div ref={scrollRef} className="scrollbar-hidden closet-category-scroll" role="group" aria-label="옷 카테고리" inert={isLoading}>
-        <div className="closet-category-tabs" ref={contentsRef}>
-          {isLoading ? Array.from({ length: 4 }, (_, index) =>
-            <span key={index} className="closet-category-placeholder motion-safe:animate-pulse" aria-hidden="true" />,
-          ) : categories.map((value) => (
-            <button
-              ref={value === category ? activeRef : undefined}
-              key={value ?? 'all'}
-              type="button"
-              aria-pressed={value === category}
-              onClick={() => onCategoryChange(value)}
-            >
-              <CategoryIcon category={value} />
-              <span>{value === null ? '전체' : closetCategoryLabels[value]}</span>
-            </button>
-          ))}
-        </div>
+    <div className={`closet-category-rail ${className}`}>
+      <div inert={Boolean(category)} aria-hidden={Boolean(category)}>
+        <motion.div className="relative min-w-0" initial={false}
+          animate={{ x: category ? '-100%' : '0%' }} transition={transition}>
+          {!loadingCategories && (
+            <div className="closet-category-arrows">
+              <button type="button" aria-label="이전 옷 종류" disabled={!edges.left} onClick={() => scroll(-1)}><ChevronLeft size={19} aria-hidden="true" /></button>
+              <button type="button" aria-label="다음 옷 종류" disabled={!edges.right} onClick={() => scroll(1)}><ChevronRight size={19} aria-hidden="true" /></button>
+            </div>
+          )}
+          <div ref={scrollRef} className="scrollbar-hidden closet-category-scroll" role="group" aria-label="옷 카테고리" inert={loadingCategories}>
+            <div className="closet-category-tabs" ref={contentsRef}>
+              {loadingCategories ? Array.from({ length: 4 }, (_, index) =>
+                <span key={index} className="closet-category-placeholder motion-safe:animate-pulse" aria-hidden="true" />,
+              ) : categories.map((value) => (
+                <button
+                  key={value ?? 'all'}
+                  type="button"
+                  aria-pressed={value === category}
+                  value={value ?? ''}
+                  onClick={chooseCategory}
+                >
+                  {value ? <ClothingCategoryIcon category={value} size={21} strokeWidth={1.6} /> : <Grid2x2 aria-hidden="true" size={21} strokeWidth={1.6} />}
+                  <span>{value === null ? '전체' : closetCategoryLabels[value]}</span>
+                  {value === category && <motion.span aria-hidden="true" className="closet-category-indicator"
+                    layoutId="closet-category-indicator" transition={{ duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' }} />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </motion.div>
+      </div>
+      <div ref={detail} className="absolute inset-0" inert={!category} aria-hidden={!category}>
+        <AnimatePresence initial={false}>
+          {category && (
+            <motion.div key={category} className="absolute inset-0 grid items-center"
+              initial={{ x: '100%' }} animate={{ x: '0%' }} exit={{ x: '100%' }} transition={transition}>
+              <ClosetSubcategoryPicker category={category} value={subcategory} options={availableSubcategories}
+                isLoading={isLoading} onBack={() => onCategoryChange(null)} onChange={onSubcategoryChange} />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   )

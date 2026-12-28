@@ -103,7 +103,9 @@ export function PlanPage() {
   const previousRowRectsRef = useRef<Map<string, DOMRect>>(new Map())
   const shouldAnimateRowReorderRef = useRef(false)
   const displayWeekStartRef = useRef(entries[0]?.date ?? '')
-  const [outfitPickerView, setOutfitPickerView] = useState<'today' | 'week' | null>(null)
+  // 주간 전체 편집과 빈 행에서 바로 여는 하루 배정을 구분한다.
+  const [outfitPicker, setOutfitPicker] = useState<{ view: 'week' | 'today'; date?: string } | null>(null)
+  const periodBody = useRef<HTMLDivElement>(null)
   const [transitionDirection, setTransitionDirection] = useState<
     'backward' | 'forward' | 'switch'
   >('switch')
@@ -116,6 +118,21 @@ export function PlanPage() {
         ? 'month'
         : 'today'
   const requestedDay = searchParams.get('date')
+  const previousView = useRef(viewMode)
+  useLayoutEffect(() => {
+    const previous = previousView.current
+    previousView.current = viewMode
+    const body = periodBody.current
+    if (previous === viewMode || !body?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // 탭 순서에 맞춰 본문만 이동한다. 날짜 넘기기는 기존 갤러리와 기간 이동 효과를 사용한다.
+    const order = ['today', 'week', 'month']
+    const offset = order.indexOf(viewMode) > order.indexOf(previous) ? 14 : -14
+    const animation = body.animate([
+      { opacity: 0.5, transform: `translateX(${offset}px)` },
+      { opacity: 1, transform: 'none' },
+    ], { duration: 260, easing: 'cubic-bezier(.22,.75,.3,1)' })
+    return () => animation.cancel()
+  }, [viewMode])
   const selectedDate = isPlannerDate(requestedDay) ? requestedDay : today
   const isFutureDayView = viewMode === 'today' && selectedDate > today
   const isTomorrow = selectedDate === getKoreaPlannerTomorrow(today)
@@ -291,6 +308,7 @@ export function PlanPage() {
   /** 보기별 기준 날짜를 URL에 남기고 이동 방향을 기록한다. */
   const goToPeriod = (nextStart: string) => {
     if (nextStart === periodStart) return
+    setOutfitPicker(null)
     setTransitionDirection(nextStart < periodStart ? 'backward' : 'forward')
 
     if (viewMode === 'week') {
@@ -316,7 +334,7 @@ export function PlanPage() {
 
   const changeViewMode = (nextMode: PlanViewMode) => {
     if (nextMode === viewMode) return
-    setOutfitPickerView(null)
+    setOutfitPicker(null)
     setTransitionDirection('switch')
 
     if (nextMode === 'today') {
@@ -352,7 +370,7 @@ export function PlanPage() {
       ? 'plan-period-backward-enter'
       : transitionDirection === 'forward'
         ? 'plan-period-forward-enter'
-        : 'plan-view-switch-enter'
+        : ''
   const periodTransitionKey =
     viewMode === 'today'
       ? `today-${selectedDate}`
@@ -366,6 +384,9 @@ export function PlanPage() {
   const selectedDayEntry =
     plannerDayQuery.data?.find((entry) => entry.date === selectedDate) ??
     createEmptyPlanEntry(selectedDate)
+  const pickerDay = outfitPicker?.view === 'today'
+    ? selectedDayEntry
+    : entries.find((entry) => entry.date === outfitPicker?.date)
   const hasSelectedOutfit = Boolean(selectedDayEntry.outfitId || selectedDayEntry.itemIds.length || selectedDayEntry.previewImageUrl)
   const dayStatus = plannerDayQuery.isPending ? 'loading' : plannerDayQuery.isError ? 'error' : 'ready'
 
@@ -396,6 +417,7 @@ export function PlanPage() {
       </div>
       {viewMode !== 'today' && periodHeader}
       <div
+        ref={periodBody}
         key={viewMode === 'today' ? 'today' : periodTransitionKey}
         data-plan-period-body=""
         className={`${viewMode === 'today' ? '' : periodTransitionClass} ${
@@ -405,7 +427,7 @@ export function PlanPage() {
         {viewMode === 'today' && selectedDate === today && <PlannerWearReview today={today} />}
         {viewMode === 'week' && <PlanWeekBoardHeader
           entries={plannerWeekQuery.isPending || plannerWeekQuery.isError ? undefined : entries}
-          onEdit={() => setOutfitPickerView('week')}
+          onEdit={() => setOutfitPicker({ view: 'week' })}
         />}
         {viewMode === 'today' ? (
           <PlanTodayCard
@@ -417,9 +439,10 @@ export function PlanPage() {
             onSelectDate={goToPeriod}
             dateNavigation={periodHeader}
             historyAction={<PlanDateWearHistoryAction key={selectedDate} entry={selectedDayEntry} today={today} isEntryLoading={plannerDayQuery.isPending} forecast={forecast} />}
-            onChooseOutfit={() => setOutfitPickerView('today')}
+            onChooseOutfit={() => setOutfitPicker({ view: 'today' })}
             recommendationAction={(selectedDate === today || isTomorrow) && (
               <OutfitRecommendationActions placement="decision" showHistory={false} showRecommendation={dayStatus === 'ready' && !selectedDayEntry.wornAt} isChange={hasSelectedOutfit}
+                decisionForecast={forecast.isEnabled ? forecast.weather : null}
                 tomorrowDate={isTomorrow ? selectedDate : undefined} initialWeather={isTomorrow && forecast.isEnabled ? forecast.weather ?? undefined : undefined} />
             )}
           />
@@ -457,6 +480,7 @@ export function PlanPage() {
                         .filter((item) => item !== undefined)}
                       isToday={dateEntry.date === today}
                       disabled={movePlannerEntry.isPending}
+                      onChooseOutfit={() => setOutfitPicker({ view: 'week', date: dateEntry.date })}
                       canMoveTo={canMoveTo}
                       onDragStart={startRowDrag}
                       onMovePreview={moveRowPreview}
@@ -493,11 +517,11 @@ export function PlanPage() {
         )}
       </div>
 
-      {outfitPickerView === viewMode && (
+      {outfitPicker?.view === viewMode && (!outfitPicker.date || pickerDay) && (
         <PlannerOutfitPicker
-          key={viewMode === 'today' ? selectedDate : weekStartsOn}
-          dayEntry={viewMode === 'today' ? selectedDayEntry : undefined}
-          onClose={() => setOutfitPickerView(null)}
+          key={pickerDay?.date ?? weekStartsOn}
+          dayEntry={pickerDay}
+          onClose={() => setOutfitPicker(null)}
         />
       )}
     </section>

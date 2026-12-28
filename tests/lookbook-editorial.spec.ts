@@ -60,6 +60,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
     const season = page.getByRole('radiogroup', { name: '계절 필터' }).getByRole('radio', { name: '봄' })
+    await expect(season.locator('.registration-icon')).toBeVisible()
     await season.click()
     await page.getByRole('button', { name: '스타일 전체', exact: true }).click()
     await page.getByRole('dialog', { name: '스타일 선택' }).getByRole('button', { name: '캐주얼', exact: true }).click()
@@ -73,7 +74,14 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const switchBounds = await modeSwitch.boundingBox()
     const seasonBounds = await season.boundingBox()
     await expect(list).toHaveAttribute('aria-pressed', 'true')
-    await open.click()
+    const transition = await open.evaluate(async button => {
+      ;(button as HTMLButtonElement).click()
+      await new Promise(requestAnimationFrame)
+      const animations = document.querySelector('.catalog-results')?.getAnimations() ?? []
+      await Promise.all(animations.map(animation => animation.finished))
+      return animations.length
+    })
+    expect(transition).toBe(viewport.width === 390 ? 1 : 0)
     await expect(open).toHaveAttribute('aria-pressed', 'true')
     expect(await modeSwitch.boundingBox()).toEqual(switchBounds)
     expect(await season.boundingBox()).toEqual(seasonBounds)

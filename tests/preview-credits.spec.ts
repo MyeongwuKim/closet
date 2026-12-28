@@ -55,6 +55,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(dialog).toBeVisible()
     const ad = dialog.getByRole('button', { name: '광고 보기', exact: true })
     await expect(ad).toBeEnabled()
+    // 팝업이 이동하는 도중에는 소수점 좌표 때문에 실제 버튼 높이와 측정값이 달라진다.
+    await dialog.evaluate(async element => {
+      await Promise.all(element.getAnimations().map(animation => animation.finished))
+    })
     expect((await ad.boundingBox())?.height).toBe(48)
     expect((await dialog.getByRole('button', { name: '기다리기', exact: true }).boundingBox())?.height).toBe(48)
     await expect(dialog.locator('[data-credit-refill-countdown]')).toContainText('다음 충전까지')

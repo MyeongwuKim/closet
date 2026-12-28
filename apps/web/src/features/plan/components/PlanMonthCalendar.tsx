@@ -47,8 +47,8 @@ export function PlanMonthCalendar({
     <section aria-label={selection ? '담을 날짜' : undefined}
       className={selection ? 'mt-3 overflow-hidden rounded-xl border border-line bg-surface' : 'plan-month-calendar overflow-hidden'}>
       {!selection && <div className="plan-month-index-summary" role="group" aria-label="이달의 코디 현황">
-        <span>코디 배정 <strong>{monthOutfits.length}일</strong></span>
-        <span>착용 완료 <strong>{wornCount}일</strong></span>
+        <span><span aria-hidden="true" className="size-2 self-center rounded-full bg-sage" />코디 배정 <strong>{monthOutfits.length}일</strong></span>
+        <span><Check size={14} strokeWidth={3} className="self-center" aria-hidden="true" />착용 완료 <strong>{wornCount}일</strong></span>
       </div>}
       <div className={selection ? 'grid shrink-0 grid-cols-7 border-b border-line bg-canvas/70' : 'plan-month-weekdays grid shrink-0 grid-cols-7'}>
         {weekdayLabels.map((label, index) => (
@@ -111,7 +111,15 @@ export function PlanMonthCalendar({
               >
                 {day.dayNumber}
               </span>
-              {entry?.wornAt && <span className="plan-month-worn-mark" role="img" aria-label="착용 완료"><Check size={11} aria-hidden="true" /></span>}
+              {entry?.wornAt ? (
+                <span className="plan-month-worn-mark bg-ink! text-surface!" role="img" aria-label="착용 완료">
+                  <Check size={11} strokeWidth={3} aria-hidden="true" />
+                </span>
+              ) : entry?.outfitId && (
+                <span className="plan-month-worn-mark bg-transparent!" role="img" aria-label="코디 배정">
+                  <span className="size-2 rounded-full bg-accent" />
+                </span>
+              )}
 
               {firstItem ? (
                 <>

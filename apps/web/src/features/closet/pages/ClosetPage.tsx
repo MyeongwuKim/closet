@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ImagePlus } from 'lucide-react'
+import { ImagePlus, RotateCcw } from 'lucide-react'
 import type {
   ClothingCategory,
   Season,
@@ -8,13 +8,14 @@ import type {
 import { hasMinimumOutfitItems } from '@closet/types/outfit-items'
 import { Outlet, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router-dom'
 import { CatalogSearchField } from '../../../components/CatalogSearchField'
+import type { DateSortOrder } from '../../../components/DateSortButton'
 import { CatalogCardSkeletonGrid } from '../../../components/CatalogCardSkeletonGrid'
 import { CatalogScrollRegion } from '../../../components/CatalogScrollRegion'
 import { CatalogResults } from '../../../components/CatalogResults'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { SeasonFilter } from '../../../components/SeasonFilter'
 import { WardrobeCabinet } from '../../../components/WardrobeCabinet'
-import { WardrobeEmptyStateIllustration } from '../../../components/WardrobeEmptyStateIllustration'
+import { CatalogLoadError, CatalogState } from '../../../components/CatalogState'
 import { seasonLabels } from '../../../constants/seasons'
 import { useUiStore } from '../../../stores/useUiStore'
 import { closetCategoryLabels } from '../constants'
@@ -27,7 +28,6 @@ import { ClosetFilterSelection } from '../components/ClosetFilterSelection'
 import { ClosetItemCard } from '../components/ClosetItemCard'
 import { ClosetItemFocus } from '../components/ClosetItemFocus'
 import { ClosetMasonryGrid } from '../components/ClosetMasonryGrid'
-import { ClosetSubcategoryPicker } from '../components/ClosetSubcategoryPicker'
 import { ClosetMultiSelectBar } from '../components/ClosetMultiSelectBar'
 import { ClosetPageHeader } from '../components/ClosetPageHeader'
 import { WardrobeRediscoveryButton } from '../components/WardrobeRediscoveryButton'
@@ -146,6 +146,8 @@ export function ClosetPage() {
   })
   const filteredItems = wardrobeItemsQuery.data?.pages.flatMap((page) => page.items) ?? []
   const matchCount = wardrobeItemsQuery.data?.pages[0]?.totalCount ?? 0
+  const countLabel = wardrobeItemsQuery.isPending ? '불러오는 중'
+    : wardrobeItemsQuery.isError && !wardrobeItemsQuery.data ? '조회 실패' : `${matchCount}개의 옷`
   const hasActiveFilters = Boolean(activeCategory || activeSeason || filterSelection.length || searchQuery.trim())
   const isEmptyWardrobe = wardrobeItemsQuery.isSuccess && !wardrobeItemsQuery.isPlaceholderData &&
     (hasActiveFilters
@@ -180,6 +182,20 @@ export function ClosetPage() {
   const toggleSearch = () => {
     if (isSearchOpen) updateFilterParam('q', null)
     setIsSearchOpen((currentValue) => !currentValue)
+  }
+
+  /** 목록과 필터 서랍이 같은 URL 정렬 조건을 사용한다. */
+  const changeSort = (order: DateSortOrder) => updateFilterParam('sort', order === 'oldest' ? 'oldest' : null)
+
+  /** 칩만 해제할 때는 검색 범위를 유지한다. 빈 결과에서 전체 옷장으로 돌아갈 때도 정렬은 유지한다. */
+  const clearSelection = (scope: 'chips' | 'all') => {
+    setSearchParams((params) => {
+      const next = writeWardrobeFilterSelection(params, [])
+      if (scope === 'all') {
+        for (const key of ['category', 'subcategory', 'season', 'q']) next.delete(key)
+      }
+      return next
+    }, { replace: true })
   }
 
   /** 세부 조건 하나를 토글한다. 새 선택은 URL과 칩 목록의 오른쪽 끝에 추가한다. */
@@ -385,7 +401,7 @@ export function ClosetPage() {
             subcategory={activeSubcategory}
             availableCategories={availableCategories}
             availableSubcategories={availableSubcategories}
-            isLoading={categoryOptions.isPending}
+            isLoading={categoryOptions.isPending || (Boolean(activeCategory) && categoryOptions.isPlaceholderData)}
             onCategoryChange={(category) => changeFilter(category, null)}
             onSubcategoryChange={(subcategory) =>
               changeFilter(activeCategory, subcategory)
@@ -398,15 +414,10 @@ export function ClosetPage() {
           analyzingCount={analyzingCount}
           isSearchOpen={isSearchOpen}
           onToggleSearch={toggleSearch}
+          sortOrder={sortOrder}
+          onSortChange={changeSort}
           onAddItem={openPicker}
-          countLabel={wardrobeItemsQuery.isPending ? '불러오는 중' : `${matchCount}개의 옷`}
-          subcategoryControl={activeCategory && <ClosetSubcategoryPicker
-            category={activeCategory}
-            value={activeSubcategory}
-            options={availableSubcategories}
-            disabled={categoryOptions.isPending || categoryOptions.isPlaceholderData}
-            onChange={(subcategory) => changeFilter(activeCategory, subcategory)}
-          />}
+          countLabel={countLabel}
           filterControl={<ClosetFilters
             selection={filterSelection}
             colors={availableColors}
@@ -415,7 +426,7 @@ export function ClosetPage() {
             sortOrder={sortOrder}
             onToggle={toggleDetailFilter}
             onBrandDeleted={handleSelectedBrandDeleted}
-            onSortChange={(order) => updateFilterParam('sort', order === 'oldest' ? 'oldest' : null)}
+            onSortChange={changeSort}
             onReset={resetDetailFilters}
           />}
         />
@@ -425,21 +436,31 @@ export function ClosetPage() {
           value={searchQuery}
           onChange={(query) => updateFilterParam('q', query)}
           label="옷장 검색어"
-          placeholder="이름, 브랜드, 종류, 색상 검색"
+          placeholder="이름·브랜드·종류·색상·태그·보관 위치"
         />
-        <ClosetFilterSelection selection={filterSelection} colors={availableColors} onToggle={toggleDetailFilter} label="적용한 옷장 필터" />
+        {filterSelection.length > 0 && (
+          <div className="flex min-w-0 items-center gap-2">
+            <ClosetFilterSelection selection={filterSelection} colors={availableColors} onToggle={toggleDetailFilter} label="적용한 옷장 필터" />
+            {filterSelection.length > 1 && (
+              <button type="button" onClick={() => clearSelection('chips')} aria-label="세부 필터 모두 해제"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 px-1 text-xs font-semibold text-accent">
+                <RotateCcw size={13} aria-hidden="true" />모두 해제
+              </button>
+            )}
+          </div>
+        )}
 
         <CatalogScrollRegion label="옷장 목록" resetKey={searchParams.toString()}>
           <WardrobeCabinet
             label={activeSeason ? `${seasonLabels[activeSeason]}에 입는 옷` : '전체 옷장'}
-            countLabel={wardrobeItemsQuery.isPending ? '불러오는 중' : `${matchCount}개의 옷`}
+            countLabel={countLabel}
             showToolbar={false}
             contentClassName={filterTransition.contentClassName}
             isContentLoading={filterTransition.phase === 'waiting' || isSearchPending}
           >
             <CatalogResults
               resultKey={resultKey}
-              isPending={isWaitingForItems || searchQuery !== settledSearch}
+              isPending={isSearchPending}
               animate={filteredItems.length === 0 && filterTransition.phase === 'idle'}
             >
             {(searchQuery.trim() || selectedTags.length > 0) && (wardrobeItemsQuery.isPending || filteredItems.length > 0) && (
@@ -450,20 +471,8 @@ export function ClosetPage() {
             {wardrobeItemsQuery.isPending ? (
               <CatalogCardSkeletonGrid variant="wardrobe" />
             ) : filteredItems.length === 0 && wardrobeItemsQuery.isError ? (
-              <div role="alert" className="mt-6 rounded-3xl border border-line bg-surface p-6 text-center">
-                <h2 className="text-lg font-semibold">옷장을 불러오지 못했어요</h2>
-                <p className="mt-2 text-sm text-muted">
-                  서버 연결을 확인한 뒤 다시 시도해주세요. 저장된 옷이 없다는 뜻은 아니에요.
-                </p>
-                <button
-                  type="button"
-                  className="mt-4 rounded-xl bg-ink px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
-                  disabled={wardrobeItemsQuery.isFetching}
-                  onClick={() => void wardrobeItemsQuery.refetch()}
-                >
-                  {wardrobeItemsQuery.isFetching ? '다시 불러오는 중…' : '다시 시도'}
-                </button>
-              </div>
+              <CatalogLoadError title="옷장을 불러오지 못했어요" pending={wardrobeItemsQuery.isFetching}
+                onRetry={() => void wardrobeItemsQuery.refetch()} />
             ) : filteredItems.length > 0 ? (
               <>
                 <ClosetMasonryGrid resultKey={resultKey} seasonKey={activeSeason ?? 'all'}
@@ -480,20 +489,10 @@ export function ClosetPage() {
                 </ClosetMasonryGrid>
               </>
             ) : (
-              <div
-                className={
-                  isEmptyWardrobe
-                    ? 'mt-6 rounded-3xl border border-line bg-surface p-6 text-center sm:p-8'
-                    : 'mt-6 rounded-3xl border border-dashed border-line bg-surface px-6 py-12 text-center'
-                }
-              >
-                <WardrobeEmptyStateIllustration className="mx-auto size-28" />
-                <h2
-                  className={`mt-5 font-black ${
-                    isEmptyWardrobe ? 'text-xl' : 'text-lg'
-                  }`}
-                >
-                  {isEmptyWardrobe
+              <CatalogState
+                variant="closet"
+                onReset={hasActiveFilters && !isEmptyWardrobe ? () => clearSelection('all') : undefined}
+                title={isEmptyWardrobe
                     ? '옷장이 비어 있어요'
                     : searchQuery.trim()
                       ? '검색 결과가 없어요'
@@ -506,18 +505,12 @@ export function ClosetPage() {
                     : activeSeason
                       ? `옷장이 ${seasonLabels[activeSeason]}옷을 기다리고 있어요`
                       : '이 카테고리에 저장된 옷이 없어요'}
-                </h2>
-                <p
-                  className={
-                    isEmptyWardrobe
-                      ? 'mx-auto mt-2 max-w-md text-sm leading-7 text-muted'
-                      : 'mt-2 text-sm text-muted'
-                  }
-                >
-                  {isEmptyWardrobe
+                description={isEmptyWardrobe
                     ? '내 옷장에 옷 사진을 추가해보세요.'
-                    : searchQuery.trim() || selectedTags.length > 0
-                      ? '검색어를 바꾸거나 선택한 태그를 해제해보세요.'
+                    : searchQuery.trim()
+                      ? '검색어를 줄이거나 다른 단어로 찾아보세요.'
+                    : selectedTags.length > 0
+                      ? '선택한 태그를 해제하거나 다른 태그를 골라보세요.'
                     : selectedBrands.length > 0 || includeUnbranded
                       ? '선택한 브랜드를 해제하거나 다른 조건을 골라주세요.'
                     : selectedColors.length > 0
@@ -525,18 +518,18 @@ export function ClosetPage() {
                     : activeSeason
                       ? '다른 계절을 선택하거나 옷의 계절 정보를 수정해보세요.'
                       : '다른 카테고리를 확인하거나 새 옷을 추가해보세요.'}
-                </p>
+              >
                 {isEmptyWardrobe && (
                   <button
                     type="button"
                     onClick={(event) => openPicker(event.currentTarget)}
                     disabled={analyzingCount > 0}
-                    className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-50"
                   >
                     <ImagePlus size={16} aria-hidden="true" />첫 옷 사진 추가
                   </button>
                 )}
-              </div>
+              </CatalogState>
             )}
             </CatalogResults>
           </WardrobeCabinet>

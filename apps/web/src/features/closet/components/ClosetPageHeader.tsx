@@ -1,6 +1,8 @@
 import { CollectionSearchButton } from '../../../components/CollectionSearchButton'
 import type { ReactNode, Ref } from 'react'
 import { CollectionAddButton } from '../../../components/CollectionAddButton'
+import { ArrowDownUp } from 'lucide-react'
+import type { DateSortOrder } from '../../../components/DateSortButton'
 
 interface ClosetPageHeaderProps {
   analyzingCount: number
@@ -11,10 +13,11 @@ interface ClosetPageHeaderProps {
   rediscoveryControl?: ReactNode
   filterControl?: ReactNode
   countLabel: string
-  subcategoryControl?: ReactNode
+  sortOrder: DateSortOrder
+  onSortChange: (order: DateSortOrder) => void
 }
 
-/** 페이지 제목은 접근성 이름으로 유지하고 목록 개수·재발견·필터·검색·추가를 한 도구 행에 묶는다. 분석 중에는 추가 동작을 실행하지 않는다. */
+/** 목록 개수 옆에서 필터 서랍을 열지 않고도 등록일 정렬을 바꿀 수 있다. */
 export function ClosetPageHeader({
   analyzingCount,
   isSearchOpen,
@@ -24,19 +27,34 @@ export function ClosetPageHeader({
   rediscoveryControl,
   filterControl,
   countLabel,
-  subcategoryControl,
+  sortOrder,
+  onSortChange,
 }: ClosetPageHeaderProps) {
+  const latest = sortOrder === 'latest'
+  const orderLabel = latest ? '최신순' : '오래된순'
+  const nextLabel = latest ? '오래된순' : '최신순'
   return (
     <header className="closet-results-toolbar">
       <h1 className="sr-only">내 옷장</h1>
       <div className="closet-results-context">
-        <span className="closet-results-count" aria-live="polite">{countLabel}</span>
-        {subcategoryControl}
+        <button
+          type="button"
+          className="flex min-h-11 shrink-0 flex-col items-start justify-center gap-0.5 rounded-lg text-xs sm:flex-row sm:items-center sm:gap-3"
+          aria-label={`${countLabel}, ${orderLabel} 정렬 중, ${nextLabel}으로 변경`}
+          onClick={() => onSortChange(latest ? 'oldest' : 'latest')}
+        >
+          <span className="closet-results-count" aria-live="polite">{countLabel}</span>
+          <span className="inline-flex items-center gap-1 font-medium text-accent">
+            <ArrowDownUp size={13} aria-hidden="true" />{orderLabel}
+          </span>
+        </button>
       </div>
       <div className="closet-results-actions">
         {rediscoveryControl}
-        <CollectionSearchButton label="옷장 검색" isOpen={isSearchOpen} onToggle={onToggleSearch} />
-        {filterControl}
+        <div className="catalog-search-tools">
+          <CollectionSearchButton label="옷장 검색" isOpen={isSearchOpen} onToggle={onToggleSearch} />
+          {filterControl}
+        </div>
         <CollectionAddButton
           buttonRef={addButtonRef}
           onClick={onAddItem}

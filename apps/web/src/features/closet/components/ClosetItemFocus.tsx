@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, CloudSun, Flower2, Leaf, Plus, Snowflake, Sun, X } from 'lucide-react'
 import type { WardrobeItem } from '@closet/types'
 import { CatalogImage } from '../../../components/CatalogImage'
 import { formatSeasonLabels } from '../../../constants/seasons'
@@ -8,6 +8,8 @@ import { trapDialogFocus } from '../../../lib/dialogFocus'
 import { closetCategoryLabels } from '../constants'
 import { ClosetItemVisual } from './ClosetItemVisual'
 import './ClosetItemFocus.css'
+
+const seasonIcons = { spring: Flower2, summer: Sun, autumn: Leaf, winter: Snowflake }
 
 interface ClosetItemFocusProps {
   /** 현재 필터·정렬에 맞게 조회된 옷의 목록 순서다. */
@@ -84,6 +86,7 @@ export function ClosetItemFocus({
 
   if (!item) return null
 
+  const SeasonIcon = item.seasons.length === 1 ? seasonIcons[item.seasons[0]] : CloudSun
   const selected = selectedIds.includes(item.id)
   const category = item.category ? closetCategoryLabels[item.category] : '미분류'
 
@@ -118,39 +121,42 @@ export function ClosetItemFocus({
           trapDialogFocus(event, panelRef.current)
         }}
       >
-        <header className="closet-focus-header">
-          <span className="closet-focus-eyebrow">WARDROBE / ITEM</span>
-          <button
-            type="button"
-            ref={closeButtonRef}
-            className="closet-focus-close"
-            aria-label="빠른 보기 닫기"
-            onClick={onClose}
-          >
-            <X size={19} aria-hidden="true" />
-          </button>
-        </header>
-
         <div className="closet-focus-body">
           <div className="closet-focus-photo" style={{ '--garment-color': item.colorHex } as CSSProperties}>
             {item.imageUrl
-              ? <CatalogImage fullSize src={item.imageUrl} alt={item.name} className="h-full w-full object-contain p-3" />
+              ? <CatalogImage fullSize src={item.imageUrl} alt={item.name} className="h-full w-full object-contain" />
               : <ClosetItemVisual item={item} />}
-          </div>
-          <div className="closet-focus-copy">
             <p className="closet-focus-category">
               {category}{item.subcategory && item.subcategory !== category && ` / ${item.subcategory}`}
             </p>
+            <button type="button" ref={closeButtonRef} className="closet-focus-close" aria-label="빠른 보기 닫기" onClick={onClose}>
+              <X size={19} aria-hidden="true" />
+            </button>
+            <div className="closet-focus-nav" aria-label="옷 탐색">
+              <button type="button" aria-disabled={index === 0} onClick={() => changeItem(-1)} aria-label="이전 옷">
+                <ChevronLeft size={20} strokeWidth={1.6} aria-hidden="true" />
+              </button>
+              <span className="closet-focus-count" aria-hidden="true">{index + 1} / {items.length}</span>
+              <button type="button" aria-disabled={index === items.length - 1} onClick={() => changeItem(1)} aria-label="다음 옷">
+                <ChevronRight size={20} strokeWidth={1.6} aria-hidden="true" />
+              </button>
+              <span className="sr-only" aria-live="polite">{item.name}, {items.length}개 중 {index + 1}번째 옷</span>
+            </div>
+          </div>
+          <div className="closet-focus-copy">
+            <p className="closet-focus-brand">{item.brandName}</p>
             <h2 id={titleId} className="closet-focus-title">{item.name}</h2>
-            {item.brandName && <p className="closet-focus-brand">{item.brandName}</p>}
             <dl className="closet-focus-spec">
               <div>
-                <dt>색상</dt>
-                <dd>{item.colorDetailName ?? item.colorName}</dd>
+                <dt className="sr-only">색상</dt>
+                <dd>
+                  <span className="closet-focus-swatch" aria-hidden="true" style={{ backgroundColor: item.colorHex }} />
+                  <span className="truncate">{item.colorDetailName || item.colorName || '미등록'}</span>
+                </dd>
               </div>
               <div>
-                <dt>계절</dt>
-                <dd>{formatSeasonLabels(item.seasons) || '미등록'}</dd>
+                <dt className="sr-only">계절</dt>
+                <dd><SeasonIcon size={15} aria-hidden="true" />{formatSeasonLabels(item.seasons) || '미등록'}</dd>
               </div>
             </dl>
             <div className="closet-focus-actions">
@@ -163,19 +169,9 @@ export function ClosetItemFocus({
                 {selected ? <Check size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
                 {selected ? '선택 해제' : '코디로 선택'}
               </button>
-              <button type="button" onClick={() => onOpenDetail(item.id)} className="closet-focus-detail">
-                상세 보기 <ChevronRight size={15} aria-hidden="true" />
+              <button type="button" onClick={() => onOpenDetail(item.id)} className="closet-focus-detail" aria-label="상세 보기" title="상세 보기">
+                <ArrowUpRight size={21} aria-hidden="true" />
               </button>
-            </div>
-            <div className="closet-focus-nav" aria-label="옷 탐색">
-              <button type="button" aria-disabled={index === 0} onClick={() => changeItem(-1)} aria-label="이전 옷">
-                <ChevronLeft size={20} strokeWidth={1.6} aria-hidden="true" />
-              </button>
-              <span aria-hidden="true">{index + 1} / {items.length}</span>
-              <button type="button" aria-disabled={index === items.length - 1} onClick={() => changeItem(1)} aria-label="다음 옷">
-                <ChevronRight size={20} strokeWidth={1.6} aria-hidden="true" />
-              </button>
-              <span className="sr-only" aria-live="polite">{item.name}, {items.length}개 중 {index + 1}번째 옷</span>
             </div>
           </div>
         </div>

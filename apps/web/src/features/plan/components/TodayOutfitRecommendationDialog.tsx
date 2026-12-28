@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { OutfitSlotEditor } from '../../lookbook/components/OutfitSlotEditor'
+import type { OutfitSlot } from '../../lookbook/components/outfitSlots'
 import { OutfitPreviewDialogView } from '../../lookbook/components/OutfitPreviewDialog'
 import { PreviewCreditSummary } from '../../lookbook/components/PreviewCreditSummary'
 import { useGenerateOutfitPreviewMutation } from '../../lookbook/api/lookbookQueries'
@@ -33,6 +34,7 @@ interface TodayOutfitRecommendationDialogProps {
   backLabel?: string
   items: WardrobeItem[]
   initialItems: WardrobeItem[]
+  initialSlotId?: OutfitSlot['id']
   style: OutfitStyle | null
   season: Season
   hasScheduledOutfit: boolean
@@ -81,6 +83,7 @@ export function TodayOutfitRecommendationDialog({
   backLabel = '추천 코디로 돌아가기',
   items,
   initialItems,
+  initialSlotId,
   style,
   season,
   hasScheduledOutfit,
@@ -304,6 +307,7 @@ export function TodayOutfitRecommendationDialog({
           <div className="mx-auto h-full max-w-3xl">
             <OutfitSlotEditor
               items={availableItems}
+              initialSlotId={initialSlotId}
               selectedItems={selectedItems}
               lookName={dialogTitle}
               onChange={(nextItems) => {

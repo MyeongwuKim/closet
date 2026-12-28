@@ -307,21 +307,10 @@ export interface OutfitComposerSession {
   items: WardrobeItem[]
   selectedIds: string[]
   selectedItems: OutfitWardrobeItem[]
-  setBaseLayers: (items: OutfitWardrobeItem[]) => void
-  targetCategory: OutfitSelectionCategory | null
-  targetOptions: OutfitSelectionCategory[]
-  /** 채운 칸의 아이템을 바꾸는 중이면 기존 아이템 ID, 새 칸에 추가할 때는 null. */
-  replacementItemId: string | null
-  recommendedCategory: OutfitSelectionCategory | null
+  updateItems: (items: OutfitWardrobeItem[]) => void
   step: Exclude<OutfitComposerStep, 'save'>
   isSaveOpen: boolean
   preview: OutfitPreviewState
-  toggleItem: (item: WardrobeItem) => void
-  /** 보드 아래 선택 목록에서 지정한 아이템을 제거한다. 교체 후보를 고르는 동작과 구분한다. */
-  removeItem: (item: WardrobeItem) => void
-  selectTargetCategory: (category: OutfitSelectionCategory) => void
-  /** 선택된 itemId를 교체 대상으로 두고 category 옷장 후보를 연다. */
-  selectReplacementItem: (itemId: string, category: OutfitSelectionCategory) => void
   goBackStep: () => void
   /** 저장 전 편집 화면을 닫도록 요청한다. 선택한 옷이 있으면 종료 확인을 먼저 보여준다. */
   requestClose: () => void

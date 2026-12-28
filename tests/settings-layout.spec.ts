@@ -1,10 +1,35 @@
 import { expect, test } from './support/fixture'
 
 const menuGroups = [
-  { name: '옷장 관리', links: [['옷장 통계', '/settings/statistics']] },
+  { name: '옷장 및 AI', links: [['옷장 통계', '/settings/statistics']] },
   { name: '알림 및 환경', links: [['푸시 알림', '/settings/notifications'], ['날씨 및 위치', '/settings/weather-location']] },
   { name: '계정 및 앱', links: [['계정 관리', '/settings/account'], ['앱 정보', '/settings/app-info']] },
 ] as const
+
+test('설정에서 사용권을 열 때만 잔액을 확인하고 다음 충전까지 남은 시간을 보여준다', async ({ page, mockApi }) => {
+  void mockApi
+  let requests = 0
+  await page.route('**/graphql', async route => {
+    if (!route.request().postDataJSON().query.includes('query PreviewCredits')) return route.fallback()
+    requests++
+    await route.fulfill({ json: { data: { previewCredits: {
+      totalRemaining: 2, capacity: 5, freeRemaining: 2, rewardRemaining: 0,
+      adRewardsRemaining: null, rewardMode: 'disabled', pendingRewardSessionId: null,
+      serverNow: '2026-12-26T08:00:00Z', nextRefillAt: '2026-12-26T08:20:00Z', resetsAt: '2026-12-26T09:00:00Z',
+    } } } })
+  })
+  await page.goto('/settings')
+  const button = page.getByRole('button', { name: /AI 사용권/ })
+  await expect(button).toBeEnabled()
+  expect(requests).toBe(0)
+  await button.click()
+  const dialog = page.getByRole('dialog', { name: 'AI 사용권 안내', exact: true })
+  await expect(dialog.getByText('2/5', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('다음 충전', { exact: true })).toBeVisible()
+  await expect(dialog.getByText(/분 \d+초 후/)).toBeVisible()
+  await expect(dialog.getByText('충전 완료')).toHaveCount(0)
+  expect(requests).toBe(1)
+})
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`${viewport.width}px: 설정 메뉴를 세 그룹에서 같은 높이로 탐색한다`, async ({ page, mockApi }, testInfo) => {
@@ -35,6 +60,15 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       expect(last.y + last.height).toBeLessThanOrEqual(dock.y)
     }
     await page.screenshot({ path: testInfo.outputPath('settings.png'), animations: 'disabled' })
+    const credits = menu.getByRole('button', { name: /AI 사용권/ })
+    await credits.click()
+    const dialog = page.getByRole('dialog', { name: 'AI 사용권 안내', exact: true })
+    await expect(dialog.getByText('5/5', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('충전 완료')).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('settings-credits.png'), animations: 'disabled' })
+    await dialog.getByRole('button', { name: '확인', exact: true }).click()
+    await expect(credits).toBeFocused()
+    await expect(page).toHaveURL(/\/settings$/)
 
     const routes = [['AI 룩북 프로필', '/settings/style-profile'], ...menuGroups.map(group => group.links).flat()] as const
     for (const [name, path] of routes) {

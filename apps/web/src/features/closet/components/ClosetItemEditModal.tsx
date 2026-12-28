@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { trapDialogFocus } from '../../../lib/dialogFocus'
 import type { FormEvent } from 'react'
 import type {
   ClothingCategory,
@@ -6,21 +7,16 @@ import type {
   Season,
   WardrobeItem,
 } from '@closet/types'
-import { ChevronLeft, Save } from 'lucide-react'
+import { ChevronLeft, ChevronDown } from 'lucide-react'
 import { OptionPickerField } from '../../../components/OptionPickerField'
-import { SeasonMultiSelect } from '../../../components/SeasonMultiSelect'
+import { RegistrationSeasonSelect } from './RegistrationSeasonSelect'
+import { RegistrationDetails } from './RegistrationDetails'
+import { RegistrationSize } from './RegistrationSize'
 import { CategoryMultiSelectField } from './CategoryMultiSelectField'
 import { ClosetItemVisual } from './ClosetItemVisual'
-import { WardrobeTagField } from './WardrobeTagField'
-import { WardrobeStorageLocationField } from './WardrobeStorageLocationField'
-import { FashionAttributeFields } from './FashionAttributeFields'
-import { WardrobeBrandField } from './WardrobeBrandField'
-import { closetSubcategoryOptions } from '../constants'
+import { closetCategoryLabels, closetSubcategoryOptions } from '../constants'
 import { useStoredWardrobeAnalysis } from '../hooks/useStoredWardrobeAnalysis'
 import { useClosetStore } from '../stores/useClosetStore'
-import {
-  GarmentSizeFields,
-} from './GarmentSizeFields'
 import {
   garmentSizeFromItem,
   toGarmentSizeInput,
@@ -95,15 +91,17 @@ export function ClosetItemEditModal({
     garmentSizeFromItem(item),
   )
   const [isSaving, setIsSaving] = useState(false)
+  const [showBasics, setShowBasics] = useState(() => !category || !subcategory || !colorName.trim() || !isColorHexValid)
+  const validBasics = category && subcategory.trim() && colorName.trim() && isColorHexValid
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape' && !isSaving && !event.isComposing) onClose()
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  }, [onClose, isSaving])
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -180,78 +178,45 @@ export function ClosetItemEditModal({
 
   return (
     <section
-      className="classification-page-enter fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas"
+      className="classification-page-enter fixed inset-0 z-[80] flex h-dvh flex-col overflow-hidden bg-canvas text-ink"
       role="dialog"
       aria-modal="true"
       aria-labelledby="closet-item-edit-title"
+      onKeyDown={(event) => {
+        if ((event.target as HTMLElement).closest('[role="dialog"]') === event.currentTarget) {
+          trapDialogFocus(event, event.currentTarget)
+        }
+      }}
     >
-      <header className="shrink-0 border-b border-line bg-canvas/95 backdrop-blur">
-        <div className="mx-auto flex min-h-16 max-w-3xl items-center gap-2 px-3 py-2 sm:min-h-18 sm:px-5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex size-10 items-center justify-center rounded-full hover:bg-surface"
-            aria-label="정보 수정 닫기"
-            autoFocus
-          >
-            <ChevronLeft size={24} />
+      <header className="shrink-0 border-b border-line pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-14 max-w-xl items-center gap-1 pl-2">
+          <button type="button" onClick={onClose} disabled={isSaving} aria-label="정보 수정 닫기" autoFocus
+            className="grid size-11 place-items-center rounded-full hover:bg-surface">
+            <ChevronLeft size={22} />
           </button>
-          <div>
-            <h2 id="closet-item-edit-title" className="text-lg font-semibold">
-              옷 정보 수정
-            </h2>
-            <p className="mt-0.5 text-xs text-muted">
-              AI 판별 결과를 직접 바꿀 수 있어요.
-            </p>
-          </div>
+          <h2 id="closet-item-edit-title" className="text-lg font-bold tracking-tight">옷 정보 수정</h2>
         </div>
       </header>
 
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit}>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto grid max-w-3xl gap-5 px-5 py-6 sm:grid-cols-[220px_minmax(0,1fr)] sm:px-6 sm:py-8">
-            <div className="flex aspect-square items-center justify-center overflow-hidden rounded-3xl bg-surface border border-line">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <fieldset disabled={isSaving} className="mx-auto min-w-0 max-w-xl px-4 py-3 min-[370px]:px-5 sm:py-5">
+            <div className="flex h-[clamp(7rem,calc(100dvh-36rem),15rem)] items-center justify-center overflow-hidden rounded-2xl bg-[#edeae3]">
               <ClosetItemVisual item={item} />
             </div>
-
-            <div className="grid content-start gap-4">
-              {analysis.canAnalyzeShape && (
-                <button
-                  type="button"
-                  onClick={() => void analysis.analyze('shape')}
-                  disabled={isSaving || isAnalyzing}
-                  className="min-h-12 rounded-xl border border-line bg-surface px-3 text-sm font-bold disabled:opacity-50"
-                >
-                  {isAnalyzing && !isAnalyzingColor ? '형태 분석 중…' : '기존 사진으로 형태 분석'}
-                </button>
-              )}
-              {analysis.recoveredAttributes && (
-                <p role="status" className="text-sm text-muted">
-                  형태 정보를 찾았어요. 저장하면 옷장에 반영돼요.
-                </p>
-              )}
-              {analysis.state.status === 'error' && analysis.state.kind === 'shape' && (
-                <p role="alert" className="text-sm text-red-700">
-                  {analysis.state.message}
-                </p>
-              )}
-              <label className="grid gap-2 text-sm font-bold">
-                아이템 이름
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  className="h-12 rounded-xl border border-line bg-white px-3 outline-none focus:border-accent"
-                  maxLength={40}
-                  required
-                />
-              </label>
-
-              <WardrobeBrandField
-                value={brandName}
-                onChange={setBrandName}
-              />
-
+            <input type="text" aria-label="아이템 이름" value={name} onChange={(event) => setName(event.target.value)}
+              className="mt-2 h-11 w-full truncate text-xl font-bold tracking-tight" placeholder="아이템 이름" maxLength={40} required />
+            <button type="button" aria-expanded={showBasics} aria-controls="edit-closet-basics"
+              aria-label="분류와 색상 수정" onClick={() => setShowBasics(!showBasics)}
+              className="flex min-h-11 w-full items-center gap-2 border-b border-line text-left text-sm text-muted">
+              <span className="truncate">{category && closetCategoryLabels[category]} · {subcategory || '세부 종류 선택'}</span>
+              <span className="h-3 border-l border-line" />
+              {colorHex && isColorHexValid && <span className="size-3.5 shrink-0 rounded-full border border-black/10" style={{ backgroundColor: colorHex }} />}
+              <span className="truncate">{colorName || '색상 입력'}</span>
+              <span className="ml-auto shrink-0 font-semibold text-accent">{showBasics ? '접기' : '분류·색상'}</span>
+              <ChevronDown size={16} className={showBasics ? 'shrink-0 rotate-180' : 'shrink-0'} />
+            </button>
+            <div id="edit-closet-basics" hidden={!showBasics} className="grid gap-4 border-b border-line py-4">
               <CategoryMultiSelectField
                 value={category ? [category, ...additionalCategories] : []}
                 onChange={changeCategories}
@@ -329,43 +294,54 @@ export function ClosetItemEditModal({
                 )}
               </div>
 
-              <fieldset>
-                <legend className="text-sm font-bold">입을 계절</legend>
-                <p className="mt-1 text-xs leading-5 text-muted">
-                  여러 계절을 함께 선택할 수 있어요.
-                </p>
-                <div className="mt-2">
-                  <SeasonMultiSelect value={seasons} onChange={setSeasons} />
-                </div>
-              </fieldset>
-
-              <FashionAttributeFields
-                value={fashionAttributes}
-                onChange={changeFashionAttributes}
-              />
-
-              <GarmentSizeFields
-                category={category}
-                value={garmentSize}
-                onChange={setGarmentSize}
-              />
-
-              <WardrobeTagField
-                value={tags}
-                suggestions={tagSuggestions}
-                onChange={setTags}
-                defaultOpen={tags.length > 0}
-              />
-              <WardrobeStorageLocationField value={storageLocation} onChange={setStorageLocation} disabled={isSaving} />
             </div>
-          </div>
-        </div>
+            {!showBasics && !validBasics && <p role="alert" className="mt-2 text-sm text-danger">분류와 색상 입력을 확인해 주세요.</p>}
 
+            <div className="pt-3 pb-2">
+              <div className="mb-1 flex items-center justify-between">
+                <h3 className="font-bold">입을 계절 <small className="text-xs font-semibold text-brand-secondary-ink">필수</small></h3>
+                <span className="text-xs text-muted">여러 개 선택 가능</span>
+              </div>
+              <RegistrationSeasonSelect value={seasons} onChange={setSeasons} />
+            </div>
+            <RegistrationSize category={category} value={garmentSize} onChange={setGarmentSize} />
+            <RegistrationDetails
+              savedValues={!analysis.recoveredAttributes}
+              analyzedAttributes={baseAttributes ?? null}
+              fashionAttributes={fashionAttributes} setFashionAttributes={changeFashionAttributes}
+              brandName={brandName} setBrandName={setBrandName}
+              storageLocation={storageLocation} setStorageLocation={setStorageLocation}
+              tags={tags} setTags={setTags} suggestions={tagSuggestions} disabled={isSaving}
+            />
+            <div className="mt-4 grid gap-2 empty:hidden">
+              {analysis.canAnalyzeShape && (
+                <button
+                  type="button"
+                  onClick={() => void analysis.analyze('shape')}
+                  disabled={isSaving || isAnalyzing}
+                  className="min-h-12 rounded-xl border border-line bg-surface px-3 text-sm font-bold disabled:opacity-50"
+                >
+                  {isAnalyzing && !isAnalyzingColor ? '형태 분석 중…' : '기존 사진으로 형태 분석'}
+                </button>
+              )}
+              {analysis.recoveredAttributes && (
+                <p role="status" className="text-sm text-muted">
+                  형태 정보를 찾았어요. 저장하면 옷장에 반영돼요.
+                </p>
+              )}
+              {analysis.state.status === 'error' && analysis.state.kind === 'shape' && (
+                <p role="alert" className="text-sm text-red-700">
+                  {analysis.state.message}
+                </p>
+              )}
+            </div>
+          </fieldset>
+        </div>
         <footer className="shrink-0 border-t border-line bg-surface px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <div className="mx-auto grid max-w-3xl grid-cols-2 gap-3">
+          <div className="mx-auto grid max-w-[33.5rem] grid-cols-[1fr_2fr] gap-3">
             <button
               type="button"
-              onClick={onClose}
+              onClick={onClose} disabled={isSaving}
               className="rounded-xl border border-line px-4 py-3 text-sm font-bold"
             >
               취소
@@ -382,10 +358,9 @@ export function ClosetItemEditModal({
                 !isColorHexValid ||
                 seasons.length === 0
               }
-              className="flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
+              className="flex items-center justify-center gap-2 min-h-12 rounded-xl bg-ink px-3 py-3 text-sm font-bold text-surface disabled:opacity-40"
             >
-              <Save size={17} />
-              {isSaving ? '저장 중…' : '변경사항 저장'}
+              {isSaving ? '저장 중…' : !seasons.length ? '계절을 선택해 주세요' : '변경사항 저장'}
             </button>
           </div>
         </footer>

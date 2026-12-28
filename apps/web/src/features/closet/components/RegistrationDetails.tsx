@@ -16,6 +16,8 @@ import { WardrobeTagField } from './WardrobeTagField'
 import './RegistrationDetails.css'
 
 interface RegistrationDetailsProps {
+  /** 기존 옷에 저장된 값은 사진 분석 결과와 구분한다. */
+  savedValues?: boolean
   analyzedAttributes: FashionItemAttributes | null
   fashionAttributes: EditableFashionAttributes
   setFashionAttributes: (value: EditableFashionAttributes) => void
@@ -34,7 +36,7 @@ const shortWarmth = { light: '얇음', medium: '보통', heavy: '두꺼움', unk
 
 /** 등록할 옷의 선택 정보를 요약한다. 사진에서 추정한 값과 다른 소재·보온감에는 수정 표시를 붙인다. */
 export function RegistrationDetails({
-  analyzedAttributes, fashionAttributes, setFashionAttributes,
+  savedValues = false, analyzedAttributes, fashionAttributes, setFashionAttributes,
   brandName, setBrandName, storageLocation, setStorageLocation,
   tags, setTags, suggestions, disabled,
 }: RegistrationDetailsProps) {
@@ -58,6 +60,7 @@ export function RegistrationDetails({
         <h3 className="text-base font-bold">상세 정보 <small className="text-xs font-normal text-muted">선택</small></h3>
         <span className="flex items-center gap-1 text-xs text-accent">
           {changed ? <><CircleCheck size={14} /> 직접 수정한 항목</>
+            : savedValues ? '아이콘을 눌러 수정'
             : hasAnalysis ? <><Sparkles size={14} /> AI가 추정한 정보</>
             : '아이콘을 눌러 추가'}
         </span>
@@ -82,14 +85,14 @@ export function RegistrationDetails({
       </div>
       {open === 'material' && (
         <AttributeSheet
-          title="소재 선택" labels={fashionMaterialLabels} value={material} analyzed={analyzed.material}
+          title="소재 선택" savedValues={savedValues} labels={fashionMaterialLabels} value={material} analyzed={analyzed.material}
           onSelect={(next) => setFashionAttributes({ ...fashionAttributes, material: next })}
           onClose={close}
         />
       )}
       {open === 'warmth' && (
         <AttributeSheet
-          title="보온감 선택" labels={fashionWarmthLabels} value={warmth} analyzed={analyzed.warmth}
+          title="보온감 선택" savedValues={savedValues} labels={fashionWarmthLabels} value={warmth} analyzed={analyzed.warmth}
           onSelect={(next) => setFashionAttributes({ ...fashionAttributes, warmth: next })}
           onClose={close}
         />
@@ -113,19 +116,20 @@ interface AttributeProps<T extends FashionMaterial | FashionWarmth> extends Shee
   title: string
   labels: Record<T, string>
   value: T
+  savedValues: boolean
   analyzed: T
   onSelect: (next: T) => void
 }
 
 /** 현재 선택과 원래 추정값을 구분하고, 한 항목을 고르면 바로 등록 화면으로 돌아간다. */
 function AttributeSheet<T extends FashionMaterial | FashionWarmth>({
-  title, labels, value, analyzed, onSelect, onClose,
+  title, labels, value, analyzed, savedValues, onSelect, onClose,
 }: AttributeProps<T>) {
   const choices = Object.keys(labels) as T[]
   return (
     <RegistrationSheet title={title} onClose={onClose}>
       {analyzed !== 'unknown' && (
-        <p className="mb-3 text-[13px] text-muted">사진에서 추정한 값 <strong className="ml-2">{labels[analyzed]}</strong></p>
+        <p className="mb-3 text-[13px] text-muted">{savedValues ? '저장된 값' : '사진에서 추정한 값'} <strong className="ml-2">{labels[analyzed]}</strong></p>
       )}
       <div className={`grid gap-1.5 ${choices.length > 4 ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {choices.map((option) => (

@@ -29,9 +29,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       const initialX = await knit.evaluate((card) => (card as HTMLElement).offsetLeft)
       const committedSeason = await tabs.getByRole('radio', { name: '겨울' }).evaluate((button) => {
         (button as HTMLButtonElement).click()
-        return new URLSearchParams(window.location.search).get('season')
+        return {
+          season: new URLSearchParams(window.location.search).get('season'),
+          particles: button.querySelector('.registration-icon-effects')?.getAnimations({ subtree: true }).length,
+        }
       })
-      expect(committedSeason).toBe('winter')
+      expect(committedSeason.season).toBe('winter')
+      expect(committedSeason.particles).toBeGreaterThan(0)
       await expect(tabs.getByRole('radio', { name: '겨울' })).toHaveAttribute('aria-checked', 'true')
       await expect(page.locator('.catalog-results')).toHaveAttribute('data-pending', 'true')
       await expect(page.locator('.catalog-results')).toHaveAttribute('inert', '')
@@ -74,6 +78,8 @@ test('빠른 계절 연속 선택과 모션 감소는 마지막 조건만 반영
     const tabs = page.getByRole('radiogroup', { name: '계절 필터' })
     await expect(page.locator('[data-wardrobe-id="winter"]')).toBeVisible()
     await tabs.getByRole('radio', { name: '겨울' }).click()
+    expect(await tabs.locator('.registration-icon-effects').evaluateAll(layers =>
+      layers.flatMap(layer => layer.getAnimations({ subtree: true })).length)).toBe(0)
     await expect(page.locator('.catalog-results')).toHaveAttribute('data-pending', 'true')
     await tabs.getByRole('radio', { name: '가을' }).click()
     await expect(page.locator('[data-wardrobe-id="autumn"]')).toBeVisible()

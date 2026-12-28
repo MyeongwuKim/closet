@@ -311,7 +311,7 @@ export function GarmentSizeChartAnalyzer({
             }}
           >
             <section
-              className="option-picker-enter flex max-h-[86dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface shadow-2xl sm:rounded-3xl"
+              className="option-sheet-enter flex max-h-[86dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface shadow-2xl sm:rounded-3xl"
               role="dialog"
               aria-modal="true"
               aria-labelledby="analyzed-size-title"

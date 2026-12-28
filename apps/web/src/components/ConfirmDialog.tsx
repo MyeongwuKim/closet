@@ -1,4 +1,4 @@
-import { AlertTriangle, BookPlus, X } from 'lucide-react'
+import { AlertTriangle, BookPlus, LoaderCircle, X } from 'lucide-react'
 
 interface ConfirmDialogProps {
   title: string
@@ -68,10 +68,10 @@ export function ConfirmDialog({
               type="button"
               onClick={onCancel}
               disabled={isPending}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-canvas text-muted hover:text-ink disabled:opacity-40"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-canvas text-muted hover:text-ink disabled:opacity-40"
               aria-label="확인창 닫기"
             >
-              <X size={18} />
+              <X size={20} />
             </button>
           </div>
         </div>
@@ -91,8 +91,10 @@ export function ConfirmDialog({
             onClick={onConfirm}
             disabled={isPending}
             autoFocus={Boolean(alternativeAction)}
-            className={`rounded-xl px-4 py-3 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-60 ${isAccent ? 'bg-accent' : 'bg-danger'}`}
+            aria-busy={isPending}
+            className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-60 ${isAccent ? 'bg-accent' : 'bg-danger'}`}
           >
+            {isPending && <LoaderCircle size={16} aria-hidden="true" className="shrink-0 motion-safe:animate-spin" />}
             {isPending ? pendingLabel : confirmLabel}
           </button>
         </div>

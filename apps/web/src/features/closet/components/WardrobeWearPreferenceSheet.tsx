@@ -56,9 +56,9 @@ export function WardrobeWearPreferenceSheet({ item, onClose, onRecommend }: Shee
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[160] flex items-end justify-center bg-ink/45 p-0 sm:items-center sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) dismissRef.current() }}>
+    <div className="option-picker-backdrop fixed inset-0 z-[160] flex items-end justify-center bg-ink/45 p-0 sm:items-center sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) dismissRef.current() }}>
       <section ref={dialog} role="dialog" aria-modal="true" aria-label="안 입는 이유"
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-canvas p-5 sm:rounded-2xl"
+        className="option-sheet-enter max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-canvas p-5 sm:rounded-2xl"
         onKeyDown={(event) => {
           if (event.key === 'Escape') { event.stopPropagation(); dismissRef.current() }
           trapDialogFocus(event, dialog.current)

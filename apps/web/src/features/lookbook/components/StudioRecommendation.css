@@ -1,0 +1,41 @@
+.studio-recommendation {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  height: min(32dvh, 308px);
+  min-height: 170px;
+  padding: 4px 16px 0;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-line);
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -4px 16px rgb(75 52 34 / 5%);
+}
+
+.studio-recommendation [role="tab"] {
+  min-height: 40px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.studio-recommendation [role="tab"][aria-selected="true"] {
+  border-bottom-color: currentColor;
+  color: var(--color-accent);
+}
+
+.studio-recommendation [role="tab"]:disabled {
+  opacity: .5;
+}
+
+.studio-recommendation .outfit-recommendation-loading {
+  min-height: 0;
+  padding: 4px 0;
+}
+
+.studio-recommendation .outfit-recommendation-loading__art {
+  margin-bottom: 0;
+  transform: scale(.8);
+}

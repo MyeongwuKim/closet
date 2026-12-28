@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { trapDialogFocus } from '../../../lib/dialogFocus'
 import { Plus, X } from 'lucide-react'
 
 interface OutfitStyleSelectorProps {
@@ -12,6 +14,7 @@ export function OutfitStyleSelector({
   options,
   onChange,
 }: OutfitStyleSelectorProps) {
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const [isAddingStyle, setIsAddingStyle] = useState(false)
   const [customStyleName, setCustomStyleName] = useState('')
   const [customStyleError, setCustomStyleError] = useState<string | null>(null)
@@ -20,23 +23,10 @@ export function OutfitStyleSelector({
 
   const closeCustomStyle = () => {
     setIsAddingStyle(false)
+    triggerRef.current?.focus({ preventScroll: true })
     setCustomStyleName('')
     setCustomStyleError(null)
   }
-
-  useEffect(() => {
-    if (!isAddingStyle) return
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      setIsAddingStyle(false)
-      setCustomStyleName('')
-      setCustomStyleError(null)
-    }
-
-    window.addEventListener('keydown', handleEscape)
-    return () => window.removeEventListener('keydown', handleEscape)
-  }, [isAddingStyle])
 
   const addCustomStyle = () => {
     const name = customStyleName.trim().replaceAll(/\s+/g, ' ')
@@ -80,11 +70,12 @@ export function OutfitStyleSelector({
         )}
         <button
           type="button"
+          ref={triggerRef}
           onClick={() => {
             setIsAddingStyle(true)
             setCustomStyleError(null)
           }}
-          className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-canvas px-2 py-2.5 text-[10px] font-bold text-muted transition hover:border-accent hover:text-accent"
+          className="outfit-style-add flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-canvas px-2 py-2.5 text-[10px] font-bold text-muted transition hover:border-accent hover:text-accent"
           aria-label="새 코디 스타일 추가"
         >
           <span className="flex size-7 items-center justify-center rounded-lg bg-sage text-ink">
@@ -94,10 +85,21 @@ export function OutfitStyleSelector({
         </button>
       </div>
 
-      {isAddingStyle && (
+      {/* 저장 시트의 스크롤 영역 바깥에 띄워 키보드와 초점을 이 창 안에서 처리한다. */}
+      {isAddingStyle && createPortal(
         <div
           role="dialog"
           aria-modal="true"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              closeCustomStyle()
+            }
+            if (event.key === 'Tab') {
+              event.stopPropagation()
+              trapDialogFocus(event, event.currentTarget)
+            }
+          }}
           aria-labelledby="custom-style-title"
           className="option-picker-backdrop fixed inset-0 z-[160] flex items-center justify-center bg-ink/40 p-5 backdrop-blur-[2px]"
           onMouseDown={(event) => {
@@ -107,6 +109,7 @@ export function OutfitStyleSelector({
           <form
             className="option-picker-enter w-full max-w-xs overflow-hidden rounded-[1.5rem] bg-surface shadow-2xl"
             onSubmit={(event) => {
+              event.stopPropagation()
               event.preventDefault()
               addCustomStyle()
             }}
@@ -172,7 +175,8 @@ export function OutfitStyleSelector({
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )

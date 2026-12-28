@@ -15,6 +15,8 @@ import { useWardrobeItemsQuery } from '../../../closet/api/wardrobeQueries'
 import { ClosetItemVisual } from '../../../closet/components/ClosetItemVisual'
 import { useClosetStore } from '../../../closet/stores/useClosetStore'
 import { useTodayOutfitRecommendationResult } from '../../hooks/useTodayOutfitRecommendationResult'
+import { getOutfitSlotId } from '../../../lookbook/utils/outfitSelection'
+import type { OutfitSlot } from '../../../lookbook/components/outfitSlots'
 import { getColorSchemeLabel, type ColorScheme } from '../../data/colorSchemes'
 import { formatRecommendationHeadline } from '../../utils/todayOutfitRecommendation'
 import { TodayOutfitRecommendationDialog } from '../TodayOutfitRecommendationDialog'
@@ -116,9 +118,11 @@ export function TodayOutfitRecommendationResult({
   const dayLabel = recommendationDayLabels[mode]
   const closetItems = useClosetStore((state) => state.items)
   const [activeOverlay, setActiveOverlay] = useState<
-    'explanation' | 'detail-result' | 'detail-explanation' | 'previous-history' | 'current-history' | null
+    'explanation' | 'detail-result' | 'detail-explanation' | 'previous-history' | 'current-history' | { slotId: OutfitSlot['id'] } | null
   >(null)
+  const initialSlotId = typeof activeOverlay === 'object' ? activeOverlay?.slotId : undefined
   const isDetailOpen =
+    Boolean(initialSlotId) ||
     activeOverlay === 'detail-result' ||
     activeOverlay === 'detail-explanation'
   const wardrobeQuery = useWardrobeItemsQuery(isDetailOpen)
@@ -148,7 +152,7 @@ export function TodayOutfitRecommendationResult({
   const isSaving = isApplyingRecommendation || lookbookOffer.isApplying || Boolean(lookbookOffer.draft)
 
   if (recommendationQuery.isLoading) {
-    return <TodayOutfitRecommendationLoading dayLabel={dayLabel} />
+    return <TodayOutfitRecommendationLoading dayLabel={dayLabel} fetching={recommendationQuery.fetchStatus === 'fetching'} />
   }
 
   if (recommendationQuery.isError || !recommendation) {
@@ -257,26 +261,35 @@ export function TodayOutfitRecommendationResult({
                 ))}
               </div>
             )}
-            <button
-              type="button"
-              onClick={() => setActiveOverlay('detail-result')}
-              className="color-lab-recommendation-photo styling-flatlay group relative grid w-full grid-cols-2 gap-1.5 rounded-2xl p-2 text-left transition focus-visible:outline-2 focus-visible:outline-accent"
+            <div
+              className="color-lab-recommendation-photo styling-flatlay grid w-full grid-cols-2 gap-1.5 rounded-2xl p-2"
               data-count={recommendation.items.length}
-              aria-label="추천 코디 구성 변경하기"
+              role="group" aria-label="옷별 교체"
             >
               {recommendation.items.map((item) => (
-                <span
-                  className="recommendation-photo-item flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-lg bg-surface"
+                <button
+                  type="button" aria-label={`${item.name} 바꾸기`}
+                  aria-haspopup="dialog" disabled={isSaving}
+                  onClick={() => {
+                    const slotId = getOutfitSlotId(item)
+                    setActiveOverlay(slotId ? { slotId } : 'detail-result')
+                  }}
+                  className="recommendation-photo-item flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-lg hover:ring-1 hover:ring-accent/40 focus-visible:outline-accent"
                   key={item.id}
                 >
                   <ClosetItemVisual item={item} />
-                </span>
+                </button>
               ))}
-              <span className="absolute right-2 bottom-2 inline-flex min-h-9 items-center gap-1 rounded-full bg-ink px-3 text-xs font-semibold text-white transition group-hover:bg-accent">
+            </div>
+            <div className="flex items-center justify-between gap-2 border-b border-line text-xs text-muted">
+              <span>사진을 눌러 옷 바꾸기</span>
+              <button type="button" aria-label="추천 코디 구성 변경하기" aria-haspopup="dialog"
+                disabled={isSaving} onClick={() => setActiveOverlay('detail-result')}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 font-semibold text-accent">
                 코디 편집 <ChevronRight size={15} aria-hidden="true" />
-              </span>
-            </button>
-            <div className="mt-4 min-w-0">
+              </button>
+            </div>
+            <div className="mt-3 min-w-0">
               <div className="flex items-center gap-2">
                 <span
                   className="inline-flex min-w-0 items-center gap-1 rounded-full bg-sage px-2.5 py-1 text-xs font-semibold text-accent"
@@ -292,9 +305,7 @@ export function TodayOutfitRecommendationResult({
               >
                 {formatRecommendationHeadline(recommendation.headline)}
               </h2>
-              <p
-                className="mt-2 text-sm leading-6 text-muted"
-              >
+              <p className="mt-1.5 break-keep text-sm leading-6 text-muted wrap-anywhere">
                 {recommendation.summary}
               </p>
               {isColorSchemeFallback && (
@@ -316,11 +327,13 @@ export function TodayOutfitRecommendationResult({
               <button
                 type="button"
                 onClick={() => setActiveOverlay('explanation')}
-                className="mt-1.5 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent hover:text-ink"
+                className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-canvas px-3 text-sm font-semibold text-ink"
                 aria-haspopup="dialog"
                 aria-expanded={activeOverlay === 'explanation'}
+                aria-label="설명 전체 보기"
               >
-                설명 전체 보기 <ChevronRight size={11} />
+                <span>추천 이유{recommendation.reasons.length > 0 && ` ${recommendation.reasons.length}가지`}</span>
+                <span className="inline-flex items-center gap-1 text-xs text-accent">설명 전체 보기 <ChevronRight size={14} /></span>
               </button>
             </div>
           </div>
@@ -375,6 +388,7 @@ export function TodayOutfitRecommendationResult({
           }
           items={wardrobeQuery.data ?? closetItems}
           initialItems={recommendation.items}
+          initialSlotId={initialSlotId}
           style={null}
           season={season}
           hasScheduledOutfit={hasScheduledOutfit}

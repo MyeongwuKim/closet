@@ -18,7 +18,7 @@ export function StyleProfileMeasurements({ measurements, onChange }: {
     </summary>
     <p className="style-profile-measure-instruction">그림에 표시된 위치를 참고해 입력하세요. 모르는 항목은 비워두어도 괜찮아요.</p>
     <div className="style-profile-measure-fields">
-      {detailedBodyFields.map(field => <div className="style-profile-measure-field" key={field.key}>
+      {detailedBodyFields.map((field, index) => <div className="style-profile-measure-field" key={field.key}>
         <span className="style-profile-measure-illustration"><StyleProfileMeasurementGuide measurement={field.key} /></span>
         <div className="style-profile-measure-copy">
           <label htmlFor={`style-profile-${field.key}`} className="style-profile-field-label">{field.label}</label>
@@ -26,6 +26,7 @@ export function StyleProfileMeasurements({ measurements, onChange }: {
         </div>
         <span className="style-profile-number-field">
           <input id={`style-profile-${field.key}`} type="number" inputMode="decimal" min={field.min} max={field.max} step="0.1"
+            enterKeyHint={index === detailedBodyFields.length - 1 ? 'done' : 'next'}
             value={measurements[field.key]} onChange={event => onChange(field.key, event.target.value)}
             placeholder={`예: ${field.placeholder}`} aria-describedby={`style-profile-${field.key}-description`} />
           <span aria-hidden="true">cm</span>

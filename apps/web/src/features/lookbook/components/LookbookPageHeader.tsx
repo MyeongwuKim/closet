@@ -18,8 +18,10 @@ export function LookbookPageHeader({ isSearchOpen, onToggleSearch, onCreate, fil
       <h1 className="sr-only">내 코디북</h1>
       <span aria-live="polite" className="lookbook-archive-count">{countLabel}</span>
       <div className="lookbook-archive-actions">
-        <CollectionSearchButton label="코디 검색" isOpen={isSearchOpen} onToggle={onToggleSearch} />
-        {filterControl}
+        <div className="catalog-search-tools">
+          <CollectionSearchButton label="코디 검색" isOpen={isSearchOpen} onToggle={onToggleSearch} />
+          {filterControl}
+        </div>
         <CollectionAddButton onClick={onCreate} label="새 코디 만들기" />
       </div>
     </header>
