@@ -678,6 +678,8 @@ export const typeDefs = `#graphql
   }
 
   input TodayOutfitRecommendationInput {
+    conversation: [String!]
+    previousItemIds: [ID!]
     requiredItemIds: [ID!]
     preferredColorItemIds: [ID!]
     mood: String

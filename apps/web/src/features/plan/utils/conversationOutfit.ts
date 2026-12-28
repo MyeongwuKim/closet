@@ -10,6 +10,8 @@ import { parseConversationIntent } from './conversationIntent'
 
 export interface OutfitRequest {
   message: string
+  /** 확인 카드에서 이어 적은 앞선 요청들. 수정하거나 취소한 문장은 제외한다. */
+  leadIn?: string[]
   date: string
   explicitSeason?: Season
   preferredColor?: string
@@ -59,19 +61,37 @@ function alternativeIndex(selection: OutfitSelection, replace: WardrobeItem[], w
   })
 }
 
-/** 입력은 이 화면 안에만 남긴다. 무료로 답할 수 있는 요청을 먼저 처리하고 새 조합에 필요한 ID를 고른다. */
+/** 무료로 답할 수 있는 요청을 먼저 처리하고 새 조합에 필요한 ID를 고른다. */
 export function planConversation(
   message: string, items: WardrobeItem[], date: string, weather?: WeatherSnapshot | null,
-  last?: OutfitSelection, preferredId?: string,
+  last?: OutfitSelection, preferredId?: string, draft?: OutfitRequest,
 ): Plan {
+  const compact = message.replace(/\s+/g, '')
+  const extend = draft && !/처음부터|새로시작|다시처음/.test(compact) &&
+    compact.replace(/[.!?]/g, '') !== draft.message.replace(/[\s.!?]/g, '')
+  const leadIn = extend ? [...(draft.leadIn ?? []), draft.message].slice(-3) : []
   const targetDate = message.includes('내일') ? getKoreaPlannerTomorrow(date)
-    : message.includes('오늘') ? date : last?.request.date ?? date
+    : message.includes('오늘') ? date : (extend ? draft.date : undefined) ?? last?.request.date ?? date
   const available = items.filter(item => !item.archivedAt && item.category && item.category !== 'other' &&
     item.classificationStatus === 'classified' && !isWardrobeRecommendationPaused(item, targetDate))
-  const intent = parseConversationIntent(message, available)
+  const latest = parseConversationIntent(message, available)
+  const append = leadIn.length > 0 && !latest.garments.length && !latest.excludedItemIds.length &&
+    (latest.action === 'unknown' || latest.action === 'recommend')
+  const intent = append ? parseConversationIntent([...leadIn, message].join(' '), available) : latest
   const { action, garments } = intent
   const notice = (note: string): Plan => ({ kind: 'notice', note })
-  if (action === 'unknown') return notice('입고 싶은 옷이나 색을 알려주세요. 예를 들어 “검은 아우터로 무채색 코디해 줘”처럼요.')
+  if (/^(안녕(하세요)?|하이|반가워|뭐해|ㅎ+)[?!.~]*$/.test(compact)) {
+    return notice('오늘 어디 가세요? 약속이나 원하는 분위기를 말해 주면 옷장에서 같이 골라볼게요.')
+  }
+  // 이미 받은 조합을 설명할 때는 새 추천을 실행하지 않는다.
+  const asksWhy = /왜|이유|어떤점이|근거/.test(compact)
+  const wantsChange = /바꿔|바꾸|교체|다시추천|다른|더밝게|더어둡게|해줘|해주|말고/.test(compact)
+  if (last && asksWhy && !wantsChange) {
+    const choice = last.choices[last.index]
+    return notice([...new Set([choice.summary, ...choice.reasons])].filter(Boolean).slice(0, 3).join('\n'))
+  }
+  // 명시적인 옷이나 색을 찾지 못해도 일정과 취향을 모델이 직접 해석할 수 있다.
+  if (action === 'unknown' && !/[가-힣a-zA-Z0-9]/.test(compact)) return notice('어디에 입고 갈 옷을 찾고 있어요?')
   if (action === 'weather') return { kind: 'weather', tomorrow: targetDate === getKoreaPlannerTomorrow(date) }
   if (action === 'restore') {
     if (intent.restoreIndex == null) return { kind: 'previous' }
@@ -126,7 +146,9 @@ export function planConversation(
   const mood = intent.mood === null ? undefined : intent.mood ?? previous?.filters.mood
   const occasion = intent.occasion ?? previous?.filters.occasion
   const brightness = intent.brightness ?? previous?.filters.brightness
-  const fixed = replace.length ? current.filter(item => !replace.includes(item)).map(item => item.id)
+  const keepOutfit = last && /그대로입|이대로입|이코디로|이조합으로|그대로두/.test(compact)
+    && !replace.length && !garments.length && !intent.excludedItemIds.length
+  const fixed = keepOutfit ? current.map(item => item.id) : replace.length ? current.filter(item => !replace.includes(item)).map(item => item.id)
     : (previous?.anchors ?? []).filter(id => !targets.some(item => item.id === id))
   const seasons = intent.season ? [intent.season] : [...new Set([
     previous?.season ?? (weather?.date === targetDate ? weather.recommendedSeason : getSeasonForDate(targetDate)),
@@ -147,8 +169,8 @@ export function planConversation(
   const labels = [...garments.map(g => g.label), preferredColor, mood && '남성적', scheme !== 'auto' && getColorSchemeLabel(scheme),
     occasion && occasionNames[occasion], brightness && (brightness === 'lighter' ? '더 밝게' : '더 어둡게')].filter((s): s is string => Boolean(s))
   return { kind: 'request', request: {
-    date: targetDate, message, season, explicitSeason: intent.season, preferredColor, scheme, candidates: options, labels, pinned: pins,
-    anchors: replace.length ? (previous?.anchors ?? []).filter(id => !excludedItemIds.includes(id))
+    date: targetDate, message, ...(append && { leadIn }), season, explicitSeason: intent.season, preferredColor, scheme, candidates: options, labels, pinned: pins,
+    anchors: keepOutfit ? last.request.anchors : replace.length ? (previous?.anchors ?? []).filter(id => !excludedItemIds.includes(id))
       : [...new Set([...selected.map(item => item.id), ...fixed])],
     filters: { requiredItemIds, excludedItemIds, strictColorScheme: scheme !== 'auto', occasion, brightness, mood,
       ...(matches && { preferredColorItemIds: colorIds(matches, season) }) },

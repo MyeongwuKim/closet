@@ -20,9 +20,9 @@ interface RecommendationIntroStepProps {
 }
 
 const examples = [
-  { text: '검은 아우터로 무채색 코디해 줘', fallback: '무채색 코디 추천해 줘', palette: ['#29292b', '#bab9b7', '#525157'] },
-  { text: '청바지로 단정한 출근룩 추천해 줘', fallback: '단정한 출근룩 추천해 줘', palette: ['#27334b', '#f5ecdc', '#496582'] },
-  { text: '베이지 코트로 주말 코디 골라 줘', fallback: '주말에 입을 코디 골라 줘', palette: ['#c49c77', '#ffedd6', '#745145'] },
+  { text: '검은 아우터로 무채색 코디해 줘', fallback: '무채색으로 깔끔하게 입고 싶어', palette: ['#29292b', '#bab9b7', '#525157'] },
+  { text: '청바지 입고 출근해도 될까?', fallback: '출근룩인데 너무 딱딱하지 않게', palette: ['#27334b', '#f5ecdc', '#496582'] },
+  { text: '베이지 코트 입고 주말에 전시 보러 가', fallback: '주말에 전시 보러 가는데 뭐 입지?', palette: ['#c49c77', '#ffedd6', '#745145'] },
 ]
 
 /** 보류하지 않은 계절 옷에서 예시를 고른다. 색상 원은 요청의 배색 예시이며 확정된 추천 결과가 아니다. */
@@ -39,7 +39,8 @@ function wardrobeExamples(items: WardrobeItem[], date: string) {
     if (!next) return { text: fallback, palette }
     usedNames.add(next.name)
     const color = next.colorMode === 'solid' && /^#[\da-f]{6}$/i.test(next.colorHex) ? next.colorHex : palette[0]
-    return { text: `${next.name} 코디해 줘`, palette: [color, ...palette.slice(1)] }
+    const prompt = [`${next.name} 어떻게 입을까?`, `${next.name} 입고 출근할래`, `${next.name} 입고 주말에 카페 갈래`][index]
+    return { text: prompt, palette: [color, ...palette.slice(1)] }
   })
 }
 
@@ -59,15 +60,16 @@ export function RecommendationIntroStep({
           <span aria-hidden className="grid size-8 place-items-center rounded-full bg-ink font-serif text-lg text-surface">w.</span>
           웨어룸
         </div>
-        <div className="recommendation-intro__intro self-start rounded-2xl rounded-tl bg-canvas px-4 py-2.5">
+        <div className="recommendation-intro__intro ai-recommendation-chat-enter self-start rounded-2xl rounded-tl bg-canvas px-4 py-2.5">
           <h3 className="text-base font-semibold">{dayLabel} 뭐 입지?</h3>
-          <p className="mt-0.5 text-sm text-muted">색이나 분위기만 말해도 돼요.</p>
+          <p className="mt-0.5 text-sm text-muted">어디 가세요? 원하는 분위기도 알려주세요.</p>
         </div>
         <div className="recommendation-intro__examples my-auto flex flex-col items-end gap-2">
-          <p className="recommendation-intro__hint text-xs text-muted">이렇게 말해 보세요</p>
+          <p className="recommendation-intro__hint text-xs text-muted">이런 건 어때요?</p>
           {suggestions.map(({ text, palette }, index) => (
             <button type="button" key={index} onClick={() => composer.current?.fill(text)}
-              className="flex min-h-11 max-w-full items-center gap-2 rounded-2xl rounded-br border border-brand-secondary/45 px-3 py-2 text-left text-[13px] font-semibold text-brand-secondary-ink hover:bg-brand-secondary-soft">
+              style={{ animationDelay: (90 + index * 55) + 'ms' }}
+              className="ai-recommendation-chat-enter flex min-h-11 max-w-full items-center gap-2 rounded-2xl rounded-br border border-brand-secondary/45 px-3 py-2 text-left text-[13px] font-semibold text-brand-secondary-ink hover:bg-brand-secondary-soft">
               <span aria-hidden className="flex shrink-0 -space-x-1.5">
                 {palette.map((color, index) => <span key={index} className="size-[17px] rounded-full border border-surface" style={{ backgroundColor: color }} />)}
               </span>

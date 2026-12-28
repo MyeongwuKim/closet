@@ -24,6 +24,7 @@ import { createOutfitItemInputs } from '../../lookbook/utils/createOutfitLayer'
 import { usePlannerWeekQuery, useSetDirectPlannerEntryMutation } from '../api/plannerQueries'
 import {
   type ConversationFilters,
+  type RecommendationChatInput,
   readAllRecentTodayRecommendationHistory,
   useTodayOutfitRecommendationQuery,
 } from '../api/todayOutfitQueries'
@@ -43,6 +44,7 @@ import {
 } from '../utils/todayOutfitRecommendation'
 
 interface UseTodayOutfitRecommendationResultOptions {
+  chat?: RecommendationChatInput
   filters?: ConversationFilters
   confirmInline?: (balance: number, signal: AbortSignal) => Promise<boolean>
   replay?: TodayOutfitRecommendation
@@ -60,7 +62,7 @@ interface UseTodayOutfitRecommendationResultOptions {
 }
 
 export function useTodayOutfitRecommendationResult({
-  filters, confirmInline, replay, initialChoice,
+  filters, chat, confirmInline, replay, initialChoice,
   onCancelCredit,
   viewerId,
   date,
@@ -136,7 +138,7 @@ export function useTodayOutfitRecommendationResult({
     variation,
     excludedOuterItemIds,
     {
-      filters, confirmInline,
+      filters, chat, confirmInline,
       onCancelCredit: () => {
         const previous = previousSelection.current
         if (!previous || refresh?.scope !== scope) return onCancelCredit()

@@ -131,7 +131,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await sheet.getByRole('button', { name: '뒤로가기', exact: true }).click()
     await expect(input).toHaveValue('검은색아우터 중심으로 코디좀해주셈!')
     expect(requests).toEqual([expect.objectContaining({ baseItemId: 'jacket', includeAlternatives: true })])
-    expect(JSON.stringify(requests)).not.toContain('검은색')
+    // 사용권 확인 전에 다시 적은 문장은 전송하지 않고 최종 요청만 전달한다.
+    expect(requests).toEqual([expect.objectContaining({ conversation: ['검은색아우터 중심으로 코디좀해주셈!'] })])
+    expect(JSON.stringify(requests)).not.toContain('빨간 아우터')
     expect(errors).toEqual([])
   })
 }

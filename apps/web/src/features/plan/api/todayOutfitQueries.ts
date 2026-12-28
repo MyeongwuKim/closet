@@ -7,7 +7,7 @@
  * 요청한 날짜와 기준 아이템이 맞는 유효한 결과만 로컬 추천 기록에 저장한다.
  * 새 추천은 조회 전에 잔액과 광고 지급을 확인한다. 실행 중 다른 요청이 횟수를 쓰면 같은 조건으로 한 번 재확인한다.
  */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { outfitRecommendationRevisionKey } from '../../lookbook/api/outfitRecommendationCache'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { canReuseWardrobeRecommendation } from '@closet/types/wardrobe-preferences'
@@ -62,7 +62,13 @@ interface TodayOutfitRecommendationPayload
   items: WardrobeItemPayload[]
 }
 
-/** 메시지 원문을 제외하고 서버에서 검증할 수 있는 옷과 배색·순위 조건만 전송한다. */
+/** 사용권 승인 뒤에만 서버로 전달한다. 이전 메시지부터 현재 요청까지 최대 네 문장이다. */
+export interface RecommendationChatInput {
+  conversation: string[]
+  previousItemIds?: string[]
+}
+
+/** 옷과 배색·순위 조건은 문장과 별도로 서버에서 검증한다. */
 export interface ConversationFilters {
   requiredItemIds: string[]
   excludedItemIds: string[]
@@ -75,6 +81,7 @@ export interface ConversationFilters {
 }
 
 interface TodayOutfitRecommendationQueryOptions {
+  chat?: RecommendationChatInput
   filters?: ConversationFilters
   confirmInline?: (balance: number, signal: AbortSignal) => Promise<boolean>
   onCancelCredit: () => void
@@ -133,6 +140,7 @@ export function useTodayOutfitRecommendationQuery(
   {
     onCancelCredit,
     filters,
+    chat,
     confirmInline,
     includeAlternatives = false,
     wardrobe,
@@ -147,6 +155,8 @@ export function useTodayOutfitRecommendationQuery(
   }: TodayOutfitRecommendationQueryOptions,
 ) {
   const client = useQueryClient()
+  // 각 대화 턴은 별도 컴포넌트로 마운트한다. 원문 없이 같은 조건의 다른 요청을 구분한다.
+  const chatId = useId()
   // 열린 화면에서 옷을 편집해도 추천을 자동 실행하지 않는다. 다음 진입부터 새 옷장으로 구분한다.
   const [wardrobeRevision] = useState(() => client.getQueryData<number>(outfitRecommendationRevisionKey) ?? 0)
   const meanTemperatureC = getThermalRecommendationMean(weather)
@@ -168,7 +178,8 @@ export function useTodayOutfitRecommendationQuery(
       previousDayOutfits,
       seenOutfits,
       recentShoeItemIds,
-    ), wardrobeRevision, ...(filters ? [filters] : []), ...(includeAlternatives ? ['alternatives'] : [])],
+    ), wardrobeRevision, ...(chat ? [chatId] : []), ...(filters ? [filters] : []), ...(includeAlternatives ? ['alternatives'] : [])],
+    ...(chat && { gcTime: 0 }),
     enabled: enabled && Boolean(viewerId) && Boolean(date) && (meanTemperatureC === null || Boolean(thermalContextRevision)),
     meta: { includeAlternatives, baseItemId, colorScheme, weatherKey, thermalContextRevision, preferenceKey },
     placeholderData: (previousData, previousQuery) =>
@@ -216,7 +227,7 @@ export function useTodayOutfitRecommendationQuery(
           return await graphqlRequest<
             { todayOutfitRecommendation: TodayOutfitRecommendationPayload },
             {
-              input: Partial<ConversationFilters> & {
+              input: Partial<ConversationFilters & RecommendationChatInput> & {
                 date: string
                 season: Season
                 colorScheme: ColorScheme
@@ -245,6 +256,7 @@ export function useTodayOutfitRecommendationQuery(
             {
               input: {
                 ...filters,
+                ...chat,
                 date,
                 season,
                 colorScheme,

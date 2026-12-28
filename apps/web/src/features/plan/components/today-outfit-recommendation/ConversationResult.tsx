@@ -2,7 +2,8 @@ import type { TodayOutfitRecommendation, WardrobeItem } from '@closet/types'
 import { ChevronRight } from 'lucide-react'
 import { ClosetItemVisual } from '../../../closet/components/ClosetItemVisual'
 import { formatRecommendationHeadline } from '../../utils/todayOutfitRecommendation'
-import { OutfitPalette, RequestBubble, type ConversationTurn } from './ConversationConfirmation'
+import { OutfitPalette, type ConversationTurn } from './ConversationConfirmation'
+import { ConversationThread } from './ConversationThread'
 import { ConversationComposer } from './steps/ConversationComposer'
 
 interface ResultProps {
@@ -27,8 +28,7 @@ export function ConversationResult({ turn, selection, choices, disabled, onChoic
   const hasOuter = selection.items.some(item => item.category === 'outer')
   const actionClass = 'min-h-10 rounded-full border border-line px-2 text-xs font-semibold text-accent'
   return <>
-    <div className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain py-1">
-      <RequestBubble message={turn.message} />
+    <ConversationThread leadIn={turn.leadIn} message={turn.message} turnId={turn.turnId} history={turn.history}>
       <div className="flex items-center justify-between text-xs">
         <span className="font-bold">추천 코디 {choices.length}개</span>
         <OutfitPalette items={selection.items} />
@@ -41,7 +41,9 @@ export function ConversationResult({ turn, selection, choices, disabled, onChoic
       </div>}
       {turn.note && <p role="status" className="rounded-xl bg-sage px-3 py-2 text-xs font-medium text-accent">{turn.note}</p>}
       {added.length === 1 && removed.length === 1 && <p className="text-xs text-muted">{removed[0].name} → {added[0].name}</p>}
-      <div className="rounded-2xl border border-line p-2.5">
+      {choices[0]?.source === 'fallback' && <p className="text-xs leading-5 text-muted">AI 응답을 받지 못해 기본 조합을 보여드려요. 사용권은 차감되지 않았어요.</p>}
+      <p aria-live="polite" className="w-fit rounded-2xl rounded-tl bg-canvas px-3 py-2 text-sm leading-5 break-keep wrap-anywhere">{selection.summary}</p>
+      <div className="outfit-chat-card rounded-2xl border border-line p-2">
         <div className="flex gap-1.5" role="group" aria-label="옷별 교체">
           {selection.items.map(item => <button type="button" key={item.id} disabled={disabled}
             aria-label={item.name + ' 바꾸기'} aria-haspopup="dialog" onClick={() => onEdit(item)}
@@ -52,8 +54,7 @@ export function ConversationResult({ turn, selection, choices, disabled, onChoic
             <span className="mt-1 block truncate text-xs font-medium">{item.name}</span>
           </button>)}
         </div>
-        <h2 className="mt-2 break-keep text-base font-bold wrap-anywhere">{formatRecommendationHeadline(selection.headline)}</h2>
-        <p className="mt-1 break-keep text-sm leading-5 text-muted wrap-anywhere">{selection.summary}</p>
+        <h2 className="mt-1 break-keep text-[15px] font-bold wrap-anywhere">{formatRecommendationHeadline(selection.headline)}</h2>
         <div className="mt-1 flex items-center justify-between border-t border-line text-xs font-bold text-accent">
           <button type="button" onClick={onDetails} className="flex min-h-11 items-center gap-1" aria-label="설명 전체 보기">조합 이유 더 보기 <ChevronRight size={14} /></button>
           <button type="button" className="min-h-11" aria-label="추천 코디 구성 변경하기" onClick={() => onEdit()}>코디 편집</button>
@@ -66,7 +67,7 @@ export function ConversationResult({ turn, selection, choices, disabled, onChoic
         {hasOuter && <button className={actionClass} onClick={() => send('다른 겉옷으로 추천해 줘')}>다른 겉옷으로</button>}
         <button className={actionClass} onClick={() => send('좀 더 밝게')}>더 밝게</button>
       </div>
-    </div>
+    </ConversationThread>
     <div className="order-last shrink-0 pt-1">
       <ConversationComposer onSend={send} disabled={disabled} placeholder="바꾸고 싶은 부분을 알려주세요" />
     </div>

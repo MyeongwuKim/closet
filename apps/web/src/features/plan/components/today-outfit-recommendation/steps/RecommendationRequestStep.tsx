@@ -8,7 +8,8 @@ import { getCurrentWeekStart } from '../../../data/weeklyPlan'
 import { getKoreaPlannerTomorrow } from '../../../utils/plannerWear'
 import { applyForecastSeason, planConversation, type OutfitRequest, type OutfitSelection } from '../../../utils/conversationOutfit'
 import { TodayOutfitRecommendationResult } from '../TodayOutfitRecommendationResult'
-import { ConversationReply, RequestBubble } from '../ConversationConfirmation'
+import { ConversationReply } from '../ConversationConfirmation'
+import { ConversationThread, type ThreadProps } from '../ConversationThread'
 import { ConversationComposer } from './ConversationComposer'
 
 interface RequestProps {
@@ -24,6 +25,13 @@ interface RequestProps {
   onApplied: () => void
 }
 
+type History = NonNullable<ThreadProps['history']>
+
+// 무료 안내도 화면에는 남긴다. 복원과 모델 문맥에는 선택한 코디만 사용한다.
+function selections(history: History) {
+  return history.filter(entry => 'choices' in entry)
+}
+
 type Turn = {
   id: number
   message: string
@@ -32,16 +40,15 @@ type Turn = {
   note?: string
   suggestions?: WardrobeItem[]
   weatherDate?: string
-  history: OutfitSelection[]
+  history: History
   editing?: boolean
 }
 
 /** 날씨 질문은 무료 예보만 사용한다. 내일 예보를 기존 코디의 날짜나 저장 기온으로 덮어쓰지 않는다. */
-function WeatherReply({ date, selection }: { date: string; selection?: OutfitSelection }) {
-  const forecast = useLocationWeather(date, { autoLoad: true, keepRequestedSnapshot: true })
+function WeatherReply({ date, selection, forecast }: { date: string; selection?: OutfitSelection; forecast: ReturnType<typeof useLocationWeather> }) {
   if (forecast.errorMessage) return <button className="min-h-11 text-sm" onClick={forecast.actions.retry}>{forecast.errorMessage} · 다시 시도</button>
   const weather = forecast.weather
-  if (!weather) return <p role="status">예보를 확인하고 있어요.</p>
+  if (weather?.date !== date) return <p role="status">예보를 확인하고 있어요.</p>
   const items = selection?.choices[selection.index].items
   const hasOuter = items?.some(item => item.category === 'outer')
   const outsideSeason = items?.some(item => !item.seasons.includes(weather.recommendedSeason))
@@ -62,20 +69,20 @@ export function RecommendationRequestStep(props: RequestProps) {
 
 /** 화면을 닫으면 원문과 대화 내 선택은 폐기한다. 유료 요청은 조건을 바꿀 때만 새로 만들고 복원에는 받은 응답을 그대로 쓴다. */
 function Conversation({ text, onMessage, date, viewerId, weather, hasScheduledOutfit, onEdit, onOpenCloset, onOpenLookbook, onApplied, items }: RequestProps & { items: WardrobeItem[] }) {
-  function next(message: string, id: number, history: OutfitSelection[], preferredId?: string): Turn {
-    const last = history.at(-1)
-    const plan = planConversation(message, items, date, weather, last, preferredId)
+  function next(message: string, id: number, history: History, preferredId?: string, draft?: OutfitRequest): Turn {
+    const last = selections(history).at(-1)
+    const plan = planConversation(message, items, date, weather, last, preferredId, draft)
     const base = { id, message, history }
     switch (plan.kind) {
       case 'request': return { ...base, request: plan.request }
       case 'choice': {
         if (!last) return { ...base, note: '먼저 추천을 받아주세요.' }
-        const request = plan.pinned ? { ...last.request, pinned: plan.pinned } : last.request
+        const request = { ...last.request, leadIn: undefined, pinned: plan.pinned ?? last.request.pinned }
         return { ...base, request, selection: { ...last, request, index: plan.index }, note: plan.note }
       }
       case 'previous': {
-        const previous = history.at(-2)
-        return previous ? { ...base, request: previous.request, selection: previous, note: '이전 코디를 다시 열었어요.' }
+        const previous = selections(history).at(-2)
+        return previous ? { ...base, request: { ...previous.request, leadIn: undefined }, selection: previous, note: '이전 코디를 다시 열었어요.' }
           : { ...base, note: '아직 이전 코디가 없어요.' }
       }
       case 'weather': return { ...base, weatherDate: plan.tomorrow ? getKoreaPlannerTomorrow(date) : date }
@@ -83,23 +90,29 @@ function Conversation({ text, onMessage, date, viewerId, weather, hasScheduledOu
     }
   }
   const [turn, setTurn] = useState(() => next(text, 0, []))
-  const previous = turn.history.at(-1)
+  const previous = selections(turn.history).at(-1)
   const send = (message: string, selection?: OutfitSelection, preferredId?: string) => {
     onMessage(message)
-    const history = selection ? [...turn.history, selection].slice(-12) : turn.history
+    const reply = turn.note ?? (turn.weatherDate && conditions
+      ? [turn.weatherDate, conditions.summary, '체감 ' + conditions.apparentTemperatureC + '°C'].join(' · ') : undefined)
+    const entry = selection
+      ? { ...selection, request: { ...selection.request, message: turn.message } }
+      : !turn.request && reply ? { message: turn.message, reply } : undefined
+    const history = entry ? [...turn.history, entry].slice(-12) : turn.history
     const selected = !turn.selection && turn.request?.candidates.length === 1 ? turn.request.filters.requiredItemIds[0] : undefined
-    setTurn(next(message, turn.id + 1, history, preferredId ?? selected))
+    const draft = !selection && !turn.selection && !turn.editing ? turn.request : undefined
+    setTurn(next(message, turn.id + 1, history, preferredId ?? selected, draft))
   }
   const back = () => {
     if (!previous) return onEdit(turn.message)
     onMessage(previous.request.message)
-    setTurn({ id: turn.id + 1, message: previous.request.message, history: turn.history.slice(0, -1), request: previous.request, selection: previous })
+    setTurn({ id: turn.id + 1, message: previous.request.message, history: turn.history.slice(0, turn.history.lastIndexOf(previous)), request: previous.request, selection: previous })
   }
   const tomorrow = turn.request?.date === getKoreaPlannerTomorrow(date)
-  const targetDate = turn.request?.date ?? date
+  const targetDate = turn.weatherDate ?? turn.request?.date ?? date
   const week = usePlannerWeekQuery(getCurrentWeekStart(new Date(targetDate + 'T00:00:00')), tomorrow)
-  const forecast = useLocationWeather(targetDate, { autoLoad: tomorrow && !turn.selection && !turn.editing, keepRequestedSnapshot: true })
-  const snapshot = tomorrow ? forecast.weather : weather
+  const forecast = useLocationWeather(targetDate, { autoLoad: Boolean(turn.weatherDate) || (tomorrow && !turn.selection && !turn.editing), keepRequestedSnapshot: true })
+  const snapshot = turn.weatherDate || tomorrow ? forecast.weather : weather
   const conditions = snapshot?.date === targetDate ? snapshot : null
   const request = turn.request && tomorrow && conditions && !turn.selection
     ? applyForecastSeason(turn.request, conditions.recommendedSeason, items)
@@ -116,20 +129,19 @@ function Conversation({ text, onMessage, date, viewerId, weather, hasScheduledOu
   )
   if (!request) return (
     <section className="flex h-full flex-col gap-3">
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
-        <RequestBubble message={turn.message} />
-        {turn.weatherDate && <WeatherReply key={turn.weatherDate} date={turn.weatherDate} selection={previous} />}
-        {turn.note && <p className="rounded-2xl rounded-tl bg-canvas p-4 text-sm" role="status">{turn.note}</p>}
+      <ConversationThread message={turn.message} history={turn.history} turnId={turn.id}>
+        {turn.weatherDate && <WeatherReply forecast={forecast} key={turn.weatherDate} date={turn.weatherDate} selection={previous} />}
+        {turn.note && <p className="mt-3 whitespace-pre-line rounded-2xl rounded-tl bg-canvas p-4 text-sm leading-relaxed" role="status">{turn.note}</p>}
         {turn.suggestions?.map(item => <button type="button" key={item.id} className="mr-2 min-h-11 rounded-xl border border-line px-3 text-sm"
           onClick={() => send(item.name + ' 중심으로 추천해 줘', undefined, item.id)}>{item.name}</button>)}
         <button type="button" className="block min-h-11 text-sm font-bold text-accent" onClick={back}>{previous ? '이전 코디 보기' : '메시지 수정'}</button>
-      </div>
+      </ConversationThread>
       <ConversationComposer onSend={send} />
     </section>
   )
   if (tomorrow && week.isError) return <button className="min-h-11" onClick={() => void week.refetch()}>내일 일정 다시 불러오기</button>
   if (tomorrow && (!week.data || (!turn.selection && !conditions && !forecast.errorMessage))) {
-    return <ConversationReply message={turn.message} status="내일 일정과 예보를 확인하고 있어요" />
+    return <ConversationReply leadIn={request.leadIn} history={turn.history} turnId={turn.id} message={turn.message} status="내일 일정과 예보를 확인하고 있어요" />
   }
   const choose = (id: string) => {
     const group = request.candidates.find(list => list.some(item => item.id === id))
@@ -144,7 +156,7 @@ function Conversation({ text, onMessage, date, viewerId, weather, hasScheduledOu
     includeAlternatives season={request.season} colorScheme={request.scheme}
     weather={conditions?.date === targetDate && conditions.recommendedSeason === request.season ? conditions : null}
     onCancelCredit={back} onApplied={onApplied} onOpenLookbook={onOpenLookbook} onOpenCloset={onOpenCloset}
-    conversation={{ tomorrow, forecast: conditions?.recommendedSeason === request.season ? conditions : null, message: turn.message, request, selection: turn.selection, previous, note: turn.note, onSend: send, onPick: choose,
+    conversation={{ history: turn.history, leadIn: request.leadIn, turnId: turn.id, tomorrow, forecast: conditions?.recommendedSeason === request.season ? conditions : null, message: turn.message, request, selection: turn.selection, previous, note: turn.note, onSend: send, onPick: choose,
       onEdit: () => setTurn({ ...turn, editing: true }),
       onUnpin: selection => {
         const reset = { ...request, pinned: [], filters: { ...request.filters, requiredItemIds: request.filters.requiredItemIds.filter(id => !request.pinned.includes(id)) } }

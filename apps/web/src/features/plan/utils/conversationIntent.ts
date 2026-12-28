@@ -109,7 +109,7 @@ function readGarments(text: string, items: WardrobeItem[]) {
   return { rest, garments, excludedItemIds: [...excluded] }
 }
 
-/** 대화 원문은 기기에서만 해석한다. 날짜·추천 보류와 실제 조합 가능 여부는 추천 단계에서 확인한다. */
+/** 승인 전에는 기기에서 명시 조건과 무료로 처리할 동작을 찾는다. 날짜·추천 보류와 실제 조합 가능 여부는 추천 단계에서 확인한다. */
 export function parseConversationIntent(text: string, items: WardrobeItem[]): ConversationIntent {
   const { rest, garments, excludedItemIds } = readGarments(compact(text).replace(/블랙[앤&]화이트/g, '무채색'), items)
   const intent: ConversationIntent = { action: 'unknown', garments, excludedItemIds }
@@ -117,7 +117,7 @@ export function parseConversationIntent(text: string, items: WardrobeItem[]): Co
   else if (rest.includes('오늘')) intent.day = 'today'
 
   const number = rest.match(/(?:첫|두|세)(?:번째|째)|[1-9]번|코디[1-9](?![0-9]|가지|개)/)?.[0]
-  if (number || /복원|되돌|돌려줘|돌아가|아까|이전|원래대로|처음걸/.test(rest)) {
+  if (number || /복원|되돌|돌려줘|돌아가|(?:아까|이전)(?:걸|거|코디)?(?:으로|로|보여|다시|가나아|이좋|$)|원래대로|처음걸/.test(rest)) {
     intent.action = 'restore'
     if (number) {
       const ordinal = ['첫', '두', '세'].indexOf(number[0])

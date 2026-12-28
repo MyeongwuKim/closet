@@ -179,3 +179,43 @@ test('같은 색 의류가 많아도 중복 없이 최대 200개만 전달한다
   assert.equal(plan.request.filters.preferredColorItemIds?.length, 200)
   assert.equal(new Set(plan.request.filters.preferredColorItemIds).size, 200)
 })
+
+test('옷이나 색을 명시하지 않은 상황과 앞선 코디에 대한 의견도 새 요청으로 준비한다', () => {
+  const first = planConversation('첫 소개팅인데 너무 꾸민 티는 안 났으면 좋겠어', wardrobe, date)
+  assert.equal(first.kind, 'request')
+  assert.equal(first.request.message, '첫 소개팅인데 너무 꾸민 티는 안 났으면 좋겠어')
+  assert.deepEqual(first.request.filters.requiredItemIds, [])
+  const next = planConversation('아까보다 덜 딱딱했으면 좋겠어', wardrobe, date, null, selection())
+  assert.equal(next.kind, 'request')
+  assert.deepEqual(next.request.anchors, [coat.id])
+})
+
+test('이미 받은 코디의 이유는 추가 추천 없이 선택 중인 코디에서 꺼낸다', () => {
+  const last = selection()
+  last.index = 1
+  last.choices[1].summary = '셔츠의 밝은 색이 코트와 대비돼요.'
+  last.choices[1].reasons = ['바지 밑단을 한 번 접어 보세요.']
+  const plan = planConversation('왜 이 조합이야?', wardrobe, date, null, last)
+  assert.equal(plan.kind, 'notice')
+  assert.match(plan.note, /셔츠의 밝은 색/)
+  assert.match(plan.note, /바지 밑단/)
+})
+
+test('확인 중에 취향을 덧붙이면 먼저 고른 옷과 상황을 함께 반영한다', () => {
+  const first = planConversation('첫 소개팅에 검정 아우터', wardrobe, date, null, undefined, parka.id)
+  assert.equal(first.kind, 'request')
+  const more = planConversation('너무 꾸민 티 안 나게', wardrobe, date, null, undefined, parka.id, first.request)
+  assert.equal(more.kind, 'request')
+  assert.deepEqual(more.request.leadIn, ['첫 소개팅에 검정 아우터'])
+  assert.deepEqual(more.request.filters.requiredItemIds, [parka.id])
+})
+
+test('앞선 코디를 그대로 입겠다는 요청에만 직전 옷들을 모두 고정한다', () => {
+  const last = selection()
+  const plan = planConversation('그대로 입고 저녁에 공연도 보러 갈 거야', wardrobe, date, null, last)
+  assert.equal(plan.kind, 'request')
+  assert.deepEqual(plan.request.filters.requiredItemIds, [coat.id, knit.id, pants.id])
+  assert.deepEqual(plan.request.anchors, [coat.id])
+  assert.equal(planConversation('이 코디는 왜 추천했어?', wardrobe, date, null, last).kind, 'notice')
+  assert.equal(planConversation('왜 이렇게 어두워? 더 밝게 해 줘', wardrobe, date, null, last).kind, 'request')
+})

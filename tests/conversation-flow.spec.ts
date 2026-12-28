@@ -63,7 +63,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     expect(requests).toEqual([expect.objectContaining({
       colorScheme: 'achromatic', strictColorScheme: true, requiredItemIds: [coat.id], includeAlternatives: true,
     })])
-    expect(JSON.stringify(requests)).not.toContain('검은색')
+    expect(requests[0].conversation).toEqual([message])
+    expect(requests[0].previousItemIds).toBeUndefined()
     await snap('result')
     await button('바지만 바꿔 줘').click()
     await expect(button('코디 2')).toHaveAttribute('aria-pressed', 'true')
@@ -96,7 +97,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     expect(requests).toHaveLength(2)
     expect(requests[1]).toMatchObject({ colorScheme: 'achromatic', excludedItemIds: [coat.id] })
     expect(requests[1].requiredItemIds).toEqual(expect.arrayContaining([top.id, pants.id, parka.id]))
-    expect(JSON.stringify(requests)).not.toContain('패딩')
+    expect(requests[1].conversation).toEqual(['바지만 바꿔 줘', '이전 코디로 복원', '니트랑 바지는 유지해 줘', '코트 말고 패딩으로 바꿔 줘'])
+    expect(requests[1].previousItemIds).toEqual([top.id, pants.id, coat.id])
+    expect(JSON.stringify(requests)).not.toContain('좀 더 밝게')
   })
 }
 
@@ -150,4 +153,65 @@ test('옷을 지정하지 않아도 대화 안에서 검정색과 남성적인 �
     mood: 'masculine', requiredItemIds: [], preferredColorItemIds: expect.arrayContaining([coat.id, pants.id]),
   })])
   await page.screenshot({ path: testInfo.outputPath('styled.png') })
+})
+
+test('자유로운 상황 요청과 같은 조건의 후속 의견을 구분하고 이전 답변은 스크롤로 다시 읽는다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // 실행 날짜에 관계없이 처음 받은 코디를 그대로 입을 수 있는 옷장이다.
+  mockApi.wardrobeItems = mockApi.wardrobeItems.map(item => ({ ...item, seasons: ['spring', 'summer', 'autumn', 'winter'] }))
+  const first = '첫 소개팅인데 너무 꾸민 티는 안 났으면 좋겠어'
+  const followup = '그대로 입고 저녁에 공연도 보러 갈 거야'
+  const replies = ['첫 만남이라면 셔츠 소매를 한 번 접어 보세요. 조금 더 편안한 인상을 줘요.', '공연까지 본다면 셔츠를 바지 밖으로 빼서 앉을 때도 편하게 입어 보세요.']
+  const requests: { conversation: string[]; previousItemIds?: string[] }[] = []
+  await page.route('**/graphql', async route => {
+    const { query, variables } = route.request().postDataJSON()
+    if (!query.includes('query TodayOutfitRecommendation')) return route.fallback()
+    requests.push(variables.input)
+    await route.fulfill({ json: { data: { todayOutfitRecommendation: {
+      date: variables.input.date, season: variables.input.season, ready: true, combinationCount: 1,
+      headline: '셔츠와 팬츠', summary: replies[requests.length - 1], items: mockApi.wardrobeItems,
+      reasons: ['셔츠와 팬츠의 밝기가 달라 상하의가 구분돼요.'], profileSummary: [], style: null,
+      source: 'ai', model: 'fixture', alternatives: [], colorSchemeApplied: false,
+    } } } })
+  })
+  await page.goto('/#/plan')
+  await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+  const send = async (message: string) => {
+    const field = sheet.getByRole('textbox', { name: '코디 요청' })
+    await field.fill(message)
+    await field.press('Enter')
+  }
+  const approve = sheet.getByRole('button', { name: '추천받기', exact: true })
+  await send('안녕')
+  await expect(sheet.getByText(/오늘 어디 가세요/)).toBeVisible()
+  await send(first)
+  await expect(approve).toBeVisible()
+  const detail = '낮에는 공원도 걸을 거야'
+  await send(detail)
+  await expect(sheet.getByText('함께 반영할 요청 · ' + first)).toBeVisible()
+  await expect(approve).toBeVisible()
+  expect(requests).toHaveLength(0)
+  await approve.click()
+  await expect(sheet.getByText(replies[0], { exact: true })).toBeVisible()
+  await send(followup)
+  await expect(approve).toBeVisible()
+  expect(requests).toHaveLength(1)
+  await approve.click()
+  await expect(sheet.getByText(replies[1], { exact: true })).toBeInViewport()
+  expect(requests[0].conversation).toEqual([first, detail])
+  expect(requests[1].conversation).toEqual([first, detail, followup])
+  expect(requests[1]).toMatchObject({ requiredItemIds: mockApi.wardrobeItems.map(item => item.id) })
+  await expect(sheet.getByText('안녕', { exact: true })).toHaveCount(1)
+  expect(requests[1].previousItemIds).toEqual(mockApi.wardrobeItems.map(item => item.id))
+  await page.screenshot({ path: testInfo.outputPath('answer.png'), animations: 'disabled' })
+  const prior = sheet.getByText(first, { exact: true })
+  await prior.scrollIntoViewIfNeeded()
+  await expect(prior).toBeInViewport()
+  await page.screenshot({ path: testInfo.outputPath('thread.png'), animations: 'disabled' })
+  await send('왜 이 조합이야?')
+  await expect(sheet.getByText(/셔츠와 팬츠의 밝기/)).toBeInViewport()
+  await expect(approve).toHaveCount(0)
+  expect(requests).toHaveLength(2)
 })

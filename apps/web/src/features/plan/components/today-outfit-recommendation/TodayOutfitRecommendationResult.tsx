@@ -150,6 +150,13 @@ export function TodayOutfitRecommendationResult({
     actions,
   } = useTodayOutfitRecommendationResult({
     filters: conversation?.request.filters,
+    chat: conversation && !replay ? {
+      conversation: [
+        ...(conversation.history ?? []).filter(entry => 'choices' in entry).slice(-3).flatMap(({ request }) => [...(request.leadIn ?? []), request.message]),
+        ...(conversation.request.leadIn ?? []), conversation.message,
+      ].slice(-4),
+      previousItemIds: conversation.previous?.choices[conversation.previous.index].items.map(item => item.id),
+    } : undefined,
     confirmInline: conversation ? confirm : undefined,
     replay,
     initialChoice: conversation?.selection?.index,
@@ -173,7 +180,7 @@ export function TodayOutfitRecommendationResult({
     return <ConversationConfirmation turn={conversation} approval={approval} items={recommendationQuery.wardrobeItems} />
   }
   if (conversation && recommendationQuery.isLoading) {
-    return <ConversationReply message={conversation.message} status={accepted ? '코디를 고르고 있어요' : '옷장을 확인하고 있어요'} />
+    return <ConversationReply leadIn={conversation.leadIn} history={conversation.history} turnId={conversation.turnId} message={conversation.message} status={accepted ? '코디를 고르고 있어요' : '옷장을 확인하고 있어요'} />
   }
   if (recommendationQuery.isLoading && awaitingCredit) return null
   if (recommendationQuery.isLoading) {
@@ -209,7 +216,7 @@ export function TodayOutfitRecommendationResult({
         </AiCreditActionButton>}
       </section>
     )
-    return conversation ? <ConversationReply message={conversation.message} onSend={conversation.onSend}>{failure}</ConversationReply> : failure
+    return conversation ? <ConversationReply leadIn={conversation.leadIn} history={conversation.history} turnId={conversation.turnId} message={conversation.message} onSend={conversation.onSend}>{failure}</ConversationReply> : failure
   }
 
   if (!recommendation.ready) {
@@ -249,7 +256,7 @@ export function TodayOutfitRecommendationResult({
         )}
       </section>
     )
-    return conversation ? <ConversationReply message={conversation.message} onSend={conversation.onSend}>{unavailable}</ConversationReply> : unavailable
+    return conversation ? <ConversationReply leadIn={conversation.leadIn} history={conversation.history} turnId={conversation.turnId} message={conversation.message} onSend={conversation.onSend}>{unavailable}</ConversationReply> : unavailable
   }
 
   const look = { items: recommendation.items, name: formatRecommendationHeadline(recommendation.headline), season, style: recommendation.style }
