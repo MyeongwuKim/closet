@@ -1786,3 +1786,76 @@ test('데이트 설명은 걷기 권유나 허리선 문구 대신 실제 재킷
   assert.match(result.summary, /재킷/)
   assert.match(result.summary, /슬랙스/)
 })
+
+test('데이트룩 세 벌은 신발과 상하의를 분산하고 플리스와 부츠를 함께 제안하지 않는다', async t => {
+  const wardrobe = [
+    ...['레드 니트', '크림 니트', '와플 후디', '옥스퍼드 셔츠'].map(name => createItem(name, 'top', { subcategory: name.split(' ').at(-1)! })),
+    ...['데님', '플리스 팬츠', '치노', '슬랙스'].map(name => createItem(name, 'bottom')),
+    ...['부츠', '스니커즈', '로퍼'].map(name => createItem(name, 'shoes')),
+    createItem('더플코트', 'outer'), createItem('레더 재킷', 'outer'),
+  ]
+  setupWardrobe(t, wardrobe)
+  process.env.OPENAI_API_KEY = 'test-key'
+  const settle = t.mock.method(recommendationCreditRepository, 'settle', async () => true)
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const prompt = JSON.parse(JSON.parse(String(options.body)).input[1].content)
+    assert.ok(prompt.sets.length > 0)
+    for (const set of prompt.sets) {
+      const outfits = set.map((numbers: number[]) => numbers.map(n => prompt.wardrobe[n - 1].이름))
+      assert.equal(outfits.length, 3)
+      assert.equal(new Set(outfits.flat().filter((name: string) => ['부츠', '스니커즈', '로퍼'].includes(name))).size, 3)
+      assert.ok(outfits.some((names: string[]) => names.includes('스니커즈') && names.includes('데님')))
+      assert.ok(!outfits.flat().includes('플리스 팬츠'))
+    }
+    return Response.json({ output_text: JSON.stringify({ setNumber: 1, tips: [
+      '상의 앞자락만 살짝 넣어 보세요.', '상의 소매를 한 번 접어 보세요.', '상의 자락을 빼서 입어 보세요.',
+    ] }) })
+  })
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, occasion: 'date', conversation: ['데이트룩 만들어줘'], includeAlternatives: true,
+    recentShoeItemIds: ['로퍼'],
+  })
+  assert.equal(result.source, 'ai')
+  assert.ok('alternatives' in result && result.alternatives.length === 2)
+  const outcomes = [result, ...result.alternatives]
+  for (const role of ['top', 'bottom', 'shoes']) {
+    assert.equal(new Set(outcomes.map(x => x.items.find(i => i.category === role)?.id)).size, 3)
+  }
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(settle.mock.callCount(), 1)
+})
+
+test('신발 없이도 데이트 코디 세 벌을 고르고 잘못된 설명만 제외한다', async t => {
+  setupWardrobe(t, [
+    createItem('셔츠', 'top'), createItem('니트', 'top'), createItem('후디', 'top'), createItem('치노', 'bottom'),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const settle = t.mock.method(recommendationCreditRepository, 'settle', async () => true)
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ output_text: JSON.stringify({
+    setNumber: 1, tips: ['없는 구두를 신어 보세요.', '상의 앞자락을 넣어 보세요.', '상의 소매를 접어 보세요.'],
+  }) }))
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, occasion: 'date', conversation: ['데이트룩 좀 추천해줘'], includeAlternatives: true,
+  })
+  assert.equal(result.source, 'ai')
+  assert.ok('alternatives' in result && result.alternatives.length === 2)
+  assert.doesNotMatch(result.summary, /구두/)
+  assert.doesNotMatch(settle.mock.calls[0].arguments[3]!, /구두/)
+})
+
+test('옷장에 없는 데이트 묶음 번호는 사용권을 반환하고 모델 결과로 표시하지 않는다', async t => {
+  setupWardrobe(t, [
+    createItem('셔츠', 'top'), createItem('니트', 'top'), createItem('후디', 'top'),
+    createItem('치노', 'bottom'), createItem('운동화', 'shoes'),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const settle = t.mock.method(recommendationCreditRepository, 'settle', async () => true)
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ output_text: JSON.stringify({
+    setNumber: 999, tips: ['상의 앞자락을 넣어 보세요.', '상의 자락을 빼 보세요.', '상의 소매를 접어 보세요.'],
+  }) }))
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, occasion: 'date', conversation: ['데이트룩 만들어줘'], includeAlternatives: true,
+  })
+  assert.equal(result.source, 'fallback')
+  assert.equal(settle.mock.calls[0].arguments[3], null)
+})

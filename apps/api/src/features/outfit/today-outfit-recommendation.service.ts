@@ -1,7 +1,8 @@
 import { pickStylingAttributes } from '../classification/fashionStyling.js'
 import { chatStyle } from './outfit-chat-style.js'
 import { basePair, chatExamples, chatLooksSchema, chatPoolKey, validateChatLooks, type OutfitSelection } from './outfit-chat-selection.js'
-import { conversationScopeInstructions, outfitConversationInstructions, readOutfitConversation } from './outfit-conversation.js'
+import { dateSets, dateSetSchema, isOpenDateRequest } from './outfit-date-sets.js'
+import { dateSetInstructions, isOutfitTip, conversationScopeInstructions, outfitConversationInstructions, readOutfitConversation } from './outfit-conversation.js'
 import { withRecommendationCredit } from '../preview-credits/recommendation-credit.service.js'
 import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
 import { isRecommendationText } from './recommendation-text.js'
@@ -296,6 +297,10 @@ async function requestOpenAiRecommendation(
       요청색상일치: request?.preferredColorItemIds?.includes(item.id),
     })
   }
+  const sets = chat && limit === 3 && !baseItem && !chat.previous.length && request?.occasion === 'date' &&
+    !request.requiredItemIds.length && !request.candidateItemIds && !request.preferredColorItemIds &&
+    !request.comfortPreferred && !request.mood && !request.brightness && isOpenDateRequest(chat.messages)
+    ? dateSets(candidates) : []
   const input = {
     season: seasonLabels[season],
     occasion: request?.occasion,
@@ -308,13 +313,15 @@ async function requestOpenAiRecommendation(
     wardrobe,
     previousItemNumbers: chat?.previous.map(item => itemNumbers.get(item.id)),
     ...(chat && { colorScheme, limit }),
-    candidates: chat ? chatExamples(candidates, itemNumbers, request?.occasion)
-      : candidates.map(({ id, items }) => ({ id, itemNumbers: items.map(item => itemNumbers.get(item.id)) })),
+    ...(sets.length
+      ? { sets: sets.map(set => set.map(({ items }) => items.map(item => itemNumbers.get(item.id)))) }
+      : { candidates: chat ? chatExamples(candidates, itemNumbers, request?.occasion)
+        : candidates.map(({ id, items }) => ({ id, itemNumbers: items.map(item => itemNumbers.get(item.id)) })) }),
   }
 
   // 기존 채팅 화면에서 보낸 후속 발화는 이번 호출 안에서 맥락을 함께 판정한다.
   const needsScope = Boolean(chat && chat.messages.length > 1)
-  const properties = chat ? {
+  const properties = sets.length ? dateSetSchema(sets.length) : chat ? {
     ...(needsScope && { conversationScope: { type: 'string', enum: ['new', 'continue'] } }),
     looks: chatLooksSchema(limit, [...selectable.keys()].map(id => itemNumbers.get(id)!)),
   } : { candidateId: { type: 'string' } }
@@ -341,7 +348,7 @@ async function requestOpenAiRecommendation(
             content: [
               ...(chat ? [] : ['후보 중 데일리 코디로 가장 자연스러운 완성 조합 하나를 골라 candidateId를 반환하세요.']),
               ...(needsScope ? conversationScopeInstructions : []),
-              ...(chat ? outfitConversationInstructions : []),
+              ...(sets.length ? dateSetInstructions : chat ? outfitConversationInstructions : []),
               ...(request?.mood === 'masculine'
                 ? ['매니시한 분위기는 직선적인 실루엣, 테일러링, 워크웨어 디테일을 기준으로 비교하세요. 착용자의 성별은 추정하지 마세요.']
                 : []),
@@ -407,7 +414,27 @@ async function requestOpenAiRecommendation(
       }
       return { model, candidateId: parsed.candidateId }
     }
-    if (Array.isArray(parsed.looks) && !parsed.looks.length) return 'no-match' as const
+    if (sets.length) {
+      const { setNumber, tips } = parsed
+      if (setNumber === 0) {
+        console.info('[outfit-chat]', { returned: 0, accepted: 0 })
+        return 'no-match' as const
+      }
+      if (typeof setNumber !== 'number' || !Number.isInteger(setNumber) || !sets[setNumber - 1] ||
+          !Array.isArray(tips) || tips.length !== 3 || !tips.every(tip => typeof tip === 'string')) {
+        throw new Error('Invalid date selection')
+      }
+      // 옷 선택과 연출 문구를 별도로 검증한다. 부적절한 문구는 저장하지 않고 해당 조합의 서버 설명을 쓴다.
+      const looks = sets[setNumber - 1].map(({ id, items }, index) => ({
+        candidateId: id, tip: isOutfitTip(tips[index], items, chat.messages) ? tips[index] as string : '',
+      }))
+      console.info('[outfit-chat]', { returned: looks.length, accepted: looks.length, rejectedTips: looks.filter(x => !x.tip).length })
+      return { model, candidateId: looks[0].candidateId, looks }
+    }
+    if (Array.isArray(parsed.looks) && !parsed.looks.length) {
+      console.info('[outfit-chat]', { returned: 0, accepted: 0 })
+      return 'no-match' as const
+    }
     const fixed = [...(request?.requiredItemIds ?? []), ...(baseItem ? [baseItem.id] : [])]
     const looks = validateChatLooks(parsed.looks, limit, candidates, itemNumbers, chat.messages, fixed)
     const answer = { model, candidateId: looks[0].candidateId, looks }
@@ -898,7 +925,7 @@ export const todayOutfitRecommendationService = {
         const comfort = request?.comfortPreferred ? describeComfort(outfit.items) : undefined
         const reason = comfort ?? chatStyle(outfit.items)?.reason
         // 옷 나열이나 산책 권유 대신 조합 근거를 쓴다. 구체적인 연출법에는 같은 인상 설명을 반복하지 않는다.
-        if (/걸어\s*보세요|즐겨\s*보세요|매치해,? .*입어 보세요/.test(tip)) {
+        if (!tip || /걸어\s*보세요|즐겨\s*보세요|매치해,? .*입어 보세요/.test(tip)) {
           return { ...choice, summary: reason ?? choice.summary }
         }
         const styling = /접어|걷어|열어|풀어|잠가|넣어|빼서|걸쳐/.test(tip)

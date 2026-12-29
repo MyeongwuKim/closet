@@ -122,23 +122,26 @@ export function validateChatLooks(
   const looks: Look[] = []
   const used = new Set<string>()
   const accepted: Combination[] = []
+  const rejected = { format: 0, numbers: 0, combination: 0, tip: 0, duplicate: 0 }
   for (const choice of value) {
-    if (!choice || typeof choice !== 'object' || Object.keys(choice).length !== 2) continue
+    if (!choice || typeof choice !== 'object' || Object.keys(choice).length !== 2) { rejected.format++; continue }
     const ids = choice.itemNumbers
     if (!Array.isArray(ids) || !ids.length || ids.length > 5 ||
-        !ids.every(Number.isInteger) || new Set(ids).size !== ids.length) continue
+        !ids.every(Number.isInteger) || new Set(ids).size !== ids.length) { rejected.numbers++; continue }
     const outfit = candidates.find(({ items }) =>
       items.length === ids.length && items.every(item => ids.includes(numbers.get(item.id))))
-    if (!outfit || !isOutfitTip(choice.tip, outfit.items, messages)) continue
+    if (!outfit) { rejected.combination++; continue }
+    if (!isOutfitTip(choice.tip, outfit.items, messages)) { rejected.tip++; continue }
     const key = basePair(outfit, fixed)
-    if (used.has(key)) continue
+    if (used.has(key)) { rejected.duplicate++; continue }
     // 좁은 옷장에서는 유일한 대안을 버리지 않는다. 서버가 모델의 답변에 다른 옷을 끼워 넣지도 않는다.
     if (repeatsLook(outfit, accepted, fixed) && candidates.some(candidate =>
-      !used.has(basePair(candidate, fixed)) && !repeatsLook(candidate, accepted, fixed))) continue
+      !used.has(basePair(candidate, fixed)) && !repeatsLook(candidate, accepted, fixed))) { rejected.duplicate++; continue }
     accepted.push(outfit)
     used.add(key)
     looks.push({ candidateId: outfit.id, tip: choice.tip })
   }
+  console.info('[outfit-chat]', { returned: value.length, accepted: looks.length, rejected })
   if (!looks.length) throw new Error('No valid conversation looks')
   return looks
 }

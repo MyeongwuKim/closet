@@ -898,9 +898,15 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
   // 보온 차이가 작은 후보끼리만 순환한다. 맞는 옷이 부족하면 가장 가까운 구성부터 쓴다.
   let preferred = preferWarmthFits(matchingCombinations)
   if (repeats && (repeats.footwearRanks.size || repeats.coreUsage.size)) {
-    const leastUsedRank = preferred.reduce((best, { items }) =>
-      Math.min(best, getOutfitReuseRank(items, repeats)), Number.POSITIVE_INFINITY)
-    preferred = preferred.filter(({ items }) => getOutfitReuseRank(items, repeats) === leastUsedRank)
+    if (chat && request?.occasion === 'date') {
+      // 같은 핵심 착장은 이미 제외했다. 최근 사용 순위가 한 단계 다르다는 이유로 다른 신발까지 모두 빼지 않는다.
+      const ranks = new Map(preferred.map(option => [option, getOutfitReuseRank(option.items, repeats)]))
+      preferred = [...preferred].sort((a, b) => ranks.get(a)! - ranks.get(b)!)
+    } else {
+      const leastUsedRank = preferred.reduce((best, { items }) =>
+        Math.min(best, getOutfitReuseRank(items, repeats)), Number.POSITIVE_INFINITY)
+      preferred = preferred.filter(({ items }) => getOutfitReuseRank(items, repeats) === leastUsedRank)
+    }
   }
   if (chat) {
     return limitChatWardrobe(preferred, chatItemBudget(pinned.size, request), candidateMatches)
