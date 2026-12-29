@@ -46,6 +46,10 @@ export function RecommendationExplanationDialog({
 }: RecommendationExplanationDialogProps) {
   const isColorSchemeFallback =
     colorScheme !== 'auto' && !colorSchemeApplied
+  // 개인 체감은 추천 기준으로 별도 표시하고 배색 대체 사유는 아래 안내에서 한 번만 보여 준다.
+  const thermal = reasons.find(reason => reason.startsWith('비슷한 평균 기온에서 남긴 체감 기록을 참고해'))
+  const points = reasons.filter(reason => reason !== thermal && !summary.includes(reason) &&
+    reason !== '선택한 색감 조건을 충족하지 못해 기본 조합을 골랐어요.')
   const recommendationLabel = style
     ? getOutfitStyleLabel(style)
     : isColorSchemeFallback
@@ -145,11 +149,12 @@ export function RecommendationExplanationDialog({
             </div>
           )}
 
-          {reasons.length > 0 && (
+          {thermal && <p className="mt-3 text-xs leading-5 text-muted">{thermal}</p>}
+          {points.length > 0 && (
             <div className="mt-5 border-t border-line pt-4">
               <h3 className="text-sm font-semibold">조합 포인트</h3>
               <ol className="mt-3 space-y-3">
-                {reasons.map((reason, index) => (
+                {points.map((reason, index) => (
                   <li
                     className="flex items-start gap-2.5 text-sm leading-6 text-ink"
                     key={`${reason}-${index}`}

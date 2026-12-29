@@ -117,8 +117,6 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
       }}>
         <div key={index} className="outfit-chat-card mt-2 rounded-2xl border border-line px-3 pt-3 [@media(max-height:610px)]:mt-1 [@media(max-height:610px)]:pt-1.5">
           <h2 aria-live="polite" className="text-[15px] font-bold break-keep wrap-anywhere">{formatRecommendationHeadline(selection.headline)}</h2>
-          <p className="mt-1 text-xs text-muted [@media(max-height:610px)]:sr-only">{selection.items.every(item => lockedItem(item.id))
-            ? '요청에 맞춰 모든 옷을 고정했어요.' : '옷 사진을 누르면 한 벌씩 무료로 바꿀 수 있어요.'}</p>
           <div ref={photos} className="mt-3 flex gap-1.5 [@media(max-height:610px)]:mt-1.5" role="group" aria-label="옷별 교체">
             {selection.items.map(item => {
               const locked = lockedItem(item.id)
@@ -155,7 +153,7 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
           {previous && <button type="button" className="min-h-11" onClick={() => turn.onSend('이전 코디로 복원', active)}>이전 코디</button>}
           {request.pinned.length > 0 && <button type="button" className="min-h-11" onClick={() => turn.onUnpin(active)}>고정 풀기</button>}
         </div>}
-        {changes.length > 0 && <div className="flex flex-wrap gap-1.5 pb-1" role="group" aria-label="한 벌만 무료로 바꾸기">
+        {changes.length > 0 && <div className="flex flex-wrap gap-1.5 pb-1" role="group" aria-label="한 벌 바꾸기">
           {changes.map(({ label, targetItemId, item, replacement }) => (
             <button type="button" key={targetItemId} disabled={disabled} title={item.name}
               onClick={() => changeChoice(replaceConversationItem(selection, targetItemId, item, replacement))}

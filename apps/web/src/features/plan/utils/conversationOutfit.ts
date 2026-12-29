@@ -239,7 +239,7 @@ export function planConversation(
     (action === 'replace' || !garments.some(g => g.itemIds.includes(item.id))))) return notice('고정한 옷이에요. 고정을 풀고 다시 요청해 주세요.')
   if (last && targetDate === last.request.date && replace.length === 1 && garments.length === 1 && !changedStyle) {
     const index = alternativeIndex(last, replace, garments[0].itemIds)
-    if (index >= 0 && last.choices[index].items.every(item => byId.has(item.id) && !excludedItemIds.includes(item.id))) return { kind: 'choice', index, note: '기존 추천에서 바꿨어요. 사용권은 그대로예요.' }
+    if (index >= 0 && last.choices[index].items.every(item => byId.has(item.id) && !excludedItemIds.includes(item.id))) return { kind: 'choice', index, note: '기존 추천에서 바꿨어요.' }
   }
   const scheme = intent.colorScheme ?? previous?.scheme ?? 'auto'
   const mood = intent.mood === null ? undefined : intent.mood ?? previous?.filters.mood

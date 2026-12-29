@@ -16,7 +16,9 @@ export function cleanRecommendationText(value: string): string {
 /** 이전 서버와 저장 기록의 기본 추천 문구를 현재 화면 문구로 바꾼다. */
 function formatRecommendationCopy(value: string, hasWeather = false): string {
   const text = cleanRecommendationText(value)
-  // 이전 서버의 질감 문구는 실제 조합을 설명하지 않는다. 사용자의 저장 기록은 그대로 둔다.
+  // 저장된 문장 중 이전 서버가 일괄로 붙인 질감·외출 안내만 뺀다. 개인 체감 기록은 보존한다.
+  if (/^체감온도가 -?\d+(?:\.\d+)?°C라 (?:외출할 땐 .+까지 챙겨 입으세요|밖에서는 .+ 위에 .+까지 겹쳐 입어 보세요)\.$/u.test(text)) return ''
+  if (/^체감 -?\d+(?:\.\d+)?°C(?:라 겉옷을 더해 보온을 챙겼어요|에 맞춰 .+ 위에 겉옷을 겹쳐 입는 구성이에요)\.$/u.test(text)) return ''
   if (/^단색 옷과 함께 입으면 .+에 있는 .+이 더 또렷하게 보여요\.$/u.test(text)) return ''
   return text
     .replace(/^(봄|여름|가을|겨울)에 입을 기본 구성을 골랐어요\./u, (_, season: string) =>

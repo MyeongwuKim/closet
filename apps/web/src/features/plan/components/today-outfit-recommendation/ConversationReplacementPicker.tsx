@@ -71,7 +71,6 @@ export function ConversationReplacementPicker({ context, wardrobe, choice, reque
       <header className="flex min-h-14 shrink-0 items-center gap-1 border-b border-line">
         <button type="button" aria-label="교체 취소" onClick={onClose} className="-ml-2 grid size-11 place-items-center"><ChevronLeft size={20} /></button>
         <h2 className="text-base font-bold">{label} 바꾸기</h2>
-        <span className="ml-auto text-xs font-semibold text-accent">사용권 차감 없음</span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-3">
         <div className="flex gap-1.5" role="group" aria-label="교체 미리보기">
@@ -89,7 +88,7 @@ export function ConversationReplacementPicker({ context, wardrobe, choice, reque
           : query.isError ? <div role="alert" className="mt-3 text-sm">교체할 옷을 불러오지 못했어요.
             <button type="button" className="min-h-11 px-2 font-bold text-accent" onClick={() => void query.refetch()}>다시 시도</button>
           </div>
-          : !candidates.length ? <p role="status" className="mt-3 text-sm">지금 조건에 맞는 다른 옷이 없어요. 원래 코디를 유지할게요.</p>
+          : !candidates.length ? <p role="status" className="mt-3 text-sm">지금 조건에 맞는 다른 옷이 없어요.</p>
           : <>
             {tags.length > 0 && <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="교체 조건">
               {['전체', ...tags].map(tag => <button key={tag} type="button" aria-pressed={filter === tag}

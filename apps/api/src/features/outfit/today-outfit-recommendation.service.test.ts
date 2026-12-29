@@ -479,7 +479,8 @@ test('겸용 옷도 현재 역할 한 곳만 바꾸며 한파·기온·개인 �
   const cold = await swap(userId, { ...input, weather }, current, 'dual')
   assert.deepEqual(cold.map(c => c.itemId), ['warm'])
   assert.equal(cold[0].warmer, true)
-  assert.ok(cold[0].reasons.some(reason => reason.includes('-11°C')))
+  assert.ok(cold[0].reasons.some(reason => reason.includes('니트') && reason.includes('pants')))
+  assert.doesNotMatch(cold[0].reasons.join(' '), /°C|겹쳐 입어|챙겨 입으세요/)
   assert.deepEqual(await swap(userId, { ...input, weather }, ['knit', 'pants', 'warm'], 'warm'), [])
   assert.deepEqual(await swap(userId, { ...input, weather: { ...weather, apparentTemperatureC: 24 } }, current, 'dual'), [])
   await assert.rejects(swap(userId, { ...input, weather: { ...weather, date: '2026-08-29' } }, current, 'dual'), { code: 'INVALID_WEATHER_SNAPSHOT' })
@@ -939,11 +940,11 @@ test('코듀로이 하의에 체크 셔츠를 입으면 단색 겉옷만 보고 
   assert.doesNotMatch([result.summary, ...result.reasons].join(' '), /코듀로이|단색 상의/)
 })
 
-test('추운 날에는 실제 기온과 체감온도를 구분하고 선택한 겉옷을 알려 준다', async (t) => {
+test('추운 날에도 기온은 예보에 남기고 조합 포인트에는 겉옷과 하의의 배색을 설명한다', async (t) => {
   setupWardrobe(t, [
-    createItem('니트', 'top', { seasons: ['winter'] }),
-    createItem('바지', 'bottom', { seasons: ['winter'] }),
-    createItem('더플코트', 'outer', { seasons: ['winter'] }),
+    createItem('니트', 'top', { seasons: ['winter'], colorHex: '#EFEFEF' }),
+    createItem('바지', 'bottom', { seasons: ['winter'], colorHex: '#363636' }),
+    createItem('더플코트', 'outer', { seasons: ['winter'], colorHex: '#383838' }),
   ])
   const result = await todayOutfitRecommendationService.recommend(userId, {
     ...input, season: 'winter',
@@ -954,8 +955,42 @@ test('추운 날에는 실제 기온과 체감온도를 구분하고 선택한 �
     },
   })
   assert.ok(result.items.some(item => item.id === '더플코트'))
-  assert.ok(result.reasons.some(reason => /체감온도.*8°C.*더플코트/.test(reason)))
+  assert.equal(result.weather?.temperatureC, 10)
+  assert.equal(result.weather?.apparentTemperatureC, 8)
+  assert.ok(result.reasons.some(reason => /더플코트.*하의.*차분/.test(reason)))
+  assert.doesNotMatch(result.reasons.join(' '), /체감|외출|챙겨|겹쳐 입어|°C/)
 })
+
+for (const [name, subcategory, effect] of [
+  ['스에웨 A2 레더자켓', '재킷', /레더 재킷.*슬랙스/],
+  ['미드 구스 다운 후디드 자켓', '패딩', /패딩.*슬랙스/],
+] as const) {
+  test(`체감 7.3도 데이트룩에서 ${name}의 상품명이나 날씨 안내 대신 다른 옷과 어울리는 이유를 보여 준다`, async t => {
+    setupWardrobe(t, [
+      createItem('니트', 'top', { subcategory: '니트', colorHex: '#E4E4E4' }),
+      createItem('슬랙스', 'bottom', { subcategory: '슬랙스', colorHex: '#555555' }),
+      createItem('outer', 'outer', { name, subcategory }),
+    ])
+    process.env.OPENAI_API_KEY = 'test-key'
+    t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+      const prompt = JSON.parse(JSON.parse(String(options.body)).input[1].content)
+      const tip = '니트가 주는 부드러운 느낌을 살려 편안한 데이트룩으로 골랐어요.'
+      return Response.json({ output_text: JSON.stringify({ looks: [{ itemNumbers: prompt.candidates[0].itemNumbers, tip }] }) })
+    })
+    const result = await todayOutfitRecommendationService.recommend(userId, {
+      ...input, occasion: 'date', conversation: ['데이트룩 만들어줘'], baseItemId: 'outer',
+      weather: {
+        date: input.date, temperatureC: 11, minTemperatureC: 5, maxTemperatureC: 13, apparentTemperatureC: 7.3,
+        precipitationProbability: 0, weatherCode: 0, summary: '맑음', recommendedSeason: 'autumn',
+        source: 'open-meteo', attribution: 'Open-Meteo', attributionUrl: 'https://open-meteo.com/',
+      },
+    })
+    assert.equal(result.source, 'ai')
+    assert.match(result.reasons.join(' '), effect)
+    assert.doesNotMatch(result.reasons.join(' '), /체감|외출|겹쳐 입어|챙겨|7\.3|구스 다운|스에웨/)
+    assert.ok(result.reasons.every(reason => !result.summary.includes(reason)))
+  })
+}
 
 test('패턴과 단색은 무늬를 살리는 이유를 설명하고 확인되지 않은 색과 핏은 단정하지 않는다', async (t) => {
   setupWardrobe(t, [

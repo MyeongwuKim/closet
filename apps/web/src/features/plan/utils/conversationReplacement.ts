@@ -80,7 +80,7 @@ export function parseConversationReplacement(
   const blocked = new Set([...current, ...request.filters.excludedItemIds, ...excludedItemIds])
   const allowedItemIds = available.filter(item => !blocked.has(item.id) && matchesRole(item, category) &&
     (!kind || kind.has(item.id)) && (!colorMatches || colorMatches.has(item.id))).map(item => item.id)
-  if (!allowedItemIds.length) return { kind: 'notice', note: '지금 조건에 맞는 다른 옷을 찾지 못했어요. 현재 코디를 유지할게요.' }
+  if (!allowedItemIds.length) return { kind: 'notice', note: '지금 조건에 맞는 다른 옷을 찾지 못했어요.' }
   const specific = kind || color || excludedItemIds.length > 0
   if (!specific && request.filters.requiredItemIds.includes(targetItemId)) {
     return { kind: 'notice', note: '처음 요청에서 고른 옷이에요. 대신 입을 옷의 종류나 색을 알려 주세요.' }

@@ -61,7 +61,11 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
         paid++
         const look = { date: variables.input.date, season: variables.input.season, ready: true, headline: '니트와 데님',
           summary: '그레이 니트와 데님으로 차분한 분위기를 내고 브라운 로퍼로 단정함을 더했어요.',
-          items: [top, denim, coat, shoes], style: null, reasons: ['단색 옷과 함께 입으면 하의에 있는 능직의 사선 결이 더 또렷하게 보여요.'],
+          items: [top, denim, coat, shoes], style: null, reasons: [
+            '단색 옷과 함께 입으면 하의에 있는 능직의 사선 결이 더 또렷하게 보여요.',
+            '체감온도가 7.3°C라 외출할 땐 더플코트까지 챙겨 입으세요.',
+            '짙은 더플코트 안에 밝은 그레이 니트를 입으면 얼굴 쪽으로 시선이 가요.',
+          ],
           profileSummary: [], model: 'fixture', source: 'ai', colorSchemeApplied: false }
         return route.fulfill({ json: { data: { todayOutfitRecommendation: { ...look, alternatives: [
           { ...look, items: [shirt, denim, coat, shoes], headline: '셔츠와 데님' },
@@ -96,17 +100,20 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
     await expect(button('추천받기')).toBeVisible()
     expect(suggestions).toHaveLength(0)
     await button('추천받기').click()
-    const choices = sheet.getByRole('group', { name: '한 벌만 무료로 바꾸기' })
+    const choices = sheet.getByRole('group', { name: '한 벌 바꾸기' })
     await expect(choices.getByRole('button')).toHaveCount(3)
     await expect(choices).toBeInViewport({ ratio: 1 })
     await expect(button('오늘 일정에 담기')).toBeInViewport({ ratio: 1 })
     await expect(button('변경사항 직접 입력')).toHaveCount(0)
+    await expect(sheet.getByText(/무료로 바꿀 수 있어요/)).toHaveCount(0)
     await expect(input).toHaveCount(0)
     await expect(button('설명 전체 보기')).toBeInViewport({ ratio: 1 })
     await page.screenshot({ path: testInfo.outputPath('suggestions.png'), animations: 'disabled' })
     await button('설명 전체 보기').click()
     await expect(page.getByRole('heading', { name: '이 조합을 추천한 이유' })).toBeVisible()
-    await expect(page.getByText(/능직의 사선 결/)).toHaveCount(0)
+    await expect(page.getByText(/능직의 사선 결|체감온도가|챙겨 입으세요/)).toHaveCount(0)
+    await expect(page.getByRole('listitem').filter({ hasText: '짙은 더플코트 안에 밝은 그레이 니트' })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('points.png'), animations: 'disabled' })
     await page.keyboard.press('Escape')
     await button('스니커즈로').click()
     await expect(button('스니커즈 바꾸기')).toBeFocused()

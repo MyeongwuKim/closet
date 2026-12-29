@@ -138,17 +138,22 @@ test('이전 추천 문구를 자연스럽게 표시하면서 저장된 문구�
   assert.deepEqual(recommendation.reasons, [oldReason])
 })
 
-test('이전 기록의 기술적인 질감 문구만 숨기고 실제 조합과 보온 근거는 보존한다', () => {
+test('이전 기록의 질감과 외출 안내를 숨기고 실제 조합 포인트와 개인 체감 근거는 보존한다', () => {
   const recommendation = createEntry(0, 'winter', null).recommendation
   const useful = '블랙 코트에 베이지 모카신을 더해 전체가 무거워 보이지 않아요.'
-  const weather = '체감 7.3°C라 겉옷을 더해 보온을 챙겼어요.'
+  const personal = '비슷한 평균 기온에서 남긴 체감 기록을 참고해 보온성을 더 고려했어요.'
   recommendation.reasons = [
     '단색 옷과 함께 입으면 하의에 있는 능직의 사선 결이 더 또렷하게 보여요.',
-    useful, weather,
+    useful, personal,
+    '체감온도가 7.3°C라 외출할 땐 미드 구스 다운 후디드 자켓까지 챙겨 입으세요.',
+    '체감온도가 -1.2°C라 밖에서는 가디건 위에 스에웨 A2 레더자켓까지 겹쳐 입어 보세요.',
+    '체감 7.3°C라 겉옷을 더해 보온을 챙겼어요.',
+    '체감 7.3°C에 맞춰 니트 위에 겉옷을 겹쳐 입는 구성이에요.',
     '단색 옷과 함께 입으면 아우터에 있는 누빔의 입체감이 더 또렷하게 보여요.',
   ]
-  assert.deepEqual(normalizeRecommendationText(recommendation).reasons, [useful, weather])
-  assert.equal(recommendation.reasons.length, 4)
+  assert.deepEqual(normalizeRecommendationText(recommendation).reasons, [useful, personal])
+  assert.equal(recommendation.reasons.length, 8)
+  assert.equal(recommendation.reasons[3], '체감온도가 7.3°C라 외출할 땐 미드 구스 다운 후디드 자켓까지 챙겨 입으세요.')
 })
 
 test('계절과 스타일별 기록을 합쳐 최신 10개만 반환한다', () => {

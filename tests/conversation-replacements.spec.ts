@@ -61,6 +61,7 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
     await button('그레이 니트 바꾸기').click()
     const picker = page.getByRole('dialog', { name: '상의 바꾸기' })
     await expect(button('더 밝게')).toBeVisible()
+    await expect(picker.getByText('사용권 차감 없음')).toHaveCount(0)
     expect((await picker.boundingBox())!.height).toBeCloseTo((await sheet.boundingBox())!.height, 0)
     await expect(button('더 어둡게')).toBeVisible()
     await button('더 밝게').click()

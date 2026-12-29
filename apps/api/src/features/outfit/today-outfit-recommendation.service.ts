@@ -1,5 +1,5 @@
 import { pickStylingAttributes } from '../classification/fashionStyling.js'
-import { chatExplanation, chatPairReason, chatStyle, isWearingAdvice } from './outfit-chat-style.js'
+import { chatCombinationPoint, chatExplanation, chatPairReason, chatStyle, isWearingAdvice } from './outfit-chat-style.js'
 import { basePair, casualOnlyCombinations, chatExamples, chatLayers, preferOccasionCombinations, chatLooksSchema, chatPoolKey, validateChatLooks, type OutfitSelection } from './outfit-chat-selection.js'
 import { prefersCleanStyle, conversationScopeInstructions, outfitConversationInstructions, readOutfitConversation } from './outfit-conversation.js'
 import { withRecommendationCredit } from '../preview-credits/recommendation-credit.service.js'
@@ -548,11 +548,10 @@ function describeComfort(items: WardrobeItemWithImages[]) {
   if (withShoes) return `${withShoes} 편안한 분위기를 냈어요.`
 }
 
-/** 선택한 조합의 연출 의도나 배색 효과를 보여주고, 확인한 핏·질감과 기온에 맞는 겹쳐 입기 방법을 덧붙인다. */
+/** 실제로 함께 고른 옷의 배색·핏·질감이 어울리는 이유를 설명한다. */
 function describeSelectedCombination(
   items: WardrobeItemWithImages[],
   baseItem?: WardrobeItemWithImages,
-  weather?: WeatherSnapshot | null,
   colorScheme: TodayOutfitColorScheme = 'auto',
   comfortPreferred = false,
   hasChatPalette = false,
@@ -566,7 +565,6 @@ function describeSelectedCombination(
   const bottom = items.find((item) => item.category === 'bottom')
   const outer = [...items].reverse().find((item) => item !== top && (hasCategory(item, 'outer') || getFashionAttributes(item).layerRole === 'outer'))
   const inner = top ?? items.find((item) => item.category === 'dress') ?? items[0]!
-  const middle = items.find((item) => item !== outer && item !== inner && (hasCategory(item, 'midlayer') || getFashionAttributes(item).layerRole === 'mid'))
   const lead = baseItem ?? outer ?? inner
   const colors = describeOutfitColors(items.map(item => ({ ...item, name: label(item) })), colorScheme)
   if (colors && !hasChatPalette) reasons.push(colors.reason)
@@ -574,18 +572,12 @@ function describeSelectedCombination(
   const bottomAttributes = bottom && getObservedRecommendationAttributes(bottom)
   if (topAttributes && bottomAttributes) {
     if (topAttributes.silhouette === 'slim' && ['relaxed', 'oversized'].includes(bottomAttributes.silhouette)) {
-      reasons.push('하의가 넉넉해서 상의는 몸에 맞는 핏으로 골랐어요.')
+      reasons.push('몸에 맞는 상의 덕분에 하의의 넉넉한 핏이 더 잘 보여요.')
     } else if (bottomAttributes.silhouette === 'slim' && ['relaxed', 'oversized'].includes(topAttributes.silhouette)) {
-      reasons.push('상의의 넉넉한 핏을 살리려고 하의는 슬림하게 골랐어요.')
+      reasons.push('넉넉한 상의에 슬림한 하의를 맞춰 전체가 부해 보이지 않아요.')
     }
   }
-  if (outer && weather && weather.apparentTemperatureC < 12) {
-    reasons.push(middle
-      ? `체감온도가 ${weather.apparentTemperatureC}°C라 밖에서는 ${label(middle)} 위에 ${label(outer)}까지 겹쳐 입어 보세요.`
-      : `체감온도가 ${weather.apparentTemperatureC}°C라 외출할 땐 ${label(outer)}까지 챙겨 입으세요.`)
-  } else if (colors?.outerReason && !hasChatPalette) {
-    reasons.push(colors.outerReason)
-  }
+  if (colors?.outerReason && !hasChatPalette) reasons.push(colors.outerReason)
   // 순위 계산에서 이름으로 추정한 질감이나 다른 단색 옷을 상하의 조합의 근거로 쓰지 않는다.
   const stored = bottom?.fashionAttributes
   if (top?.colorMode === 'solid' && (!topAttributes || topAttributes.pattern === 'solid') &&
@@ -797,7 +789,7 @@ async function prepareRecommendation(userId: string, input: TodayOutfitRecommend
   const thermalReason = describeThermalContext(thermalContext)
   const describe = (items: WardrobeItemWithImages[], hasChatPalette = false) => {
     const colorSchemeApplied = getColorSchemeFitScore(items, colorScheme) > 0
-    const description = describeSelectedCombination(items, baseItem, weather, colorScheme, request?.comfortPreferred, hasChatPalette)
+    const description = describeSelectedCombination(items, baseItem, colorScheme, request?.comfortPreferred, hasChatPalette)
     if (!colorSchemeApplied) description.reasons.push('선택한 색감 조건을 충족하지 못해 기본 조합을 골랐어요.')
     const headline = colorScheme === 'auto' ? description.headline
       : `${colorSchemeApplied ? colorSchemeLabels[colorScheme] : '기본 추천'} · ${description.headline}`
@@ -1048,7 +1040,13 @@ export const todayOutfitRecommendationService = {
         const explanation = chatExplanation(outfit.items, tip, request, chat.messages.at(-1)!, anchors, usedColors,
           request?.comfortPreferred ? describeComfort(outfit.items) ?? '' : '')
         const choice = describeChoice(outfit, aiModel, Boolean(explanation.palette))
-        return { ...choice, summary: explanation.summary || choice.summary }
+        const summary = explanation.summary || choice.summary
+        const reasons = choice.reasons.filter(reason => !summary.includes(reason))
+        if (reasons.length < 3 && (explanation.palette || !reasons.length)) {
+          const point = chatCombinationPoint(outfit.items, summary)
+          if (point && !reasons.includes(point)) reasons.push(point)
+        }
+        return { ...choice, summary, reasons }
       })
       const [first, ...alternatives] = choices
       const selected = {

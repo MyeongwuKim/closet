@@ -109,7 +109,6 @@ export function RecommendationIntroStep({
         </div>}
         <div className="recommendation-intro__balance mt-auto shrink-0">
           <PreviewCreditSummary kind="recommendation" />
-          <p className="text-center text-xs text-muted">추천받기를 눌러야 사용권이 차감돼요.</p>
         </div>
       </div>
       <ConversationComposer ref={composer} disabled={weather.isPending} initialText={initialText} examples={prompts} onSend={onSend} />
