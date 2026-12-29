@@ -1896,3 +1896,53 @@ test('채팅은 최신 요청의 깔끔함 선호와 고정 번호를 보내고 
     assert.deepEqual(prompt.requiredNumbers, [shirt.number])
   }
 })
+
+test('여섯 후보를 한 번에 받아 색만 다른 니트와 데님 대신 다른 종류를 골라 세 벌만 정산한다', async t => {
+  const tops = ['니트', '니트', '니트', '셔츠', '맨투맨', '후디']
+  const bottoms = ['데님', '데님', '데님', '슬랙스', '치노', '치노']
+  setupWardrobe(t, [
+    ...tops.map((subcategory, i) => createItem('상의' + i, 'top', { subcategory })),
+    ...bottoms.map((subcategory, i) => createItem('하의' + i, 'bottom', { subcategory })),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const settle = t.mock.method(recommendationCreditRepository, 'settle', async () => true)
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const body = JSON.parse(String(options.body))
+    const prompt = JSON.parse(body.input[1].content)
+    const number = (name: string) => prompt.wardrobe.find((x: { 이름: string }) => x.이름 === name).number
+    const looks = tops.map((_, i) => ({
+      itemNumbers: [number('상의' + i), number('하의' + i)],
+      tip: '상의 앞자락을 살짝 넣어 하의와 경계를 잡아 보세요.',
+    }))
+    return Response.json({ output_text: JSON.stringify({ looks }) })
+  })
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, conversation: ['데이트룩 만들어줘'], occasion: 'date', includeAlternatives: true,
+  })
+  assert.equal(fetch.mock.callCount(), 1)
+  const schema = JSON.parse(String(fetch.mock.calls[0].arguments[1]?.body)).text.format.schema.properties.looks
+  assert.equal(schema.minItems, 6)
+  assert.equal(schema.maxItems, 6)
+  assert.equal(result.source, 'ai')
+  assert.ok('alternatives' in result)
+  assert.deepEqual([result, ...result.alternatives].map(x => x.items[0].id), ['상의0', '상의3', '상의4'])
+  assert.equal(settle.mock.callCount(), 1)
+  assert.equal(JSON.parse(settle.mock.calls[0].arguments[3]!).looks.length, 3)
+})
+
+test('여섯 칸에 적합한 조합이 없으면 기본 추천으로 채우지 않고 사용권을 반환한다', async t => {
+  setupWardrobe(t, [
+    ...Array.from({ length: 6 }, (_, i) => createItem('top' + i, 'top')),
+    createItem('bottom', 'bottom'),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const settle = t.mock.method(recommendationCreditRepository, 'settle', async () => true)
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ output_text: JSON.stringify({ looks: Array(6).fill(null) }) }))
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, conversation: ['드레스 코드에 맞게'], includeAlternatives: true,
+  })
+  assert.equal(result.ready, false)
+  assert.equal(result.items.length, 0)
+  assert.equal(settle.mock.calls[0].arguments[3], null)
+})
