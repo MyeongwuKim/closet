@@ -33,13 +33,30 @@ export function basePair({ items }: Combination, fixed: string[] = []) {
 
 /** 보온과 배색을 통과한 예시는 새로운 옷을 많이 포함하는 순으로 압축한다. 모델은 예시 밖의 조합도 만들 수 있다. */
 export function chatExamples(combinations: Combination[], numbers: Map<string, number>) {
-  const seen = new Set<string>()
+  const counts = new Map<string, number>()
   const examples = []
-  for (const { items } of combinations) {
-    if (items.every(item => seen.has(item.id))) continue
-    examples.push({ itemNumbers: items.map(item => numbers.get(item.id)!) })
-    items.forEach(item => seen.add(item.id))
-    if (examples.length === 12) break
+  // 첫 예시는 서버 1위다. 이후 처음 등장하는 옷이 많은 조합을 우선하고 동점이면 반복 횟수를 비교한다.
+  while (examples.length < 12 && counts.size < numbers.size) {
+    let best: Combination | undefined
+    let bestFresh = 0
+    let leastRepeats = Infinity
+    for (const option of combinations) {
+      let fresh = 0
+      let repeats = 0
+      for (const item of option.items) {
+        const count = counts.get(item.id) ?? 0
+        if (!count) fresh += item.category === 'accessory' ? 1 : 2
+        repeats += count
+      }
+      if (!fresh || fresh < bestFresh || (fresh === bestFresh && repeats >= leastRepeats)) continue
+      best = option
+      bestFresh = fresh
+      leastRepeats = repeats
+      if (!examples.length) break
+    }
+    if (!best) break
+    examples.push({ itemNumbers: best.items.map(item => numbers.get(item.id)!) })
+    for (const item of best.items) counts.set(item.id, (counts.get(item.id) ?? 0) + 1)
   }
   return examples
 }
@@ -58,13 +75,24 @@ export function chatLooksSchema(limit: number, numbers: number[]) {
   }
 }
 
+/** 고정하지 않은 옷 세 개가 겹치고 상의나 하의까지 같으면 비슷한 착장으로 본다. */
+function repeatsLook(option: Combination, accepted: Combination[], fixed: string[]) {
+  return accepted.some(other => {
+    const shared = option.items.filter(item =>
+      !fixed.includes(item.id) && other.items.some(x => x.id === item.id))
+    return shared.length >= 3 && shared.some(item =>
+      item.id === option.items[0].id || item.category === 'bottom' || item.additionalCategories?.includes('bottom'))
+  })
+}
+
 /** 모델의 옷 번호를 순서와 무관하게 완성 조합과 대조한다. 통과한 결과가 없으면 정산 전에 실패한다. */
 export function validateChatLooks(
-  value: unknown, limit: number, candidates: Combination[], numbers: Map<string, number>, messages: string[], fixed?: string[],
+  value: unknown, limit: number, candidates: Combination[], numbers: Map<string, number>, messages: string[], fixed: string[] = [],
 ) {
   if (!Array.isArray(value) || !value.length || value.length > limit) throw new Error('Invalid look count')
   const looks: Look[] = []
   const used = new Set<string>()
+  const accepted: Combination[] = []
   for (const choice of value) {
     if (!choice || typeof choice !== 'object' || Object.keys(choice).length !== 2) continue
     const ids = choice.itemNumbers
@@ -75,6 +103,10 @@ export function validateChatLooks(
     if (!outfit || !isOutfitTip(choice.tip, outfit.items, messages)) continue
     const key = basePair(outfit, fixed)
     if (used.has(key)) continue
+    // 좁은 옷장에서는 유일한 대안을 버리지 않는다. 서버가 모델의 답변에 다른 옷을 끼워 넣지도 않는다.
+    if (repeatsLook(outfit, accepted, fixed) && candidates.some(candidate =>
+      !used.has(basePair(candidate, fixed)) && !repeatsLook(candidate, accepted, fixed))) continue
+    accepted.push(outfit)
     used.add(key)
     looks.push({ candidateId: outfit.id, tip: choice.tip })
   }

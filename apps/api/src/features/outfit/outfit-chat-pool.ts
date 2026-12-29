@@ -16,27 +16,28 @@ export function chatItemBudget(fixedCount: number, request?: OutfitRequestPrefer
 /** 고정 옷과 요청에 맞는 옷부터 확보하고 남은 자리에는 다른 디자인·색·핏·보온 단계도 포함한다. */
 export function selectChatRoleItems<T extends StyleRuleItem>(
   sorted: T[], limit: number, pinned: ReadonlySet<string>,
-  priority: (item: T) => boolean, signature: (item: T) => string,
+  priority: (item: T) => boolean, fresh: T[], signature: (item: T) => string,
 ) {
   if (sorted.length <= limit) return sorted
   const fixed = sorted.filter(item => pinned.has(item.id))
   const selected = new Set<T>(fixed)
-  const seen = new Set(fixed.map(signature))
-  const prioritized = sorted.filter(priority)
-  // 검정 코트가 여러 벌이라면 같은 종류의 코트를 반복하기 전에 다른 디자인부터 확보한다.
-  for (const group of [prioritized, sorted]) {
+  function takeDistinct(group: T[], key: (item: T) => string | null) {
+    const seen = new Set([...selected].map(key))
     for (const item of group) {
       if (selected.size >= limit) break
-      const key = signature(item)
-      if (seen.has(key)) continue
+      const value = key(item)
+      if (seen.has(value)) continue
       selected.add(item)
-      seen.add(key)
-    }
-    for (const item of group) {
-      if (selected.size >= limit) break
-      selected.add(item)
+      seen.add(value)
     }
   }
+  // 명시한 옷과 색을 먼저 확보한다. 부츠 색상별 후보가 스니커즈 한 종류를 밀어내지 않게 한다.
+  const prioritized = sorted.filter(priority)
+  takeDistinct(prioritized, signature)
+  takeDistinct(prioritized, item => item.id)
+  takeDistinct(sorted, item => item.subcategory)
+  takeDistinct([...fresh, ...sorted], signature)
+  takeDistinct(sorted, item => item.id)
   return [...selected]
 }
 
@@ -64,12 +65,13 @@ export function limitChatWardrobe<T extends StyleRuleItem>(
       const freshAnchor = option.items.some(item =>
         (candidates ? candidates.has(item.id) : item.category === 'outer') && !selected.has(item.id))
       const freshBottom = option.items.some(item => item.category === 'bottom' && !selected.has(item.id))
-      const diversity = Number(freshTop) * 4 + Number(freshAnchor) * 2 + Number(freshBottom)
+      const freshShoes = option.items.some(item => item.category === 'shoes' && !selected.has(item.id))
+      const diversity = Number(freshTop) * 8 + Number(freshAnchor) * 4 + Number(freshBottom) * 2 + Number(freshShoes)
       if (diversity > bestDiversity) {
         best = option
         bestDiversity = diversity
       }
-      if (i === 0 || diversity === 7) break
+      if (i === 0 || diversity === 15) break
     }
     if (!best) break
     include(best)

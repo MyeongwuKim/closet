@@ -22,7 +22,7 @@ export function readOutfitConversation<T extends StyleRuleItem & { updatedAt: Da
   }
   const messages = conversation.map(line => line.trim())
   previous.sort((a, b) => a.id.localeCompare(b.id))
-  const key = aiInputKey({ version: 4, messages, previous: previous.map(({ id, updatedAt }) => [id, updatedAt]) })
+  const key = aiInputKey({ version: 5, messages, previous: previous.map(({ id, updatedAt }) => [id, updatedAt]) })
   return { messages, previous, key }
 }
 
@@ -40,6 +40,8 @@ export const outfitConversationInstructions = [
   '고정 옷은 전부 포함하고 요청옷후보와 요청색상일치가 있으면 각각 하나 이상 포함하세요. 검정 코트는 코트 자체가 검정이어야 하며 올블랙과 다릅니다. 필수 배색과 날짜의 기온을 지키세요.',
   '상의와 하의 또는 원피스에 겉옷, 중간 옷, 신발 등을 맞추세요. candidates는 서버가 기온과 배색을 확인한 예시입니다. 예시 밖에서도 같은 레이어 구성과 보온, 격식, 배색을 지키며 매치하세요.',
   '각 기준 옷과 이너의 명도 대비, 하의와의 비율, 신발의 격식을 비교하세요. 스타일 태그가 없어도 제외하지 마세요. 첫 코디는 가장 적합하게, 비슷하면 서로 다른 이너와 기준 옷을 우선하세요.',
+  '조건에 맞는 서로 다른 구성이 충분하면 limit벌을 제안하세요. 첫 제안 이후에는 고정하지 않은 하의와 신발도 바꾸고, 같은 아이템 세 개를 반복하지 마세요. 예시는 순위가 아닙니다.',
+  '데이트처럼 목적만 주어지면 단정한 차림과 편안한 차림처럼 다른 분위기를 비교하세요. 요청한 스타일이나 고정한 옷이 있다면 그 조건이 우선입니다.',
   '같은 상의를 다시 쓸 때는 하의를 바꾸세요. 사용자가 상하의를 모두 고정하면 겉옷을 바꿔도 됩니다. 신발만 바꿔 수를 채우지 마세요. 요청을 충족할 수 없거나 코디와 무관하면 looks를 빈 배열로 반환하세요.',
   '최근 요청에서 옷을 입을 목적, 이동과 실내외 일정, 선호와 피하고 싶은 점을 먼저 읽으세요. 구조화된 상황은 단서이고, 최신 발화의 구체적인 취향과 동선이 우선입니다. 사용자가 밝히지 않은 일정이나 취향은 만들지 마세요.',
   'previousItemNumbers는 직전 코디입니다. 그대로 두거나 바꾸려는 부분을 파악해 현재 옷장에서 가장 가까운 조합을 고르세요.',

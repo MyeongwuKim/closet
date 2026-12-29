@@ -407,7 +407,8 @@ async function requestOpenAiRecommendation(
       return { model, candidateId: parsed.candidateId }
     }
     if (Array.isArray(parsed.looks) && !parsed.looks.length) return 'no-match' as const
-    const looks = validateChatLooks(parsed.looks, limit, candidates, itemNumbers, chat.messages, request?.requiredItemIds)
+    const fixed = [...(request?.requiredItemIds ?? []), ...(baseItem ? [baseItem.id] : [])]
+    const looks = validateChatLooks(parsed.looks, limit, candidates, itemNumbers, chat.messages, fixed)
     const answer = { model, candidateId: looks[0].candidateId, looks }
     if (!needsScope) return answer
     const scope = parsed.conversationScope

@@ -536,7 +536,7 @@ function sortPool<T extends StyleRuleItem>(
     : []
   if (chatLimit && colorScheme === 'auto') {
     return selectChatRoleItems(sorted, chatLimit, pinned,
-      item => Boolean(candidateMatches?.has(item.id) || colorMatches?.has(item.id) || freshItems.includes(item)),
+      item => Boolean(candidateMatches?.has(item.id) || colorMatches?.has(item.id)), freshItems,
       item => {
         const { silhouette, warmth, confidence } = getFashionAttributes(item)
         const observed = confidence >= 0.6 ? pickStylingAttributes(item.fashionAttributes) : undefined

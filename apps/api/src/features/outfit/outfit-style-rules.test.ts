@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { chatExamples, validateChatLooks } from './outfit-chat-selection.js'
 import type { ClothingCategory } from '@prisma/client'
 import {
   buildOutfitCombinations,
@@ -858,4 +859,43 @@ test('같은 옷장에서 채팅 조건에 따라 전달하는 고유 의류 수
       { requiredItemIds: [], excludedItemIds: [], strictColorScheme: false, ...filter }, true)
     assert.equal(new Set(looks.flatMap(look => look.items.map(item => item.id))).size, expected)
   }
+})
+
+test('데이트 예시가 같은 데님과 로퍼에 몰려도 다른 하의와 신발을 먼저 보여준다', () => {
+  const tops = Array.from({ length: 13 }, (_, i) => createItem('top' + i, 'top', '니트'))
+  const jeans = createItem('jeans', 'bottom', '데님')
+  const loafers = createItem('loafer', 'shoes', '로퍼')
+  const scarf = createItem('scarf', 'accessory', '머플러')
+  const chinos = createItem('chinos', 'bottom', '치노')
+  const sneakers = createItem('sneakers', 'shoes', '스니커즈')
+  const wardrobe = [...tops, jeans, loafers, scarf, chinos, sneakers]
+  const numbers = new Map(wardrobe.map((item, i) => [item.id, i + 1]))
+  const candidates = [...tops.map(top => [top, jeans, loafers, scarf]), [tops[2], chinos, sneakers]]
+    .map((items, i) => ({ id: String(i), items, score: 1, warmthPenalty: 0 }))
+  const examples = chatExamples(candidates, numbers)
+  assert.ok(examples.length <= 12)
+  assert.deepEqual(examples[1].itemNumbers, [3, 17, 18])
+  const proposed = [0, 1, 13].map(i => ({
+    itemNumbers: candidates[i].items.map(item => numbers.get(item.id)!),
+    tip: '상의 앞자락을 살짝 넣어 보세요.',
+  }))
+  const validate = (fixed: string[]) => validateChatLooks(proposed, 3, candidates, numbers, ['데이트룩'], fixed)
+  assert.deepEqual(validate([]).map(x => x.candidateId), ['0', '13'])
+  assert.equal(validateChatLooks(proposed.slice(0, 2), 3, candidates.slice(0, 2), numbers, ['데이트룩']).length, 2)
+  const fixedShoe = { ...candidates[13], items: [tops[2], chinos, loafers] }
+  assert.equal(validateChatLooks(proposed.slice(0, 2), 3, [...candidates.slice(0, 2), fixedShoe],
+    numbers, ['로퍼 고정'], ['loafer']).length, 2)
+})
+
+test('데이트 신발 후보에서 색이 다른 부츠가 스니커즈 선택지를 밀어내지 않는다', () => {
+  const boots = ['#202020', '#915832', '#777777', '#3f4728', '#462c58', '#102858', '#ddddee']
+    .map((colorHex, i) => createItem('boots' + i, 'shoes', '부츠', { colorHex }))
+  const items = [
+    createItem('t', 'top', '니트'), createItem('b', 'bottom', '데님'),
+    ...boots, createItem('s', 'shoes', '스니커즈', { colorHex: '#be340a', wearCount: 80 }),
+  ]
+  const looks = buildOutfitCombinations(items, 'winter', undefined, undefined, 'auto', undefined,
+    undefined, undefined, { occasion: 'date', strictColorScheme: false, requiredItemIds: [], excludedItemIds: [] }, true)
+  assert.ok(looks.some(look => look.items.some(item => item.id === 's')))
+  assert.ok(looks.some(look => look.items.some(item => item.subcategory === '부츠')))
 })
