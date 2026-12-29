@@ -92,6 +92,21 @@ function getPaletteColorName(color: OklchColor) {
     })[0].name
 }
 
+/** 채팅에 표시할 색 이름과 명도는 같은 단색 표본에서 구한다. 저채도 색은 색상각만으로 단정하지 않는다. */
+export function getChatColor(item: ColorRuleItem) {
+  const color = !isComplex(item) && toOklch(item.colorHex)
+  if (!color) return
+  const { lightness, chroma, hue } = color
+  // 짙은 브라운은 절대 채도가 낮아도 검정과 구별된다. 차콜은 중립색 범위에서만 쓴다.
+  if (chroma > rules.neutralChroma && hue >= 35 && hue < 85 && lightness < 0.6) {
+    return { name: '브라운', lightness }
+  }
+  if (chroma > rules.toneInToneChroma) return { name: getPaletteColorName(color), lightness }
+  const name = lightness < 0.33 ? '블랙' : lightness < rules.darkLightness ? '차콜'
+    : lightness > 0.88 ? '화이트' : '그레이'
+  return { name, lightness }
+}
+
 function colorPairs(colors: OklchColor[]) {
   return colors.flatMap((left, index) => colors.slice(index + 1).map((right) => {
     const hue = hueDistance(left.hue, right.hue)

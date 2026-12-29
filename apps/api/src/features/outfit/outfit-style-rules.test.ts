@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { chatPairReason, concreteChatReason, stylingFocus } from './outfit-chat-style.js'
+import { chatColorReason, chatExplanation, stylingFocus } from './outfit-chat-style.js'
 import { casualOnlyCombinations, chatExamples, preferOccasionCombinations, validateChatLooks } from './outfit-chat-selection.js'
 import type { ClothingCategory } from '@prisma/client'
 import {
@@ -1065,51 +1065,54 @@ test('채팅 설명은 단색의 실제 밝기만 비교하고 패턴, 미확인
     fashionAttributes: { ...createLayerAttributes('mid', 'medium'), silhouette: 'relaxed', confidence: 0.4 },
   })
   const tip = '니트와 슬랙스를 입으면 데이트에 어울리는 단정한 인상을 줘요.'
-  const reason = (item: StyleRuleItem) => concreteChatReason([item, pants, outer], tip, new Set())
-  assert.match(reason(top)!, /밝은 니트/)
-  assert.equal(reason({ ...top, colorHex: null }), undefined)
-  assert.equal(reason({ ...top, colorMode: 'pattern' }), undefined)
-  assert.equal(reason({ ...top, colorMode: null }), undefined)
+  const reason = (item: StyleRuleItem) => chatExplanation([item, pants, outer], tip, undefined, '데이트룩', [], new Set(), '').summary
+  assert.match(reason(top), /밝은 그레이 니트|밝은 화이트 니트/)
+  for (const item of [{ ...top, colorHex: null }, { ...top, colorMode: 'patterned' }, { ...top, colorMode: null }]) {
+    assert.doesNotMatch(reason(item), /니트|여유|앞자락|밝은/)
+  }
 })
 
-test('세 코디에서 이너 대비, 바짓단과 신발, 후드를 꺼내는 이유를 나눠 쓴다', () => {
+test('같은 옷으로 다른 색 관계를 설명하고 연출 지시는 넣지 않는다', () => {
   const top = createItem('top', 'top', '니트', { colorHex: '#E7DDC9' })
   const jeans = createItem('bottom', 'bottom', '데님')
-  const coat = createItem('outer', 'outer', '코트', {
-    fashionAttributes: { ...createLayerAttributes('outer', 'medium'), frontOpeningStyle: 'buttons' },
-  })
-  const shoes = createItem('shoes', 'shoes', '스니커즈', { colorHex: '#F6F6F6' })
+  const coat = createItem('outer', 'outer', '코트')
+  const hood = createItem('hood', 'top', '후드', { colorHex: '#4F78A1' })
   const used = new Set<string>()
-  const tip = '데님과 코트에 스니커즈를 더하면 깔끔한 느낌이에요.'
-  assert.match(concreteChatReason([top, jeans, coat], tip, used)!, /코트 앞/)
-  assert.match(concreteChatReason([top, jeans, coat, shoes], tip, used)!, /데님보다 밝은 스니커즈/)
-  const hood = createItem('hood', 'top', '후드')
-  assert.match(concreteChatReason([hood, jeans, coat], tip, used)!, /후드를 코트 밖/)
+  const first = chatColorReason([top, jeans, coat], [], used)!
+  assert.match(first, /블랙 코트.*크림 니트/)
+  const second = chatColorReason([top, jeans, coat], ['bottom'], used)!
+  assert.match(second, /블랙 데님/)
+  assert.notEqual(first, second)
+  assert.match(chatColorReason([hood, jeans, coat])!, /블루 후드/)
+  assert.doesNotMatch(first + second, /보세요|넣어|꺼내|열어/)
 })
 
-test('한 문장에 조언이 둘이면 먼저 짚은 부분을 구별하고 같은 조언만 반복될 때 대체한다', () => {
+test('연출 요청은 먼저 언급한 부분으로 구별하고 새 추천의 조언은 근거로 대체한다', () => {
   const top = createItem('top', 'top', '니트')
   const jeans = createItem('bottom', 'bottom', '데님')
   const shoes = createItem('shoes', 'shoes', '로퍼', { colorHex: '#F6F6F6' })
-  const used = new Set<string>()
   const tip = '니트 소매 끝을 보이고 데님 밑단은 로퍼 위에 맞춰 주세요.'
   assert.equal(stylingFocus(tip), 'sleeve')
   assert.equal(stylingFocus('후드가 코트 목선 위로 나오게 하고 치노 밑단을 정리해 주세요.'), 'hood')
-  assert.equal(concreteChatReason([top, jeans, shoes], tip, used), undefined)
-  assert.match(concreteChatReason([top, jeans, shoes], '니트 소매를 살짝 걷어 보세요.', used)!, /데님보다 밝은 로퍼/)
+  const answer = (message: string) => chatExplanation([top, jeans, shoes], tip, undefined, message, [], new Set(), '').summary
+  assert.equal(answer('소매는 어떻게 해?'), tip)
+  assert.match(answer('데이트룩'), /화이트 로퍼/)
+  assert.doesNotMatch(answer('데이트룩'), /소매|밑단/)
 })
 
-test('여밈이 확인되지 않거나 중간 옷에 가려진 이너는 앞을 열어 보이라고 하지 않는다', () => {
+test('여밈과 중간 옷에 관계없이 배색만으로 이너를 드러내라고 하지 않는다', () => {
   const top = createItem('top', 'top', '니트', { colorHex: '#E7DDC9' })
   const jeans = createItem('bottom', 'bottom', '데님')
   const mid = createItem('mid', 'midlayer', '가디건')
-  const tip = '데님에 점퍼를 걸치면 차분한 느낌이에요.'
   for (const frontOpeningStyle of ['none', 'halfZip', 'halfButtons', 'unknown', undefined, 'zipper']) {
     const jacket = createItem('outer', 'outer', '점퍼', {
       fashionAttributes: { ...createLayerAttributes('outer', 'medium'), frontOpeningStyle },
     })
-    if (frontOpeningStyle !== 'zipper') assert.equal(concreteChatReason([top, jeans, jacket], tip, new Set()), undefined)
-    assert.equal(concreteChatReason([top, jeans, mid, jacket], tip, new Set()), undefined)
+    for (const items of [[top, jeans, jacket], [top, jeans, mid, jacket]]) {
+      const text = chatColorReason(items)!
+      assert.doesNotMatch(text, /열|여미|꺼내|드러내/)
+      assert.match(text, /점퍼/)
+    }
   }
 })
 
@@ -1132,10 +1135,29 @@ test('데님이 코트와 스니커즈 사이의 밝기일 때만 세 옷의 색
   const denim = createItem('jeans', 'bottom', '데님', { colorHex: '#506675' })
   const coat = createItem('coat', 'outer', '코트', { colorHex: '#1E1E1F' })
   const sneakers = createItem('shoes', 'shoes', '스니커즈', { colorHex: '#F6F6F6' })
-  const reason = (pants: StyleRuleItem) => chatPairReason([top, pants, coat, sneakers], {
-    occasion: 'date', requiredItemIds: [], excludedItemIds: [], strictColorScheme: false,
-  })!
-  assert.match(reason(denim), /짙은 코트.*밝은 스니커즈.*데님/)
-  assert.doesNotMatch(reason({ ...denim, colorMode: 'patterned' }), /밝은|짙은/)
-  assert.doesNotMatch(reason({ ...denim, colorHex: '#111111' }), /밝은|짙은/)
+  const reason = (pants: StyleRuleItem) => chatColorReason([top, pants, coat, sneakers])!
+  assert.match(reason(denim), /블랙 코트.*화이트 스니커즈.*중간 톤의 블루 데님/)
+  assert.doesNotMatch(reason({ ...denim, colorMode: 'patterned' }), /데님|중간 톤/)
+  assert.doesNotMatch(reason({ ...denim, colorHex: '#111111' }), /중간 톤/)
+})
+
+test('색을 묻거나 일부 옷을 유지한 채 새 추천을 요청하면 배색 근거를 빠뜨리지 않는다', () => {
+  const top = createItem('top', 'top', '니트', { colorHex: '#777872' })
+  const bottom = createItem('bottom', 'bottom', '데님')
+  const tip = '니트에 데님을 더해 가볍게 입는 출근룩으로 골랐어요.'
+  for (const message of ['왜 이 색이 어울려?', '데님은 그대로 두고 출근룩 다시 추천', '이 배색은 어때?']) {
+    const { summary } = chatExplanation([top, bottom], tip, undefined, message, [], new Set(), '')
+    assert.match(summary, /그레이 니트/)
+    assert.match(summary, /블랙 데님/)
+  }
+})
+
+test('이너 위에 중간 옷을 입으면 겉옷과 이너가 바로 맞닿는다고 설명하지 않는다', () => {
+  const top = createItem('top', 'top', '티셔츠', { colorHex: '#FFFFFF' })
+  const bottom = createItem('bottom', 'bottom', '데님')
+  const mid = createItem('mid', 'midlayer', '가디건', { colorHex: '#777872' })
+  const coat = createItem('coat', 'outer', '코트')
+  const text = chatColorReason([top, bottom, mid, coat])!
+  assert.match(text, /그레이 가디건/)
+  assert.doesNotMatch(text, /화이트|티셔츠|얼굴/)
 })

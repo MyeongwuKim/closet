@@ -1,4 +1,4 @@
-import { getItemLightness } from './outfit-color-rules.js'
+import { getChatColor, getColorMatchEvidence } from './outfit-color-rules.js'
 import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
 import type { OutfitRequestPreferences, StyleRuleItem } from './outfit-style-rules.js'
 
@@ -62,11 +62,11 @@ const focusPatterns = [
   ['neck', /브이넥|목선|깃|칼라|카라|목둘레/],
 ] as const
 
-/** 한 문장에 조언이 여럿이면 먼저 언급한 부분을 기준으로 삼고, 다른 코디와 겹치면 새 조언을 찾는다. */
-export function stylingFocus(tip: string, used?: ReadonlySet<string>) {
+/** 한 문장에 조언이 여럿이면 먼저 언급한 부분을 기준으로 삼는다. */
+export function stylingFocus(tip: string) {
   const matches = focusPatterns.map(([key, pattern]) => ({ key, index: tip.search(pattern) }))
     .filter(match => match.index >= 0).sort((a, b) => a.index - b.index)
-  return (matches.find(({ key }) => !used?.has(key)) ?? matches[0])?.key
+  return matches[0]?.key
 }
 
 /** 구체적인 질문, 금지한 연출법 또는 이전 코디에 대한 답변은 보존한다. */
@@ -97,15 +97,27 @@ export function chatPairReason(items: StyleRuleItem[], request: OutfitRequestPre
     ['relaxed', 'oversized'].includes(getObservedRecommendationAttributes(item)?.silhouette ?? '')
 
   if (work && request.comfortPreferred) {
+    if (roomier(pants) && bottom === '와이드 팬츠' && outer === '재킷') {
+      return '통이 넓은 와이드 팬츠로 여유를 주고 재킷으로 단정함을 살린 출근룩이에요.'
+    }
+    if (roomier(pants) && bottom === '치노 팬츠' && outer === '코트') {
+      return '출근길엔 코트로 격식을 갖추고, 바지는 여유 있는 치노 팬츠로 골라 딱딱한 느낌을 덜었어요.'
+    }
     if (roomier(pants) && shoes === '로퍼' && /팬츠|데님|슬랙스|바지/.test(bottom ?? '')) {
       return bottom === '슬랙스'
         ? '슬랙스는 통이 여유로운 걸로 고르고, 로퍼로 출근에 필요한 격식을 갖췄어요.'
-        : '통이 넓은 바지 아래로 로퍼 앞코를 살짝 드러내면 밑단이 덜 무거워 보여요.'
+        : '여유 있는 하의로 활동적인 느낌을 살리고 로퍼로 출근에 필요한 격식을 갖췄어요.'
     }
     if (shoes === '스니커즈' && outer === '재킷') return '출근길에 스니커즈를 신어도 재킷을 걸치면 덜 캐주얼해 보여요.'
     if (roomier(top) && (shoes === '구두' || shoes === '로퍼')) {
       return '상의는 품이 넉넉한 걸로 고르고, 겉옷을 벗어도 차려입은 느낌이 남도록 신발에 힘을 줬어요.'
     }
+  }
+  if (work && bottom === '데님' && shoes === '부츠' && top.subcategory === '후드') {
+    return '후드와 데님으로 편하게 입되 부츠로 무게를 더해 캐주얼한 출근룩으로 골랐어요.'
+  }
+  if (request.occasion === 'date' && roomier(top) && outer === '재킷' && top.subcategory === '니트') {
+    return '품이 넉넉한 니트로 재킷의 딱딱한 느낌을 덜어 편안한 데이트룩으로 골랐어요.'
   }
   if (top.subcategory === '후드' && outer === '코트' && bottom === '치노 팬츠') {
     return '치노 팬츠는 코트와 입으면 가볍고, 후드와 입으면 한결 단정해 보여요.'
@@ -123,73 +135,115 @@ export function chatPairReason(items: StyleRuleItem[], request: OutfitRequestPre
   if (bottom === '와이드 팬츠' && roomier(pants) && getObservedRecommendationAttributes(top)?.silhouette === 'regular') {
     return '상의는 기본 핏으로 골라 와이드 팬츠의 넓은 폭이 더 잘 보여요.'
   }
-  const outerLight = getItemLightness(layer)
-  const bottomLight = getItemLightness(pants)
-  if (outerLight === undefined || bottomLight === undefined) return chatStyle(items)?.reason
-  if (outer === '코트' && bottom === '데님' && footwear?.subcategory === '스니커즈') {
-    const shoeLight = getItemLightness(footwear)
-    if (shoeLight !== undefined && shoeLight - bottomLight >= 0.15 && bottomLight - outerLight >= 0.15) {
-      return '짙은 코트와 밝은 스니커즈 사이에 중간 톤의 데님을 입으면 신발만 튀지 않아요.'
-    }
-  }
-  const topLight = getItemLightness(top)
-  if (topLight !== undefined && topLight - Math.max(outerLight, bottomLight) >= 0.2) {
-    return top.subcategory === '니트'
-      ? '겉옷과 하의보다 밝은 니트에 시선이 가요.'
-      : '겉옷과 하의보다 밝은 상의가 얼굴 쪽으로 시선을 끌어 줘요.'
+  if (outer === '재킷' && top.subcategory === '니트') {
+    return '재킷의 각진 느낌을 니트로 부드럽게 풀었어요.'
   }
   return chatStyle(items)?.reason
 }
 
-/** 모델이 인상만 나열하거나 같은 조언을 반복하면 선택한 옷에서 확인한 다른 근거를 찾는다. */
-export function concreteChatReason(items: StyleRuleItem[], tip: string, used: Set<string>) {
-  const focus = stylingFocus(tip, used)
-  if (focus && !used.has(focus)) {
-    used.add(focus)
-    return
-  }
-  if (!focus && !/인상|분위기|단정|차분|정돈|마무리|균형|격식|조합|어울|편안|느낌/.test(tip)) return
+// 등록 상품명과 자유 입력을 문장에 그대로 옮기지 않는다.
+const garmentLabels = {
+  top: ['상의', '니트', '셔츠', '맨투맨', '후드', '가디건', '티셔츠', '블라우스', '풀오버'],
+  bottom: ['하의', '슬랙스', '데님', '치노 팬츠', '팬츠', '와이드 팬츠', '스커트', '조거 팬츠'],
+  outer: ['겉옷', '코트', '재킷', '점퍼', '패딩', '가디건', '블레이저', '바람막이'],
+  dress: ['원피스'],
+  midlayer: ['중간 옷', '니트', '셔츠', '가디건', '조끼'],
+  shoes: ['신발', '스니커즈', '운동화', '로퍼', '부츠', '구두', '모카신', '샌들'],
+}
 
-  const top = items[0]
-  const outer = items.find(item => item.category === 'outer')
-  const pants = items.find(item => item.category === 'bottom')
-  const shoes = items.find(item => item.category === 'shoes')
-  const options = new Map<string, string>()
-  if (top.category === 'top' && pants && outer && items[1] === pants && items[2] === outer && /^(코트|재킷|자켓|점퍼|패딩)$/.test(outer.subcategory ?? '')) {
-    const jacket = outer.subcategory!.replace('자켓', '재킷')
-    if (top.subcategory === '후드') {
-      options.set('hood', `후드를 ${jacket} 밖으로 꺼내 펼치면 목 뒤에 천이 겹쳐서 불룩해지는 걸 줄일 수 있어요.`)
-    }
-    const inner = /^(니트|셔츠|맨투맨|가디건|풀오버|티셔츠)$/.test(top.subcategory ?? '') ? top.subcategory : '상의'
-    const subject = inner === '맨투맨' ? '이' : '가'
-    const object = inner === '맨투맨' ? '을' : '를'
-    const a = getItemLightness(top)
-    const b = getItemLightness(outer)
-    const canOpen = ['buttons', 'zipper', 'wrap'].includes(frontOpeningStyle(outer) ?? '') && getObservedRecommendationAttributes(outer)
-    if (canOpen && a !== undefined && b !== undefined && Math.abs(a - b) >= 0.2) {
-      options.set('opening', a > b
-        ? `${jacket} 앞을 조금 열어 보세요. 안쪽에 밝은 ${inner}${subject} 보여서 시선이 자연스럽게 위로 가요.`
-        : `밝은 ${jacket} 안에 짙은 ${inner}${object} 받쳐 입으면 앞을 열었을 때 세로선이 또렷해져요.`)
-    }
+function coloredGarment(item: StyleRuleItem) {
+  const color = getChatColor(item)
+  if (!color || !item.category || item.category === 'accessory' || item.category === 'other') return
+  const names = garmentLabels[item.category]
+  const type = item.subcategory?.replace('자켓', '재킷') ?? ''
+  const name = names.includes(type) ? type : names[0]
+  return { ...color, item, label: color.name + ' ' + name, final: (name.charCodeAt(name.length - 1) - 44032) % 28 !== 0 }
+}
+
+/** 고정 옷이나 겉옷을 중심으로 실제로 비교할 수 있는 두 색과 그 효과를 고른다. */
+export function chatColorReason(items: StyleRuleItem[], anchors: readonly string[] = [], used = new Set<string>()) {
+  const layered = items.some(item => item.category === 'midlayer' ||
+    (item.additionalCategories?.includes('midlayer') && item !== items[0] && item.category !== 'outer'))
+  const clothes = items.filter(item => !layered || item !== items[0]).flatMap(item => coloredGarment(item) ?? [])
+  if (clothes.length < 2) return
+  const base = anchors.map(id => clothes.find(x => x.item.id === id)).find(Boolean)
+    ?? clothes.find(x => x.item.category === 'outer') ?? clothes[0]
+  const jeans = clothes.find(x => x.item.subcategory === '데님')
+  const shoes = clothes.find(x => x.item.subcategory === '스니커즈')
+  if (base.item.subcategory === '코트' && jeans && shoes &&
+      shoes.lightness - jeans.lightness >= 0.15 && jeans.lightness - base.lightness >= 0.15) {
+    return `${base.label}와 ${shoes.label} 사이에 중간 톤의 ${jeans.label}을 넣어 신발만 튀지 않게 했어요.`
   }
-  if (pants && /^(슬랙스|데님|치노 팬츠|팬츠|와이드 팬츠)$/.test(pants.subcategory ?? '')) {
-    const bottom = pants.subcategory
-    if (shoes && /^(스니커즈|로퍼|부츠|구두|모카신)$/.test(shoes.subcategory ?? '')) {
-      const a = getItemLightness(pants)
-      const b = getItemLightness(shoes)
-      if (a !== undefined && b !== undefined && Math.abs(a - b) >= 0.2) {
-        options.set('hem', `${bottom}보다 ${b > a ? '밝은' : '짙은'} ${shoes.subcategory}에 시선이 가요. 밑단은 신발 위에서 접히지 않게 정리해 보세요.`)
-      } else if (pants.subcategory === '와이드 팬츠' && shoes.subcategory !== '부츠') {
-        options.set('hem', `와이드 팬츠로 ${shoes.subcategory} 앞코까지 가리지 않게 밑단을 정리하면 바지 폭이 더 또렷해 보여요.`)
+  const options = clothes.filter(x => x !== base).map(other => {
+    const [light, dark] = other.lightness > base.lightness ? [other, base] : [base, other]
+    const gap = light.lightness - dark.lightness
+    const pair = base.label + (base.final ? '과 ' : '와 ') + other.label
+    const relation = getColorMatchEvidence([base.item], other.item).relation
+    const accent = relation === 'accent' ? other
+      : getColorMatchEvidence([other.item], base.item).relation === 'accent' ? base : null
+    const priority = Number(other.item.category !== 'shoes') + Number(other.name !== base.name) + Number(other.item.category === 'midlayer')
+    if (accent) {
+      const support = accent === other ? base : other
+      return { key: 'accent', priority: priority + 2, text: `${support.label} 덕분에 ${accent.label}의 선명한 색이 더 또렷하게 보여요.` }
+    }
+    if (other.item.category === 'shoes' && base.name === other.name) {
+      return { key: 'shoes', priority, text: `${base.label}부터 ${other.label}까지 같은 색을 반복해 위아래가 하나로 이어져 보여요.` }
+    }
+    if (relation === 'tone-on-tone' || (base.name === other.name && gap >= 0.08)) {
+      return { key: 'tone', priority, text: `${pair}의 톤을 조금 달리해 한 계열로 입어도 두 옷의 경계가 또렷해요.` }
+    }
+    if (gap >= 0.2) {
+      const inner = light.item.category === 'top' && dark.item.category === 'outer'
+      const object = light.label + (light.final ? '을' : '를')
+      if (inner && used.has('inner')) {
+        return { key: 'layers', priority, text: `${pair}의 밝기 차이 덕분에 겹쳐 입어도 두 옷이 또렷이 구분돼요.` }
+      }
+      return {
+        key: inner ? 'inner' : 'contrast', priority: priority + 1,
+        text: inner
+          ? `${dark.label} 안에 밝은 ${object} 받쳐 얼굴 쪽으로 시선이 가게 했어요.`
+          : `${dark.label}에 ${object} 더해 전체가 무거워 보이지 않아요.`,
       }
     }
-    if (top.category === 'top' && ['relaxed', 'oversized'].includes(getObservedRecommendationAttributes(pants)?.silhouette ?? '')) {
-      options.set('waist', `여유 있는 ${bottom}에 상의 앞자락만 살짝 넣으면 허리선이 또렷해져요.`)
+    if (base.name === other.name) {
+      return { key: 'same', priority, text: `${pair}의 색을 맞춰 두 옷이 한 벌처럼 이어져 보여요.` }
     }
-  }
-  for (const [key, reason] of options) {
-    if (used.has(key)) continue
-    used.add(key)
-    return reason
-  }
+    if (gap < 0.14) {
+      return { key: 'soft', priority, text: `${pair}의 밝기가 비슷해 색이 달라도 어느 한쪽만 튀지 않아요.` }
+    }
+    return { key: 'step', priority, text: `${dark.label}에서 ${light.label}까지 한 단계 밝아져 두 색이 부드럽게 이어져요.` }
+  })
+  // 비슷한 색 관계가 반복될 때는 다른 옷의 배색도 비교하되 중심 옷을 유지한다.
+  const rank = (x: typeof options[number]) => x.priority - (used.has(x.key) ? 4 : 0)
+  const choice = options.sort((a, b) => rank(b) - rank(a))[0]
+  used.add(choice.key)
+  return choice.text
+}
+
+/** 소매나 밑단을 다루는 조언과 옷을 고른 근거를 구분한다. */
+export function isWearingAdvice(tip: string) {
+  return /보세요|주세요|하세요|봐요|두세요|입으세요|앞자락|(?:소매|밑단|바짓단|목선).{0,14}(?:접|걷|넣|맞추|정리|꺼내|보이|드러)|(?:앞|겉옷|코트|재킷)을?\s*(?:열|잠|여미)/.test(tip)
+}
+
+/** 새 조합에서는 스타일의 이유와 배색 효과를 묶고, 직접 물어본 착용법은 그대로 답한다. */
+export function chatExplanation(
+  items: StyleRuleItem[], tip: string, request: OutfitRequestPreferences | undefined, message: string,
+  anchors: readonly string[], used: Set<string>, fallback: string,
+) {
+  const advice = isWearingAdvice(tip)
+  const question = /어때|어떻|어울릴까|보여[?？]?$|괜찮|어울려[?？]?$|왜|입는\s*법|연출법|소매|밑단|넣어|넣지|그대로/.test(message)
+  const wantsReason = /왜|이유|근거|배색|컬러|색|추천|만들|골라|짜줘/.test(message)
+  if (tip && question && (!wantsReason || /넣지|지 마|소매|밑단|연출법/.test(message))) return { summary: tip }
+  const weak = !tip || advice || /단정한 인상을 줘요|매치했어요|조합이에요|어우러져요|조합해.{0,20}골랐어요/.test(tip)
+  const occasion = request?.occasion
+  // 편안함을 요청했는데 격식만 설명한 경우에는 관찰된 핏 등 구체적인 선택 근거를 우선한다.
+  const missingComfort = request?.comfortPreferred && !/편안|편하|편한|활동|가볍|가벼|넉넉|여유\s*있/.test(tip)
+  const evidence = request && (weak || missingComfort) ? chatPairReason(items, request) : undefined
+  const why = evidence ?? (weak ? chatStyle(items)?.reason : tip)
+  const palette = chatColorReason(items, anchors, used)
+  const intent = occasion === 'date' ? '데이트룩' : occasion === 'work' || /출근/.test(message) ? '출근룩'
+    : occasion === 'weekend' ? '주말룩' : undefined
+  const lead = why ?? (fallback || (intent && palette ? `${intent}으로 이 조합을 골랐어요.` : undefined))
+  if (lead && palette) return { summary: lead + (/[.?]$/.test(lead) ? ' ' : '. ') + palette, palette }
+  return { summary: lead || palette || fallback, palette }
 }

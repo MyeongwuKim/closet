@@ -225,7 +225,7 @@ function selectLooks(proposals: Proposal[], limit: number, candidates: Combinati
   function visit(start: number, picked: Proposal[], penalty: number, worst: number) {
     const tips = picked.filter(p => p.tip).length
     const casualCount = picked.filter(p => p.casualOnly).length
-    // 비슷한 착장끼리는 세 벌 모두 앞자락만 넣으라는 식의 반복을 줄인다.
+    // 조건이 비슷하면 추천 이유가 같은 문장이거나 연출 부위가 겹치는 조합의 우선순위를 낮춘다.
     const focus = picked.flatMap(p => p.focus ? [p.focus] : [])
     const repeatedAdvice = focus.length - new Set(focus).size
     const rank = [picked.length, tips, -casualCount, -(penalty + worst * 2 + repeatedAdvice * 5)]
@@ -273,7 +273,8 @@ export function validateChatLooks(
     if (typeof choice.tip !== 'string') { rejected.format++; continue }
     const tip = isOutfitTip(choice.tip, outfit.items, messages) ? choice.tip : ''
     if (!tip) rejected.tip++
-    proposals.push({ outfit, tip, index, focus: varyAdvice ? stylingFocus(tip) : undefined, casualOnly: casual?.has(outfit) ?? false })
+    const focus = varyAdvice && tip ? stylingFocus(tip) ?? tip : undefined
+    proposals.push({ outfit, tip, index, focus, casualOnly: casual?.has(outfit) ?? false })
   }
   // 설명이 유효한 코디부터 중복을 검사하고, 화면에는 모델이 제안한 순서대로 돌려준다.
   proposals.sort((a, b) => Number(Boolean(b.tip)) - Number(Boolean(a.tip)))

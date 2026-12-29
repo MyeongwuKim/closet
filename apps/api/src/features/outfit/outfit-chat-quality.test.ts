@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { casualOnlyCombinations, chatExamples, preferOccasionCombinations, validateChatLooks } from './outfit-chat-selection.js'
+import { chatExplanation } from './outfit-chat-style.js'
+import { getChatColor } from './outfit-color-rules.js'
 import { prefersCleanStyle } from './outfit-conversation.js'
 import {
   buildOutfitCombinations, getColorHarmonyScore, preferWarmthFits,
@@ -68,6 +70,44 @@ function mean(values: number[]) {
   return values.reduce((sum, n) => sum + n, 0) / values.length
 }
 
+// 화면에 표시되는 첫 문장의 목적·스타일·옷의 역할과 뒤 문장의 배색 효과를 따로 채점한다.
+function explanationScore(text: string, items: StyleRuleItem[], occasion: string, comfort: boolean) {
+  const [why, ...details] = text.split(/(?<=[.?])\s+/)
+  if (/보세요|주세요|하세요|앞자락|밑단을|매치했어요$/.test(why)) return 0
+  const labels: Record<string, string> = { top: '상의', bottom: '하의', outer: '겉옷', shoes: '신발', midlayer: '중간 옷', dress: '원피스' }
+  const mentioned = (item: StyleRuleItem, part: string) => Boolean(item.category && labels[item.category] &&
+    (part.includes(labels[item.category]) || (item.subcategory && part.replaceAll(' ', '').includes(item.subcategory.replaceAll(' ', '')))))
+  if (/(?:조거|스니커즈|운동화|후드)(?:로|가|를 더해)\s*(?:출근에 필요한 )?격식(?:을|이)\s*(?:살|더|높|갖|올)/.test(why)) return 0
+  const roles = new Set(items.filter(x => mentioned(x, why)).map(x => x.category))
+  if (roles.size < 2 || !/덜|낮|살|갖|남|누르|더해|더하|살리|살려|줄여|줄이|풀|잡|완화|부드럽|지키|보이|느껴|가볍|가벼|차려|살렸|무겁|무거|주고|주어|줬|받쳐|활동|강조|이어/.test(why)) return 0
+  const purpose = occasion === 'date' ? /데이트|만남/ : occasion === 'work' ? /출근|직장|사무실|업무/ : occasion === 'weekend' ? /주말/ : /일상|데일리|캐주얼/
+  const fits = purpose.test(why) && (!comfort || /편안|편하|편한|활동|여유|가볍|가벼|격식.*덜/.test(why))
+  const mood = /클래식|캐주얼|단정|격식|댄디|미니멀|모던|차분|가볍|가벼|산뜻|편안|부드|깔끔|여유|스포티|경쾌|딱딱|차려|활동|포멀|정장/.test(why)
+  const palette = details.join(' ')
+  const matches = items.filter(x => {
+    const color = getChatColor(x)
+    if (!color) return false
+    return [x.subcategory, labels[x.category ?? '']].some(kind => kind && palette.includes(color.name + ' ' + kind))
+  })
+  const effect = /시선|밝|튀지|이어|경계|대비|차분|무거|부드|또렷/.test(palette)
+  if (/밝은 블랙|짙은 화이트|어두운 화이트|블랙.{1,10}보다 화이트.{1,10}어둡|화이트.{1,10}보다 블랙.{1,10}밝/.test(palette)) return 0
+  return 3 + (fits ? 2 : 0) + (mood ? 2 : 0) + (matches.length >= 2 && effect ? 3 : 0)
+}
+
+test('옷 이름 나열과 착용 지시만으로 설명 점수를 얻지 못하고 실제 배색 효과가 있어야 만점이다', () => {
+  const pieces = wardrobe.filter(x => ['블랙 코트', '그레이 맨투맨', '진청 데님'].includes(x.id))
+  const score = (text: string) => explanationScore(text, pieces, 'date', false)
+  assert.equal(score('코트와 데님을 매치했어요.'), 0)
+  assert.equal(score('코트 소매를 걷고 데님 밑단을 접어 보세요.'), 0)
+  const lead = '코트에 데님을 더해 데이트에 어울리는 가벼운 캐주얼룩으로 골랐어요.'
+  assert.equal(score(lead), 7)
+  assert.equal(score(lead + ' 그레이 맨투맨보다 밝은 블랙 코트로 시선을 모았어요.'), 0)
+  const active = wardrobe.filter(x => ['회색 조거', '스니커즈'].includes(x.id))
+  assert.equal(explanationScore('조거와 스니커즈로 격식을 살린 단정한 출근룩이에요.', active, 'work', false), 0)
+  assert.equal(score(lead + ' 레드 코트와 화이트 맨투맨의 대비가 또렷해요.'), 7)
+  assert.equal(score(lead + ' 블랙 코트 안에 그레이 맨투맨을 받쳐 얼굴 쪽으로 시선이 가게 했어요.'), 10)
+})
+
 function evaluate(scenario: Scenario, [season, temperature]: typeof climates[number]) {
   const { message, occasion, required, exclude = [], monochrome = false, comfort = false } = scenario
   const cleanPreferred = prefersCleanStyle(message)
@@ -81,12 +121,14 @@ function evaluate(scenario: Scenario, [season, temperature]: typeof climates[num
   const candidates = preferOccasionCombinations(preferWarmthFits(pool), request, undefined, message)
   const casual = casualOnlyCombinations(candidates, request, message)
   const examples = chatExamples(candidates, numbers, occasion, casual)
+  const purpose = occasion === 'date' ? '데이트' : occasion === 'work' ? '출근' : occasion === 'weekend' ? '주말' : '일상'
+  // 모델의 목적 해석은 모의하고, 실제 선택 이후 서버가 같은 조합에서 만든 배색 문장까지 확인한다.
   const tips = [
-    '상의 앞자락을 살짝 넣어 하의와 경계를 잡아 보세요.',
-    '상의는 빼 입고 신발로 무게감을 더해 보세요.',
-    '하의 밑단을 접어 신발이 드러나게 입어 보세요.',
-    '상의 소매를 걷어 보세요.',
-    '상의와 하의를 단정하게 맞추고 신발로 편안한 느낌을 더해요.',
+    `${purpose}에 맞게 상의로 격식을 남기고 하의로 편안한 느낌을 더했어요.`,
+    `하의에 신발로 활동적인 느낌을 더해 ${purpose}에 입을 캐주얼룩을 골랐어요.`,
+    `${purpose}에는 상의로 단정함을 살리고 신발로 격식을 덜었어요.`,
+    `하의와 상의의 분위기를 달리해 ${purpose}에도 편안하게 차려입는 느낌을 살렸어요.`,
+    `상의와 신발로 ${purpose}에 어울리는 가벼운 분위기를 살렸어요.`,
   ]
   // 실사용에서 관찰된 유사 착장 쏠림을 재현한다. 신발만 같거나 상하의 ID가 모두 같은 경우는 피한다.
   const first = candidates[0]
@@ -132,7 +174,12 @@ function evaluate(scenario: Scenario, [season, temperature]: typeof climates[num
     const kinds = selected.flatMap(x => x.items.filter(item => item.category === role).map(item => item.subcategory))
     return Math.max(0, new Set(kinds).size - 1) / 2
   }))
-  const explanation = mean(looks.map(x => !x.tip ? 0 : new Set(x.tip.match(/상의|하의|신발/g)).size >= 2 ? 10 : 5))
+  const used = new Set<string>()
+  const explanation = mean(looks.map(({ tip }, i) => {
+    const { items } = selected[i]
+    const { summary } = chatExplanation(items, tip, request, message, request.requiredItemIds, used, '')
+    return explanationScore(summary, items, occasion, comfort)
+  }))
   return { intent, warmth, harmony, diversity, explanation, score: intent + warmth + harmony + diversity + explanation }
 }
 
