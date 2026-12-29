@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { chatExamples, preferOccasionCombinations, validateChatLooks } from './outfit-chat-selection.js'
+import { casualOnlyCombinations, chatExamples, preferOccasionCombinations, validateChatLooks } from './outfit-chat-selection.js'
 import type { ClothingCategory } from '@prisma/client'
 import {
   buildOutfitCombinations,
@@ -1020,4 +1020,37 @@ test('출근과 데이트는 운동용 하의의 대안과 직접 지정한 조�
     assert.deepEqual(preferOccasionCombinations([pool[0]], request), [pool[0]])
     assert.deepEqual(preferOccasionCombinations(pool, request, undefined, '조거에 부츠로'), pool)
   }
+})
+
+test('출근과 데이트는 종류를 늘리기 위해 모든 옷이 캐주얼한 조합을 먼저 고르지 않는다', () => {
+  const roles = ['top', 'bottom', 'outer', 'shoes'] as const
+  const candidates = [
+    ['니트', '슬랙스', '코트', '구두'],
+    ['셔츠', '치노', '재킷', '로퍼'],
+    ['맨투맨', '데님', '패딩', '스니커즈'],
+    ['니트', '팬츠', '패딩', '부츠'],
+  ].map((kinds, n) => ({
+    id: String(n), score: 1, warmthPenalty: 0,
+    items: roles.map((role, i) => createItem(n + role, role, kinds[i], {
+      fashionAttributes: { ...createLayerAttributes('outer', 'medium'),
+        layerRole: role === 'outer' ? 'outer' : 'base', formality: n === 2 || role === 'outer' ? 0.2 : 0.65 },
+    })),
+  }))
+  const numbers = new Map(candidates.flatMap(x => x.items).map((item, i) => [item.id, i + 1]))
+  const choices = candidates.map(x => ({
+    itemNumbers: x.items.map(i => numbers.get(i.id)), tip: '하의 밑단을 살짝 접어 신발이 보이게 입어 보세요.',
+  }))
+  const office = casualOnlyCombinations(candidates, { occasion: 'work' })
+  assert.deepEqual(chatExamples(candidates, numbers, 'work', office)[2].itemNumbers, choices[3].itemNumbers)
+  const choose = (occasion: 'date' | 'work' | 'weekend', size = 4, comfortPreferred = false, message = '코디 추천해줘') =>
+    validateChatLooks(choices.slice(0, size), 4, candidates, numbers, [message], [], 3,
+      casualOnlyCombinations(candidates, { occasion, comfortPreferred }, message))
+      .map(x => x.candidateId)
+  assert.deepEqual(choose('work'), ['0', '1', '3'])
+  assert.deepEqual(choose('date'), ['0', '1', '3'])
+  assert.deepEqual(choose('weekend'), ['0', '1', '2'])
+  assert.deepEqual(choose('work', 4, true), ['0', '1', '2'])
+  assert.deepEqual(choose('date', 4, false, '캐주얼한 데이트룩'), ['0', '1', '2'])
+  assert.deepEqual(choose('date', 4, false, '캐주얼 말고 데이트룩'), ['0', '1', '3'])
+  assert.deepEqual(choose('work', 3), ['0', '1', '2'])
 })

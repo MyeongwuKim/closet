@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { chatExamples, preferOccasionCombinations, validateChatLooks } from './outfit-chat-selection.js'
+import { casualOnlyCombinations, chatExamples, preferOccasionCombinations, validateChatLooks } from './outfit-chat-selection.js'
 import { prefersCleanStyle } from './outfit-conversation.js'
 import {
   buildOutfitCombinations, getColorHarmonyScore, preferWarmthFits,
@@ -79,7 +79,8 @@ function evaluate(scenario: Scenario, [season, temperature]: typeof climates[num
   const pool = buildOutfitCombinations(wardrobe.filter(x => !exclude.includes(x.id)), season, undefined,
     temperature, monochrome ? 'achromatic' : 'auto', undefined, undefined, undefined, request, true)
   const candidates = preferOccasionCombinations(preferWarmthFits(pool), request, undefined, message)
-  const examples = chatExamples(candidates, numbers, occasion)
+  const casual = casualOnlyCombinations(candidates, request, message)
+  const examples = chatExamples(candidates, numbers, occasion, casual)
   const tips = [
     '상의 앞자락을 살짝 넣어 하의와 경계를 잡아 보세요.',
     '상의는 빼 입고 신발로 무게감을 더해 보세요.',
@@ -98,7 +99,7 @@ function evaluate(scenario: Scenario, [season, temperature]: typeof climates[num
   // 옷장에 없는 번호를 섞고 모델이 보낸 순서대로 검증한다.
   const proposals = [{ itemNumbers: [999], tip: tips[0] },
     ...proposed.slice(0, 5).map(({ itemNumbers }, i) => ({ itemNumbers, tip: tips[i] }))]
-  const looks = validateChatLooks(proposals, 6, candidates, numbers, [message], request.requiredItemIds, 3)
+  const looks = validateChatLooks(proposals, 6, candidates, numbers, [message], request.requiredItemIds, 3, casual)
   assert.equal(looks.length, 3, message + ' ' + temperature)
   assert.equal(new Set(looks.map(x => x.candidateId)).size, 3)
   const selected = looks.map(look => candidates.find(x => x.id === look.candidateId)!)

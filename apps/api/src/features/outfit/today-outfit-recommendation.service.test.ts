@@ -1921,6 +1921,10 @@ test('여섯 후보를 한 번에 받아 색만 다른 니트와 데님 대신 �
   })
   assert.equal(fetch.mock.callCount(), 1)
   const schema = JSON.parse(String(fetch.mock.calls[0].arguments[1]?.body)).text.format.schema.properties.looks
+  const tipSchema = schema.items.anyOf[0].properties.tip
+  assert.equal(tipSchema.maxLength, 90)
+  assert.match('니트가 슬랙스의 격식을 조금 덜어 줘요.', new RegExp(tipSchema.pattern, 'u'))
+  assert.doesNotMatch('니트가 슬랙스의 격식을 조금 덜어 줍니다.', new RegExp(tipSchema.pattern, 'u'))
   assert.equal(schema.minItems, 6)
   assert.equal(schema.maxItems, 6)
   assert.equal(result.source, 'ai')
@@ -1945,4 +1949,20 @@ test('여섯 칸에 적합한 조합이 없으면 기본 추천으로 채우지 
   assert.equal(result.ready, false)
   assert.equal(result.items.length, 0)
   assert.equal(settle.mock.calls[0].arguments[3], null)
+})
+
+test('격식을 풀어준다는 설명을 옷을 푸는 동작으로 읽어 같은 이유를 덧붙이지 않는다', async t => {
+  setupWardrobe(t, [createItem('니트', 'top'), createItem('슬랙스', 'bottom'), createItem('로퍼', 'shoes')])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const tip = '니트와 슬랙스가 차분한 인상을 만들고 로퍼가 격식을 편안하게 풀어줘요.'
+  t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const prompt = JSON.parse(JSON.parse(String(options.body)).input[1].content)
+    const looks = [{ itemNumbers: prompt.candidates[0].itemNumbers, tip }]
+    return Response.json({ output_text: JSON.stringify({ looks }) })
+  })
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, conversation: ['편안한 출근룩 만들어줘'], occasion: 'work', comfortPreferred: true,
+  })
+  assert.equal(result.source, 'ai')
+  assert.equal(result.summary, tip)
 })

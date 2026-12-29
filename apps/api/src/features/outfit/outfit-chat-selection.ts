@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { pickStylingAttributes } from '../classification/fashionStyling.js'
 import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
 import { chatStyle } from './outfit-chat-style.js'
-import { isOutfitTip } from './outfit-conversation.js'
+import { isOutfitTip, outfitTipMaxLength, outfitTipPattern, prefersCasualStyle } from './outfit-conversation.js'
 import type { OutfitCombination, OutfitRequestPreferences, StyleRuleItem } from './outfit-style-rules.js'
 
 type Combination = OutfitCombination<StyleRuleItem>
@@ -78,14 +78,46 @@ function exampleDirections(combinations: Combination[]) {
   }))
 }
 
+/** 출근·데이트에서 캐주얼한 옷만 겹친 구성을 표시한다. 사용자가 편한 차림을 원하면 그대로 둔다. */
+export function casualOnlyCombinations(
+  combinations: Combination[], request?: Pick<OutfitRequestPreferences, 'occasion' | 'comfortPreferred'>, message?: string,
+) {
+  const casual = new Set<Combination>()
+  if (request?.comfortPreferred || (request?.occasion !== 'work' && request?.occasion !== 'date') ||
+      prefersCasualStyle(message)) return casual
+
+  // 수천 개 조합에서 같은 옷을 반복해서 읽지 않는다. 분석 근거가 적거나 단정한 옷을 섞었으면 감점하지 않는다.
+  const levels = new Map<string, number | undefined>()
+  for (const option of combinations) {
+    let observed = 0
+    let relaxed = 0
+    let smart = false
+    for (const item of option.items) {
+      if (item.category === 'accessory') continue
+      if (!levels.has(item.id)) levels.set(item.id, getObservedRecommendationAttributes(item)?.formality)
+      const level = levels.get(item.id)
+      if (level === undefined) continue
+      observed++
+      if (level <= 0.3) relaxed++
+      if (level >= 0.5) smart = true
+    }
+    if (!smart && observed >= 3 && relaxed >= 2) casual.add(option)
+  }
+  return casual
+}
+
 /** 보온과 배색을 통과한 예시는 새로운 옷을 많이 포함하는 순으로 압축한다. 모델은 예시 밖의 조합도 만들 수 있다. */
-export function chatExamples(combinations: Combination[], numbers: Map<string, number>, occasion?: OutfitRequestPreferences['occasion']) {
-  const topKinds = new Set<string>()
+export function chatExamples(
+  combinations: Combination[], numbers: Map<string, number>, occasion?: OutfitRequestPreferences['occasion'],
+  casual?: ReadonlySet<Combination>,
+) {
+  const kinds = new Set<string>()
+  const kindOf = (item: StyleRuleItem) => item.category + ':' + item.subcategory
   const directions = new Set<string>()
   const styles = occasion === 'date' ? exampleDirections(combinations) : undefined
   const counts = new Map<string, number>()
   const examples = []
-  // 첫 예시는 서버 1위다. 데이트 대안 두 개는 분위기와 상의 종류도 바꾸고 이후에는 새 옷과 반복 횟수만 비교한다.
+  // 첫 예시는 서버 1위다. 목적이 있으면 다음 두 예시에서 각 역할의 종류도 바꾸고 이후에는 새 옷과 반복 횟수만 비교한다.
   while (examples.length < 12 && counts.size < numbers.size) {
     let best: Combination | undefined
     let bestFresh = 0
@@ -96,13 +128,14 @@ export function chatExamples(combinations: Combination[], numbers: Map<string, n
       for (const item of option.items) {
         const count = counts.get(item.id) ?? 0
         if (!count) fresh += item.category === 'accessory' ? 1 : 2
+        if (occasion && examples.length < 3 && item.category !== 'accessory' &&
+            item.subcategory && !kinds.has(kindOf(item))) fresh += 2
         repeats += count
       }
       const style = styles?.get(option)
-      const kind = option.items[0].subcategory
       if (fresh && occasion && examples.length < 3) {
         if (style?.direction && !directions.has(style.direction)) fresh += style.matched ? 4 : 2
-        if (kind && !topKinds.has(kind)) fresh += 2
+        if (casual?.has(option)) fresh = Math.max(1, fresh - 4)
       }
       if (!fresh || fresh < bestFresh || (fresh === bestFresh && repeats >= leastRepeats)) continue
       best = option
@@ -113,7 +146,7 @@ export function chatExamples(combinations: Combination[], numbers: Map<string, n
     if (!best) break
     const direction = styles?.get(best)?.direction
     if (direction) directions.add(direction)
-    if (best.items[0].subcategory) topKinds.add(best.items[0].subcategory)
+    for (const item of best.items) kinds.add(kindOf(item))
     examples.push({ itemNumbers: best.items.map(item => numbers.get(item.id)!), ...(direction && { direction }) })
     for (const item of best.items) counts.set(item.id, (counts.get(item.id) ?? 0) + 1)
   }
@@ -126,7 +159,7 @@ export function chatLooksSchema(limit: number, numbers: number[]) {
     required: ['itemNumbers', 'tip'],
     properties: {
       itemNumbers: { type: 'array', minItems: 1, maxItems: 5, items: { type: 'integer', enum: numbers } },
-      tip: { type: 'string' },
+      tip: { type: 'string', pattern: outfitTipPattern.source, maxLength: outfitTipMaxLength },
     },
   }
   // 후보가 충분할 때만 비교 개수를 지정한다. 조건을 못 맞추는 자리는 옷을 지어내지 않고 비워 둔다.
@@ -169,7 +202,7 @@ export function chatLayers(candidates: Combination[], numbers: Map<string, numbe
   return [...layers.values()]
 }
 
-type Proposal = { outfit: Combination; tip: string; index: number }
+type Proposal = { outfit: Combination; tip: string; index: number; casualOnly: boolean }
 
 /** 색만 다른 같은 종류도 반복으로 본다. 고정 아이템과 액세서리는 비교 대상에서 뺀다. */
 function overlap(a: Combination, b: Combination, fixed: string[]) {
@@ -185,18 +218,17 @@ function overlap(a: Combination, b: Combination, fixed: string[]) {
   return penalty
 }
 
-/** 최대 여섯 제안의 부분집합을 비교한다. 수가 같으면 설명이 검증된 조합, 가장 비슷한 두 벌의 겹침, 모델 순위를 고려한다. */
+/** 최대 여섯 제안의 부분집합을 비교한다. 수가 같으면 설명 검증, 목적, 종류 중복과 모델 순위 순으로 비교한다. */
 function selectLooks(proposals: Proposal[], limit: number, candidates: Combination[], fixed: string[], shoeRequested: boolean) {
   let best: Proposal[] = []
-  let bestTips = 0
-  let bestCost = Infinity
+  let bestRank: number[] = []
   function visit(start: number, picked: Proposal[], penalty: number, worst: number) {
     const tips = picked.filter(p => p.tip).length
-    const cost = penalty + worst * 2
-    if (tips && (picked.length > best.length ||
-        (picked.length === best.length && (tips > bestTips || (tips === bestTips && cost < bestCost))))) {
-      bestTips = tips
-      bestCost = cost
+    const casualCount = picked.filter(p => p.casualOnly).length
+    const rank = [picked.length, tips, -casualCount, -(penalty + worst * 2)]
+    const difference = rank.findIndex((value, i) => value !== bestRank[i])
+    if (tips && (!best.length || (difference >= 0 && rank[difference] > bestRank[difference]))) {
+      bestRank = rank
       best = picked
     }
     if (picked.length === limit) return
@@ -221,7 +253,7 @@ function selectLooks(proposals: Proposal[], limit: number, candidates: Combinati
 /** 모델의 옷 번호를 순서와 무관하게 완성 조합과 대조한다. 통과한 결과가 없으면 정산 전에 실패한다. */
 export function validateChatLooks(
   value: unknown, limit: number, candidates: Combination[], numbers: Map<string, number>, messages: string[], fixed: string[] = [],
-  displayLimit = limit,
+  displayLimit = limit, casual?: ReadonlySet<Combination>,
 ) {
   if (!Array.isArray(value) || !value.length || value.length > limit || value.length > 6) throw new Error('Invalid look count')
   const proposals: Proposal[] = []
@@ -237,7 +269,7 @@ export function validateChatLooks(
     if (typeof choice.tip !== 'string') { rejected.format++; continue }
     const tip = isOutfitTip(choice.tip, outfit.items, messages) ? choice.tip : ''
     if (!tip) rejected.tip++
-    proposals.push({ outfit, tip, index })
+    proposals.push({ outfit, tip, index, casualOnly: casual?.has(outfit) ?? false })
   }
   // 설명이 유효한 코디부터 중복을 검사하고, 화면에는 모델이 제안한 순서대로 돌려준다.
   proposals.sort((a, b) => Number(Boolean(b.tip)) - Number(Boolean(a.tip)))
