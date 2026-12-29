@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto'
+import { pickStylingAttributes } from '../classification/fashionStyling.js'
+import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
+import { chatStyle } from './outfit-chat-style.js'
 import { isOutfitTip } from './outfit-conversation.js'
-import type { OutfitCombination, StyleRuleItem } from './outfit-style-rules.js'
+import type { OutfitCombination, OutfitRequestPreferences, StyleRuleItem } from './outfit-style-rules.js'
 
 type Combination = OutfitCombination<StyleRuleItem>
 type Look = { candidateId: string; tip: string }
@@ -31,11 +34,28 @@ export function basePair({ items }: Combination, fixed: string[] = []) {
   return JSON.stringify([items[0].id, bottom?.id, outer?.id])
 }
 
+/** 조합 자체의 단서가 없을 때만 겉옷 또는 상의의 신뢰도 높은 주 스타일을 참고한다. */
+function exampleDirections(combinations: Combination[]) {
+  const observed = new Map<string, string | undefined>()
+  return new Map(combinations.map(option => {
+    const anchor = option.items.find(item => item.category === 'outer') ?? option.items[0]
+    if (!observed.has(anchor.id)) {
+      const style = getObservedRecommendationAttributes(anchor) && pickStylingAttributes(anchor.fashionAttributes)
+      observed.set(anchor.id, style?.primaryStyle ?? undefined)
+    }
+    const matched = chatStyle(option.items)
+    return [option, { direction: matched?.direction ?? observed.get(anchor.id), matched: Boolean(matched) }]
+  }))
+}
+
 /** 보온과 배색을 통과한 예시는 새로운 옷을 많이 포함하는 순으로 압축한다. 모델은 예시 밖의 조합도 만들 수 있다. */
-export function chatExamples(combinations: Combination[], numbers: Map<string, number>) {
+export function chatExamples(combinations: Combination[], numbers: Map<string, number>, occasion?: OutfitRequestPreferences['occasion']) {
+  const topKinds = new Set<string>()
+  const directions = new Set<string>()
+  const styles = occasion === 'date' ? exampleDirections(combinations) : undefined
   const counts = new Map<string, number>()
   const examples = []
-  // 첫 예시는 서버 1위다. 이후 처음 등장하는 옷이 많은 조합을 우선하고 동점이면 반복 횟수를 비교한다.
+  // 첫 예시는 서버 1위다. 데이트 대안 두 개는 분위기와 상의 종류도 바꾸고 이후에는 새 옷과 반복 횟수만 비교한다.
   while (examples.length < 12 && counts.size < numbers.size) {
     let best: Combination | undefined
     let bestFresh = 0
@@ -48,6 +68,12 @@ export function chatExamples(combinations: Combination[], numbers: Map<string, n
         if (!count) fresh += item.category === 'accessory' ? 1 : 2
         repeats += count
       }
+      const style = styles?.get(option)
+      const kind = option.items[0].subcategory
+      if (fresh && styles && examples.length < 3) {
+        if (style?.direction && !directions.has(style.direction)) fresh += style.matched ? 4 : 2
+        if (kind && !topKinds.has(kind)) fresh += 2
+      }
       if (!fresh || fresh < bestFresh || (fresh === bestFresh && repeats >= leastRepeats)) continue
       best = option
       bestFresh = fresh
@@ -55,7 +81,10 @@ export function chatExamples(combinations: Combination[], numbers: Map<string, n
       if (!examples.length) break
     }
     if (!best) break
-    examples.push({ itemNumbers: best.items.map(item => numbers.get(item.id)!) })
+    const direction = styles?.get(best)?.direction
+    if (direction) directions.add(direction)
+    if (best.items[0].subcategory) topKinds.add(best.items[0].subcategory)
+    examples.push({ itemNumbers: best.items.map(item => numbers.get(item.id)!), ...(direction && { direction }) })
     for (const item of best.items) counts.set(item.id, (counts.get(item.id) ?? 0) + 1)
   }
   return examples

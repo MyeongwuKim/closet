@@ -1764,3 +1764,25 @@ test('채팅은 신뢰할 수 있는 디자인 코드만 전달하고 잘못된 
   assert.ok('alternatives' in result && !result.alternatives.length)
   assert.equal(JSON.parse(settle.mock.calls[0].arguments[3]!).looks.length, 1)
 })
+
+test('데이트 설명은 걷기 권유나 허리선 문구 대신 실제 재킷과 슬랙스의 조합을 설명한다', async t => {
+  setupWardrobe(t, [
+    createItem('니트', 'top'), createItem('울 슬랙스', 'bottom'),
+    createItem('레더 재킷', 'outer'), createItem('부츠', 'shoes'),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const prompt = JSON.parse(JSON.parse(String(options.body)).input[1].content)
+    const itemNumbers = prompt.wardrobe.map((item: { number: number }) => item.number)
+    return Response.json({ output_text: JSON.stringify({ looks: [{
+      itemNumbers, tip: '니트와 슬랙스에 레더 재킷과 부츠를 매치해, 편안한 데이트에서 자연스럽게 걸어 보세요.',
+    }] }) })
+  })
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, occasion: 'date', conversation: ['데이트룩좀 만들어주셈'],
+  })
+  assert.equal(result.source, 'ai')
+  assert.doesNotMatch(result.summary, /걸어|허리선|명도|밝기 차이/)
+  assert.match(result.summary, /재킷/)
+  assert.match(result.summary, /슬랙스/)
+})

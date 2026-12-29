@@ -404,15 +404,20 @@ function isWeatherCompatibleCombination<T extends StyleRuleItem>(
 }
 
 /** 생성 순서는 상의 또는 원피스가 먼저다. 겸용 옷 한 벌은 가능한 두 역할 중 목표에 가까운 쪽으로 한 번만 센다. */
-function evaluateLayers(items: StyleRuleItem[], temperature: number, context?: ThermalRecommendationContext) {
+function evaluateLayers(items: StyleRuleItem[], temperature: number, context?: ThermalRecommendationContext, chat = false) {
   const base = garmentWarmth(getFashionAttributes(items[0]))
   const layers = items.slice(1).filter((item) => isOuterLayer(item) || isMidLayer(item))
   const last = layers.at(-1)
   const middle = layers.length > 1 ? garmentWarmth(getFashionAttributes(layers[0])) : 0
   if (!last) return warmthFit(temperature, base, 0, 0, context)
 
-  const points = garmentWarmth(getFashionAttributes(last))
-  const asOuter = warmthFit(temperature, base, middle, points + 1, context)
+  const attributes = getFashionAttributes(last)
+  const points = garmentWarmth(attributes)
+  // 추운 날 두께를 모르는 일반 재킷은 겉옷 가점으로 목표 보온을 채우지 않는다.
+  // 대안이 없거나 사용자가 고정했다면 기존 최저 감점 규칙으로 선택할 수 있다.
+  const uncertain = chat && temperature < 9 && (attributes.confidence < 0.6 || attributes.warmth === 'unknown') &&
+    attributes.warmth !== 'heavy' && !isInsulatingGarment(last)
+  const asOuter = warmthFit(temperature, base, middle, points + (uncertain ? 0 : 1), context)
   if (middle || !isMidLayer(last)) return asOuter
   const asMiddle = warmthFit(temperature, base, points, 0, context)
   return isOuterLayer(last) && asOuter.penalty < asMiddle.penalty ? asOuter : asMiddle
@@ -846,7 +851,7 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
     if (apparentTemperatureC !== undefined) {
       const closest = layerPairs
         .filter((pair) => !pair.includes(top) && (!fixedLayer || fixedLayer === top || pair.includes(fixedLayer)))
-        .map((pair) => ({ pair, fit: evaluateLayers([top, ...pair], apparentTemperatureC, thermalContext) }))
+        .map((pair) => ({ pair, fit: evaluateLayers([top, ...pair], apparentTemperatureC, thermalContext, chat) }))
         .sort((a, b) => a.fit.penalty - b.fit.penalty)
       for (const { pair } of closest.slice(0, 2)) pairs.add(pair)
     }
@@ -869,7 +874,7 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
   const pairScore = chat ? createPairScorer() : undefined
   const scoredCombinations = [...combinations.values()]
     .map((items) => {
-      const fit = apparentTemperatureC === undefined ? undefined : evaluateLayers(items, apparentTemperatureC, thermalContext)
+      const fit = apparentTemperatureC === undefined ? undefined : evaluateLayers(items, apparentTemperatureC, thermalContext, chat)
       return {
         id: '',
         items,

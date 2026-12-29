@@ -899,3 +899,31 @@ test('데이트 신발 후보에서 색이 다른 부츠가 스니커즈 선택�
   assert.ok(looks.some(look => look.items.some(item => item.id === 's')))
   assert.ok(looks.some(look => look.items.some(item => item.subcategory === '부츠')))
 })
+
+test('체감 6.7도 채팅은 두께 미상 재킷보다 보온 근거가 있는 겉옷을 우선하고 고정 요청은 유지한다', () => {
+  const items = [
+    createItem('top', 'top', '니트'), createItem('bottom', 'bottom', '치노'),
+    createItem('unknown', 'outer', '코듀로이 초어 재킷'),
+    createItem('heavy', 'outer', '더플코트', { fashionAttributes: createLayerAttributes('outer', 'heavy') }),
+  ]
+  const looks = (base?: string) => buildOutfitCombinations(items, 'winter', base, 6.7, 'auto',
+    undefined, undefined, undefined, undefined, true)
+  assert.ok(looks().length)
+  assert.ok(looks().every(look => look.items.some(item => item.id === 'heavy')))
+  assert.ok(looks('unknown').some(look => look.items.some(item => item.id === 'unknown')))
+})
+
+test('데이트 예시는 다른 니트와 구두보다 데님과 스니커즈 조합을 먼저 비교한다', () => {
+  const choices = [
+    ['니트', '치노', '코트', '구두'], ['니트', '치노', '코트', '구두'],
+    ['니트', '데님', '재킷', '스니커즈'], ['셔츠', '데님', '재킷', '스니커즈'],
+  ].map((names, n) => ({
+    id: String(n), score: 1, warmthPenalty: 0,
+    items: (['top', 'bottom', 'outer', 'shoes'] as const).map((role, i) => createItem(n + role, role, names[i])),
+  }))
+  const numbers = new Map(choices.flatMap(c => c.items).map((item, i) => [item.id, i + 1]))
+  const examples = chatExamples(choices, numbers, 'date')
+  assert.deepEqual(examples[1].itemNumbers, [13, 14, 15, 16])
+  assert.equal(examples[1].direction, 'casual')
+  assert.equal(chatExamples(choices, numbers, 'work')[1].direction, undefined)
+})

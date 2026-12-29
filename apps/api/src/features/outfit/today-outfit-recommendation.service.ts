@@ -1,4 +1,5 @@
 import { pickStylingAttributes } from '../classification/fashionStyling.js'
+import { chatStyle } from './outfit-chat-style.js'
 import { basePair, chatExamples, chatLooksSchema, chatPoolKey, validateChatLooks, type OutfitSelection } from './outfit-chat-selection.js'
 import { conversationScopeInstructions, outfitConversationInstructions, readOutfitConversation } from './outfit-conversation.js'
 import { withRecommendationCredit } from '../preview-credits/recommendation-credit.service.js'
@@ -307,7 +308,7 @@ async function requestOpenAiRecommendation(
     wardrobe,
     previousItemNumbers: chat?.previous.map(item => itemNumbers.get(item.id)),
     ...(chat && { colorScheme, limit }),
-    candidates: chat ? chatExamples(candidates, itemNumbers)
+    candidates: chat ? chatExamples(candidates, itemNumbers, request?.occasion)
       : candidates.map(({ id, items }) => ({ id, itemNumbers: items.map(item => itemNumbers.get(item.id)) })),
   }
 
@@ -894,7 +895,15 @@ export const todayOutfitRecommendationService = {
       const choices = result.looks.map(({ candidateId, tip }) => {
         const outfit = candidates.find(entry => entry.id === candidateId)!
         const choice = describeChoice(outfit, aiModel)
-        return { ...choice, summary: tip + ' ' + choice.summary }
+        const comfort = request?.comfortPreferred ? describeComfort(outfit.items) : undefined
+        const reason = comfort ?? chatStyle(outfit.items)?.reason
+        // 옷 나열이나 산책 권유 대신 조합 근거를 쓴다. 구체적인 연출법에는 같은 인상 설명을 반복하지 않는다.
+        if (/걸어\s*보세요|즐겨\s*보세요|매치해,? .*입어 보세요/.test(tip)) {
+          return { ...choice, summary: reason ?? choice.summary }
+        }
+        const styling = /접어|걷어|열어|풀어|잠가|넣어|빼서|걸쳐/.test(tip)
+        const detail = comfort ?? (styling ? reason : undefined) ?? (request?.occasion ? undefined : choice.summary)
+        return { ...choice, summary: detail ? tip + ' ' + detail : tip }
       })
       const [first, ...alternatives] = choices
       const selected = {
