@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getColorHarmonyScore, getColorMatchEvidence, getColorPaletteKey, getColorSchemeFitScore, createRecentPalettePenalty, recommendOutfitColors, type ColorRuleItem } from './outfit-color-rules.js'
+import { getChatColor, getColorHarmonyScore, getColorMatchEvidence, getColorPaletteKey, getColorSchemeFitScore, createRecentPalettePenalty, recommendOutfitColors, type ColorRuleItem } from './outfit-color-rules.js'
 
 function item(hex: string | null, category: ColorRuleItem['category'] = 'top', name = '블루'): ColorRuleItem {
   return { name, category, colorName: name, colorHex: hex, colorMode: 'solid' }
@@ -185,4 +185,16 @@ test('기존 두 옷의 톤 관계를 무채색 새 후보의 관계로 잘못 �
     const safe = recommendOutfitColors(selected, 'outer').find((color) => color.role === 'safe')!
     assert.doesNotMatch(safe.reason, /톤온톤|톤인톤/)
   }
+})
+
+test('채팅 배색은 실제 단색의 검정·차콜·짙은 갈색을 구별하고 확인되지 않은 색을 생략한다', () => {
+  for (const [hex, name] of [['#242424', '블랙'], ['#3A3A3C', '차콜'], ['#2F241F', '브라운'],
+    ['#B3AEAA', '그레이'], ['#27394A', '네이비'], ['#E7DDC9', '크림'], ['#FFFFFF', '화이트']]) {
+    assert.equal(getChatColor(item(hex, 'top', '레드'))?.name, name)
+  }
+  for (const colorMode of [null, 'multi', 'patterned']) {
+    assert.equal(getChatColor({ ...item('#242424'), colorMode }), undefined)
+  }
+  assert.equal(getChatColor(item(null)), undefined)
+  assert.equal(getChatColor(item('no-hex')), undefined)
 })

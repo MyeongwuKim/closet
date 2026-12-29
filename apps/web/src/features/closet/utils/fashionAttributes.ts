@@ -58,6 +58,7 @@ export function mergeEditableFashionAttributes(
   category: ClothingCategory,
 ): FashionItemAttributes {
   return {
+    ...attributes,
     layerRole: attributes?.layerRole ?? getDefaultLayerRole(category),
     silhouette: attributes?.silhouette ?? 'unknown',
     pattern: attributes?.pattern ?? 'unknown',
@@ -69,9 +70,6 @@ export function mergeEditableFashionAttributes(
     necklineStyle: attributes?.necklineStyle ?? 'unknown',
     frontOpeningStyle: attributes?.frontOpeningStyle ?? 'unknown',
     pocketStyle: attributes?.pocketStyle ?? 'unknown',
-    bottomLegShape: attributes?.bottomLegShape,
-    bottomWaistStyle: attributes?.bottomWaistStyle,
-    bottomFrontPleats: attributes?.bottomFrontPleats,
     warmth: edits.warmth,
     formality: attributes?.formality ?? 0.5,
     confidence: attributes?.confidence ?? 0,

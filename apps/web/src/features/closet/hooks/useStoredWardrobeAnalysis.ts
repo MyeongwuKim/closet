@@ -75,10 +75,16 @@ function mergeRecoveredAttributes(
 ): FashionItemAttributes {
   if (!saved) return recovered
   const known = Object.entries(saved).filter(([key, value]) => {
+    if (Array.isArray(value)) return value.length > 0
     if (key === 'formality' || key === 'confidence') return saved.confidence > 0
     return value != null && value !== 'unknown'
   })
-  return { ...recovered, ...Object.fromEntries(known) }
+  // 같은 분석에서 나온 주·보조 스타일과 디자인 유형·설명이 서로 다른 값과 섞이지 않게 한다.
+  return {
+    ...recovered, ...Object.fromEntries(known),
+    secondaryStyles: saved.primaryStyle ? saved.secondaryStyles : recovered.secondaryStyles,
+    designDescription: saved.designType ? saved.designDescription : recovered.designDescription,
+  }
 }
 
 /** 옷 정보 수정에서 기존 사진으로 형태 또는 색상을 분석한다. 두 요청은 동시에 실행하지 않는다. */

@@ -123,6 +123,13 @@ test('바지 종류를 더 구체적으로 말한 경우 한 벌만 고른다', 
   assert.equal(parse('데님 팬츠로 코디 3가지 추천해줘').action, 'recommend')
 })
 
+test('부위 뒤에 붙는 색을 구체적인 옷에 연결하고 이너와 같은 단어 조각은 구별한다', () => {
+  assert.deepEqual(parse('이너는 회색 니트로 해줘').garments.map(group => group.itemIds), [['knit']])
+  assert.deepEqual(parse('코트는 회색 니트와 입을래').garments.map(group => group.itemIds), [['coat', 'trench'], ['knit']])
+  assert.deepEqual(parse('디자이너랑 만나는 날 입을 옷').garments, [])
+  assert.equal(parse('여행지에서 지낼 때 입을 옷').day, undefined)
+})
+
 test('거절한 색이나 옷은 대체 제안에서도 제외한다', () => {
   const request = parse('블랙 말고 빨간 아우터로 추천해줘')
   assert.ok(request.excludedItemIds.includes('coat'))

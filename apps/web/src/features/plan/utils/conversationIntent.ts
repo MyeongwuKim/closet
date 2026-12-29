@@ -45,7 +45,7 @@ const aliases: Record<string, [ClothingCategory, string]> = {
   바지: ['bottom', '바지'], 팬츠: ['bottom', '바지'], 치마: ['bottom', '스커트'],
   데님팬츠: ['bottom', '데님'], 데님바지: ['bottom', '데님'], 청바지: ['bottom', '데님'],
   겉옷: ['outer', '아우터'], 외투: ['outer', '아우터'], 점퍼: ['outer', '점퍼'],
-  반팔티셔츠: ['top', '반팔'], 긴팔티셔츠: ['top', '긴팔'],
+  이너: ['top', '상의'], 반팔티셔츠: ['top', '반팔'], 긴팔티셔츠: ['top', '긴팔'],
   운동화: ['shoes', '스니커즈'], 티셔츠: ['top', '티셔츠'], 스웨터: ['top', '니트'],
   후드티: ['top', '후드'], 풀오버: ['top', '풀오버'], 목폴라: ['top', '목폴라'],
 }
@@ -53,6 +53,20 @@ for (const [word, [category]] of Object.entries(aliases)) categories.set(word, c
 const garmentWords = [...categories.keys()].sort((a, b) => b.length - a.length)
 const colorPrefix = /^(?:검은|검정|까만|블랙|하얀|화이트|흰|그레이|회색|네이비|남색|레드|빨간|블루|파란|그린|초록|브라운|갈색|핑크|분홍|옐로우|노란|퍼플|보라|베이지|아이보리|카키|올리브|차콜|크림|주황|오렌지|black|white|grey|gray|blue|red|green|navy|brown)색?/
 const ids = (items: WardrobeItem[]) => items.map(item => item.id)
+
+/** '낼'은 문장이나 단어가 시작할 때만 날짜로 보고 '지낼' 같은 동사는 제외한다. */
+export function conversationDay(text: string): ConversationIntent['day'] {
+  if (text.includes('내일') || /(?:^|\s)낼(?=\s|$|은|도|아침|저녁|출근|데이트|입|날씨)/.test(text)) return 'tomorrow'
+  if (text.includes('오늘')) return 'today'
+}
+
+/** '이너는 흰색'의 색은 이너에 묶되 '코트는 흰 니트와'의 색은 다음 옷에 남긴다. */
+function colorAfterGarment(text: string) {
+  if (!/^[은는]/.test(text)) return ''
+  const color = text.slice(1).match(colorPrefix)?.[0]
+  if (!color || garmentWords.some(word => text.startsWith(word, color.length + 1))) return ''
+  return color
+}
 
 /** 대체 제안은 같은 종류 중 요청한 색과 가까운 계열을 먼저 보여준다. */
 function suggestAlternatives(pool: WardrobeItem[], matches: WardrobeItem[], color: string) {
@@ -75,9 +89,14 @@ function readGarments(text: string, items: WardrobeItem[]) {
   let rest = ''
   for (let i = 0; i < text.length;) {
     const tail = text.slice(i)
-    const color = tail.match(colorPrefix)?.[0] ?? ''
-    const word = garmentWords.find(key => tail.startsWith(key, color.length))
-    const product = named.find(({ key }) => tail.startsWith(key) && key.length >= color.length + (word?.length ?? 0))
+    const prefix = tail.match(colorPrefix)?.[0] ?? ''
+    const word = garmentWords.find(key => tail.startsWith(key, prefix.length) &&
+      !(key === '이너' && /(?:디자|라)$/.test(text.slice(0, i))))
+    // '검정 코트' 같은 일반 명칭이 옷 이름과 같아도 그 한 벌로 고정하지 않는다.
+    const product = named.find(({ key }) => tail.startsWith(key) && (word
+      ? key.length > prefix.length + word.length : key.length >= prefix.length))
+    const suffix = !product && !prefix && word ? colorAfterGarment(tail.slice(word.length)) : ''
+    const color = prefix || suffix
     if (!product && !word && !color) {
       rest += text[i++]
       continue
@@ -91,14 +110,15 @@ function readGarments(text: string, items: WardrobeItem[]) {
     const matches = product
       ? named.filter(({ key }) => key === product.key).map(({ item }) => item)
       : color ? matchRequest(color, byKind) : byKind
-    i += product?.key.length ?? (color.length + (word?.length ?? 0))
+    i += product?.key.length ?? (color.length + (word?.length ?? 0) + (suffix ? 1 : 0))
     if (/^(?:은|는|을|를|이|가)?(?:말고|대신|빼고|제외|빼줘|없이)/.test(text.slice(i))) {
       for (const item of matches) excluded.add(item.id)
       continue
     }
     // ‘하의는 청바지로’처럼 같은 자리를 다시 지정하면 구체적인 조건만 남긴다.
     const previous = garments.at(-1)
-    if (previous && previous.category === category && category && previous.label === closetCategoryLabels[category]) {
+    if (previous && previous.category === category && category &&
+      (aliases[previous.label]?.[1] ?? previous.label) === closetCategoryLabels[category]) {
       garments.pop()
     }
     const alternatives = color && byKind.length ? byKind : pool
@@ -115,8 +135,8 @@ function readGarments(text: string, items: WardrobeItem[]) {
 export function parseConversationIntent(text: string, items: WardrobeItem[]): ConversationIntent {
   const { rest, garments, excludedItemIds } = readGarments(compact(text).replace(/블랙[앤&]화이트/g, '무채색'), items)
   const intent: ConversationIntent = { action: 'unknown', garments, excludedItemIds }
-  if (rest.includes('내일')) intent.day = 'tomorrow'
-  else if (rest.includes('오늘')) intent.day = 'today'
+  const day = conversationDay(text)
+  if (day) intent.day = day
 
   const number = rest.match(/(?:첫|두|세)(?:번째|째)|[1-9]번|코디[1-9](?![0-9]|가지|개)/)?.[0]
   if (number || /복원|되돌|돌려줘|돌아가|(?:아까|이전)(?:걸|거|코디)?(?:으로|로|보여|다시|가나아|이좋|$)|원래대로|처음걸/.test(rest)) {

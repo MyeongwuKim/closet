@@ -19,6 +19,41 @@ const pants = item('pants', '코듀로이 팬츠', 'bottom', '와이드 팬츠')
 const slacks = item('slacks', '세미와이드 슬랙스', 'bottom', '슬랙스')
 const wardrobe = [coat, parka, knit, shirt, pants, slacks]
 
+test('맞춤법이나 날짜 줄임말과 관계없이 내일의 편안한 출근 조건과 원문을 전달한다', () => {
+  for (const message of ['내일 입게 편안한 출근록좀 만들어줘', '낼 편한 출근룩 ㄱㄱ']) {
+    const plan = planConversation(message, wardrobe, date)
+    assert.equal(plan.kind, 'request')
+    assert.equal(plan.request.message, message)
+    assert.equal(plan.request.date, '2026-12-29')
+    assert.equal(plan.request.filters.occasion, 'work')
+    assert.equal(plan.request.filters.comfortPreferred, true)
+    assert.deepEqual(plan.request.filters.requiredItemIds, [])
+  }
+})
+
+test('검정 코트 데이트룩은 색과 종류를 상품명으로 등록한 경우에도 다른 검정 코트까지 비교한다', () => {
+  const other = item('other', '검정 코트', 'outer', '코트')
+  const plan = planConversation('검정 코트로 깔끔한 데이트룩 짜줘', [...wardrobe, other], date)
+  assert.equal(plan.kind, 'request')
+  assert.equal(plan.request.filters.occasion, 'date')
+  assert.deepEqual(plan.request.filters.candidateItemIds, [coat.id, other.id])
+  assert.deepEqual(plan.request.filters.requiredItemIds, [])
+})
+
+test('검정 코트와 흰 이너는 하의나 다른 역할의 흰 옷으로 대체하지 않는다', () => {
+  const whiteCoat = { ...coat, id: 'white-coat', name: '싱글 코트', colorName: '화이트' }
+  const whiteTop = { ...shirt, colorName: '화이트' }
+  const whitePants = { ...pants, colorName: '화이트' }
+  const items = [whiteCoat, coat, whitePants, knit]
+  for (const message of ['검정 코트에 흰 이너', '코트는 검정이고 이너는 흰색으로']) {
+    const plan = planConversation(message, [...items, whiteTop], date)
+    assert.equal(plan.kind, 'request')
+    assert.deepEqual(plan.request.filters.requiredItemIds, [coat.id, shirt.id])
+    assert.equal(plan.request.filters.preferredColorItemIds, undefined)
+    assert.equal(planConversation(message, items, date).kind, 'notice')
+  }
+})
+
 function choice(...items: WardrobeItem[]): TodayOutfitRecommendation {
   return {
     date, items, ready: true, season: 'winter', headline: '겨울 코디', summary: '설명', style: null,

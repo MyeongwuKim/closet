@@ -66,7 +66,7 @@ async function mockTomorrowWeather(page: Page, mockApi: MockApi, locationGranted
         date, season, colorScheme, colorSchemeApplied: true, ready: true, combinationCount: 1,
         headline: recommendedName, summary: '비 예보와 일교차를 고려했어요.',
         items: mockApi.wardrobeItems, reasons: [], profileSummary: [], style: null,
-        source: 'fallback', model: null, thermalContext, weather,
+        source: 'fallback', model: null, thermalContext: weather ? thermalContext : null, weather,
       } } } })
     } else {
       if (query.includes('mutation SetDirectPlannerEntry')) plannerInputs.push(variables.input)
@@ -337,4 +337,66 @@ test('오늘 대화에서 내일 기온은 무료로 보고 내일 출근룩은 
     date: tomorrow, occasion: 'work', weather: expect.objectContaining({ date: tomorrow }),
   })])
   expect(requests.plannerInputs).toEqual([expect.objectContaining({ date: tomorrow, weekStartsOn: tomorrow, temperatureC: 13 })])
+})
+
+for (const granted of [true, false]) {
+  test(`옷장 헤더 채팅에서 오늘 위치 권한 ${granted ? '허용 시 예보와 체감을' : '거부 시 계절만'} 확인 후 한 번 추천한다`, async ({ page, mockApi }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const requests = await mockTomorrowWeather(page, mockApi, granted)
+    await page.goto('/#/closet')
+    await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+    const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+    const input = sheet.getByRole('textbox', { name: '코디 요청' })
+    await input.fill('데이트룩좀 만들어주셈')
+    await input.press('Enter')
+    const confirm = sheet.getByRole('button', { name: '추천받기', exact: true })
+    await expect(confirm).toBeVisible()
+    expect(requests.recommendationInputs).toHaveLength(0)
+    expect(requests.weatherDates).toEqual(granted ? [today] : [])
+    await confirm.click()
+    await expect(sheet.getByRole('button', { name: '오늘 일정에 담기' })).toBeVisible()
+    expect(requests.recommendationInputs).toEqual([expect.objectContaining({ date: today, occasion: 'date' })])
+    if (granted) {
+      expect(requests.recommendationInputs[0]).toMatchObject({
+        season: 'autumn', weather: { date: today, apparentTemperatureC: 23 }, thermalContextRevision: thermalContext.revision,
+      })
+    } else {
+      expect(requests.recommendationInputs[0]).not.toHaveProperty('weather')
+      expect(requests.thermalInputs).toHaveLength(0)
+    }
+  })
+}
+
+test('오늘 예보가 달력과 다르면 전체 검정 아우터에서 다시 고르고 지정한 계절은 유지한다', async ({ page, mockApi }) => {
+  const requests = await mockTomorrowWeather(page, mockApi)
+  const outer = { category: 'outer', colorName: '블랙', colorHex: '#111111' } as const
+  mockApi.wardrobeItems = [
+    createWardrobeItem({ ...outer, id: 'autumn-jacket', name: '얇은 재킷', subcategory: '재킷', seasons: ['autumn'] }),
+    createWardrobeItem({ ...outer, id: 'winter-coat', name: '울 코트', subcategory: '코트', seasons: ['winter'] }),
+  ]
+  // 한국 날짜는 11월이지만 예보는 겨울이다.
+  await page.route('**/graphql', async route => {
+    const { query } = route.request().postDataJSON()
+    if (!query.includes('query WeatherForecast')) return route.fallback()
+    await route.fulfill({ json: { data: { weatherForecast: {
+      ...forecast(today), recommendedSeason: 'winter', apparentTemperatureC: 1, temperatureC: 3,
+      minTemperatureC: -1, maxTemperatureC: 6, meanTemperatureC: 2,
+    } } } })
+  })
+  await page.goto('/#/closet')
+  for (const message of ['검정 아우터로 데이트룩 만들어줘', '가을 검정 아우터로 데이트룩 만들어줘']) {
+    await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+    const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+    const input = sheet.getByRole('textbox', { name: '코디 요청' })
+    await input.fill(message)
+    await input.press('Enter')
+    await sheet.getByRole('button', { name: '추천받기', exact: true }).click()
+    await expect(sheet.getByRole('button', { name: '오늘 일정에 담기' })).toBeVisible()
+    await sheet.getByRole('button', { name: 'AI 코디 추천 닫기' }).click()
+  }
+  expect(requests.recommendationInputs).toEqual([
+    expect.objectContaining({ season: 'winter', requiredItemIds: ['winter-coat'], weather: expect.objectContaining({ apparentTemperatureC: 1 }) }),
+    expect.objectContaining({ season: 'autumn', requiredItemIds: ['autumn-jacket'] }),
+  ])
+  expect(requests.recommendationInputs[1]).not.toHaveProperty('weather')
 })

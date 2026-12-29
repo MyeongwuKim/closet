@@ -6,7 +6,7 @@ import { matchRequest } from '../components/today-outfit-recommendation/matchReq
 import { getSeasonForDate } from '../components/today-outfit-recommendation/recommendationFlow'
 import { getColorSchemeLabel, type ColorScheme } from '../data/colorSchemes'
 import { getKoreaPlannerTomorrow } from './plannerWear'
-import { parseConversationIntent } from './conversationIntent'
+import { conversationDay, parseConversationIntent } from './conversationIntent'
 
 export interface OutfitRequest {
   message: string
@@ -100,8 +100,9 @@ export function planConversation(
   const extend = draft && !reset &&
     compact.replace(/[.!?]/g, '') !== draft.message.replace(/[\s.!?]/g, '')
   const leadIn = extend ? [...(draft.leadIn ?? []), draft.message].slice(-3) : []
-  const targetDate = message.includes('내일') ? getKoreaPlannerTomorrow(date)
-    : message.includes('오늘') ? date : (standalone ? date : (extend ? draft.date : undefined) ?? last?.request.date ?? date)
+  const day = conversationDay(message)
+  const targetDate = day === 'tomorrow' ? getKoreaPlannerTomorrow(date)
+    : day === 'today' || standalone ? date : (extend ? draft.date : undefined) ?? last?.request.date ?? date
   const available = items.filter(item => !item.archivedAt && item.category && item.category !== 'other' &&
     item.classificationStatus === 'classified' && !isWardrobeRecommendationPaused(item, targetDate))
   const latest = parseConversationIntent(message, available)

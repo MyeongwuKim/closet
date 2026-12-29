@@ -40,7 +40,7 @@ export const classificationResolvers = {
       try {
         const viewer = await context.getViewer()
         return await aiExecutor.run(viewer.id, 'classification', {
-          ...getOpenAiRequestConfig(), image: input.imageBase64, mimeType: input.mimeType,
+          analysisVersion: 'styling-v1', ...getOpenAiRequestConfig(), image: input.imageBase64, mimeType: input.mimeType,
           ...(input.includeCutout === false ? { includeCutout: false } : {}),
         }, async () => {
           const classification = await classificationService.classify(input)

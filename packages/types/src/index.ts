@@ -112,7 +112,50 @@ export type FashionBottomWaistStyle =
   | 'mixed'
   | 'unknown'
 
-export interface FashionItemAttributes {
+export type FashionStyle =
+  | 'minimal' | 'classic' | 'dandy' | 'casual'
+  | 'smart_casual' | 'preppy' | 'amekaji' | 'workwear'
+  | 'military' | 'street' | 'sporty' | 'outdoor'
+  | 'cityboy' | 'vintage' | 'formal' | 'modern'
+  | 'gorpcore'
+export type FashionDesignType =
+  | 'duffle_coat' | 'balmacaan_coat' | 'chesterfield_coat' | 'trench_coat'
+  | 'peacoat' | 'blazer' | 'trucker_jacket' | 'harrington_jacket'
+  | 'field_jacket' | 'safari_jacket' | 'bomber_jacket' | 'coach_jacket'
+  | 'windbreaker' | 'short_puffer' | 'long_puffer' | 'insulation_jacket'
+  | 'quilted_jacket' | 'biker_jacket' | 'shearling_jacket' | 'oxford_shirt'
+  | 'polo_shirt' | 'cardigan' | 'sweatshirt' | 'hoodie'
+  | 'cable_knit' | 'chinos' | 'jeans' | 'slacks'
+  | 'cargo_pants' | 'joggers' | 'pleated_skirt' | 'shirt_dress'
+  | 'loafers' | 'derby_shoes' | 'sneakers' | 'other'
+export type FashionLength = 'cropped' | 'short' | 'regular' | 'long' | 'maxi'
+export type FashionShoulderType = 'raglan' | 'dropped' | 'set_in'
+export type FashionDesignComplexity = 'simple' | 'moderate' | 'ornate'
+export type FashionVisualWeight = 'light' | 'medium' | 'heavy'
+export type FashionLogoVisibility = 'none' | 'small' | 'large'
+export type FashionColorComposition = 'solid' | 'two_tone' | 'multicolor'
+export type FashionDesignDetail =
+  | 'toggle_button' | 'belted' | 'double_breasted' | 'single_breasted'
+  | 'notch_lapel' | 'peak_lapel' | 'epaulet' | 'drawcord'
+  | 'contrast_stitching' | 'embroidery' | 'piping' | 'pleating'
+  | 'ruching' | 'ruffle' | 'slit'
+
+/** 추천용 사진 관찰값. 구버전은 필드가 없고 새 분석에서 불명확한 값은 null 또는 빈 목록이다. */
+export interface FashionStylingAttributes {
+  primaryStyle?: FashionStyle | null
+  secondaryStyles?: FashionStyle[] | null
+  designType?: FashionDesignType | null
+  designDescription?: string | null
+  length?: FashionLength | null
+  shoulderType?: FashionShoulderType | null
+  designComplexity?: FashionDesignComplexity | null
+  visualWeight?: FashionVisualWeight | null
+  designDetails?: FashionDesignDetail[] | null
+  logoVisibility?: FashionLogoVisibility | null
+  colorComposition?: FashionColorComposition | null
+}
+
+export interface FashionItemAttributes extends FashionStylingAttributes {
   layerRole: FashionLayerRole
   silhouette: FashionSilhouette
   pattern: FashionPattern

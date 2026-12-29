@@ -1,3 +1,4 @@
+import { fashionAttributeFields } from './fashionAttributeFields'
 import type { ClothingClassificationResult } from '@closet/types'
 import { getAccessToken } from '../../../lib/auth'
 import { readImageDataUrl } from '../../../lib/readImageDataUrl'
@@ -61,12 +62,7 @@ export async function classifyClothing(
             colorHex
             colorRgb
             colorMode
-            fashionAttributes {
-              layerRole silhouette pattern material texture warmth formality confidence
-              ribbedCuffs ribbedHem ribbedNeckline
-              necklineStyle frontOpeningStyle pocketStyle
-              bottomLegShape bottomWaistStyle bottomFrontPleats
-            }
+            ${fashionAttributeFields}
             confidence
             model
             candidates {
