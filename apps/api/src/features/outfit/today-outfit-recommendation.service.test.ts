@@ -903,7 +903,7 @@ test('풀오버와 코듀로이 팬츠에 코트를 고른 이유를 상품명 �
   assert.equal(result.source, 'fallback')
   assert.match(result.summary, /밝기 차이.*허리선/)
   assert.ok(result.reasons.some(reason => reason.includes('풀오버') && reason.includes('팬츠')))
-  assert.ok(result.reasons.includes('코듀로이가 돋보이도록 단색 상의를 골랐어요.'))
+  assert.ok(result.reasons.includes('코듀로이에 단색 상의를 입으면 무늬가 없어도 심심하지 않아요.'))
   assert.ok(result.reasons.some(reason => reason.includes('더플코트')))
   assert.equal(new Set([result.summary, ...result.reasons]).size, 4)
   assert.doesNotMatch([result.summary, ...result.reasons].join(' '), /매치했어요|체형|슬림|단색 옷과 함께 입으면/)
@@ -1025,7 +1025,7 @@ test('요청한 톤온톤 설명은 색의 차이를 설명하고 같은 핏과 
 
   const result = await todayOutfitRecommendationService.recommend(userId, { ...input, baseItemId: 'coat', colorScheme: 'tone-on-tone' })
   assert.equal(result.colorSchemeApplied, true)
-  assert.deepEqual(result.reasons, ['짙은 네이비 피코트에서 한층 밝은 워시드 블루 데님까지, 같은 계열 안에서 밝기 차이를 줬어요.'])
+  assert.deepEqual(result.reasons, ['같은 계열이어도 네이비 피코트 쪽이 더 짙어서 워시드 블루 데님 색이 한층 밝아 보여요.'])
 })
 
 test('현재 위치 날씨를 추천 결과에 유지한다', async (t) => {
@@ -2450,7 +2450,7 @@ test('패딩을 고른 이유와 실내에서 남는 옷을 설명하고 요청�
     ...input, occasion: 'date', conversation: ['데이트룩 추천해줘'],
   })
   assert.equal(fetch.mock.callCount(), 1)
-  assert.match(result.summary, /^밖에서는 패딩.*실내에서는 니트와 슬랙스/)
+  assert.match(result.summary, /^실내에서 패딩을 벗어도 니트와 슬랙스만으로 충분히 단정해 보여요\./)
   assert.doesNotMatch(result.summary, /앞자락|보세요/)
   assert.match(result.summary, /블랙 패딩/)
 })
@@ -2478,7 +2478,7 @@ test('첫 추천은 데이트에 어울리는 이유와 실제 옷의 배색 효
     createItem('겉옷', 'outer', { subcategory: '코트', colorHex: '#242424' }),
   ])
   process.env.OPENAI_API_KEY = 'test-key'
-  const tip = '코트에 데님을 더해 데이트에 어울리면서도 너무 차려입지 않은 캐주얼룩으로 골랐어요.'
+  const tip = '코트에 데님을 입으면 데이트할 때 너무 차려입은 티가 안 나요.'
   const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
     const body = JSON.parse(String(options.body))
     const prompt = JSON.parse(body.input[1].content)
@@ -2496,6 +2496,8 @@ test('첫 추천은 데이트에 어울리는 이유와 실제 옷의 배색 효
   assert.doesNotMatch(result.summary, /레드|보세요|주세요/)
   const instructions = JSON.parse(String(fetch.mock.calls[0].arguments[1]!.body)).input[0].content
   assert.match(instructions, /추천한 이유/)
+  assert.ok(instructions.includes(tip))
+  assert.doesNotMatch(instructions, /캐주얼룩으로 골랐어요|단정함을 남겼어요/)
   assert.doesNotMatch(instructions, /신발 위의 바짓단|두 겹의 소매 순/)
 })
 

@@ -19,35 +19,35 @@ export function chatStyle(items: StyleRuleItem[]) {
   if (denim && sneakers) return {
     direction: 'casual',
     reason: coat
-      ? '코트에 데님과 스니커즈를 맞춰서 차려입은 느낌을 덜었어요.'
-      : '데님에 스니커즈를 맞춰서 가볍게 입기 좋은 조합이에요.',
+      ? '코트도 데님에 스니커즈를 신으면 차려입은 느낌이 덜해요.'
+      : '데님에 스니커즈면 가볍게 나가기 좋아요.',
   }
   if (slacks && /레더|가죽/.test(outer) && /재킷|자켓/.test(outer)) return {
     direction: 'leather_accent',
-    reason: '레더 재킷이 눈에 띄도록 하의는 단정한 슬랙스로 골랐어요.',
+    reason: '레더 재킷은 슬랙스랑 입으면 한결 차분해 보여요.',
   }
   if (coat && /치노/.test(bottom)) return {
     direction: 'smart_casual',
     reason: /모카신|moccasin/i.test(shoes)
-      ? '코트로 단정함을 살리고 치노 팬츠와 모카신으로 격식을 살짝 덜었어요.'
-      : '치노 팬츠를 받쳐 입으면 코트가 너무 격식 있어 보이지 않아요.',
+      ? '치노 팬츠에 모카신을 신으면 코트도 덜 딱딱해 보여요.'
+      : '코트에 치노 팬츠를 입으면 한결 편해 보여요.',
   }
   if (slacks && sneakers) return {
     direction: 'smart_casual',
-    reason: '슬랙스의 단정한 느낌은 남기고 스니커즈로 좀 더 편하게 풀었어요.',
+    reason: '슬랙스에 스니커즈를 신으면 정장 같은 느낌이 덜해요.',
   }
   if (slacks && coat) return {
-    direction: 'classic', reason: '코트와 슬랙스가 모두 단정해서 조금 차려입고 싶은 날에 잘 어울려요.',
+    direction: 'classic', reason: '조금 차려입고 싶은 날엔 코트에 슬랙스가 잘 어울려요.',
   }
   if (/초어|워크/.test(outer) && /재킷|자켓/.test(outer) && /구두|블러처|로퍼/.test(shoes)) return {
     direction: 'workwear',
     reason: '편하게 걸치는 워크 재킷에 구두를 신으면 차림이 한결 단정해 보여요.',
   }
   if (denim && /셔츠/.test(top) && !/티\s*셔츠|스웨트\s*셔츠/.test(top)) return {
-    direction: 'smart_casual', reason: '셔츠에 데님을 맞춰서 단정하면서도 너무 차려입은 느낌이 들지 않아요.',
+    direction: 'smart_casual', reason: '셔츠에 데님이면 깔끔하면서도 너무 차려입은 티는 안 나요.',
   }
   if (denim && /재킷|자켓/.test(outer) && /부츠/.test(shoes)) return {
-    reason: '데님에 재킷을 걸쳐 단정하게 잡고, 부츠로 바짓단에 무게감을 줬어요.',
+    reason: '데님에 부츠를 신으면 재킷도 좀 더 캐주얼해 보여요.',
   }
   return undefined
 }
@@ -98,45 +98,45 @@ export function chatPairReason(items: StyleRuleItem[], request: OutfitRequestPre
 
   if (work && request.comfortPreferred) {
     if (roomier(pants) && bottom === '와이드 팬츠' && outer === '재킷') {
-      return '통이 넓은 와이드 팬츠로 여유를 주고 재킷으로 단정함을 살린 출근룩이에요.'
+      return '통이 넉넉한 와이드 팬츠도 재킷이랑 입으면 출근하기에 충분히 단정해요.'
     }
     if (roomier(pants) && bottom === '치노 팬츠' && outer === '코트') {
-      return '출근길엔 코트로 격식을 갖추고, 바지는 여유 있는 치노 팬츠로 골라 딱딱한 느낌을 덜었어요.'
+      return '출근할 때 코트에 여유 있는 치노 팬츠를 입으면 한결 편해 보여요.'
     }
     if (roomier(pants) && shoes === '로퍼' && /팬츠|데님|슬랙스|바지/.test(bottom ?? '')) {
       return bottom === '슬랙스'
-        ? '슬랙스는 통이 여유로운 걸로 고르고, 로퍼로 출근에 필요한 격식을 갖췄어요.'
-        : '여유 있는 하의로 활동적인 느낌을 살리고 로퍼로 출근에 필요한 격식을 갖췄어요.'
+        ? '통이 넉넉한 슬랙스에 로퍼를 신으면 출근 차림으로도 말끔해요.'
+        : '출근할 땐 통이 넓은 바지에 로퍼만 신어도 꽤 단정해 보여요.'
     }
     if (shoes === '스니커즈' && outer === '재킷') return '출근길에 스니커즈를 신어도 재킷을 걸치면 덜 캐주얼해 보여요.'
     if (roomier(top) && (shoes === '구두' || shoes === '로퍼')) {
-      return '상의는 품이 넉넉한 걸로 고르고, 겉옷을 벗어도 차려입은 느낌이 남도록 신발에 힘을 줬어요.'
+      return `넉넉한 상의에 ${shoes}를 신으면 사무실에서 겉옷을 벗어도 말끔해요.`
     }
   }
   if (work && bottom === '데님' && shoes === '부츠' && top.subcategory === '후드') {
-    return '후드와 데님으로 편하게 입되 부츠로 무게를 더해 캐주얼한 출근룩으로 골랐어요.'
+    return '후드에 데님 입고 출근하는 날엔 부츠를 신으면 좀 더 말끔해 보여요.'
   }
   if (request.occasion === 'date' && roomier(top) && outer === '재킷' && top.subcategory === '니트') {
-    return '품이 넉넉한 니트로 재킷의 딱딱한 느낌을 덜어 편안한 데이트룩으로 골랐어요.'
+    return '데이트할 땐 재킷 안에 넉넉한 니트를 입으면 한결 편해 보여요.'
   }
   if (top.subcategory === '후드' && outer === '코트' && bottom === '치노 팬츠') {
-    return '치노 팬츠는 코트와 입으면 가볍고, 후드와 입으면 한결 단정해 보여요.'
+    return '후드에 치노 팬츠를 입으면 코트를 벗어도 꽤 단정해요.'
   }
   if (bottom === '슬랙스' && outer === '패딩' && top.subcategory === '니트') {
-    return '밖에서는 패딩으로 보온을 챙기고, 실내에서는 니트와 슬랙스만으로도 차려입은 느낌이 나요.'
+    return '실내에서 패딩을 벗어도 니트와 슬랙스만으로 충분히 단정해 보여요.'
   }
   if (work && bottom === '슬랙스' && shoes === '구두' && top.subcategory === '니트' && /브이\s*넥/.test(top.name)) {
-    return '슬랙스와 구두로 격식을 갖추고, 목이 트인 브이넥 니트로 딱딱함을 덜었어요.'
+    return '슬랙스에 구두를 신어도 브이넥 니트 덕에 덜 딱딱해 보여요.'
   }
   if (work && shoes === '로퍼' && bottom === '데님') return '데님에 로퍼를 신으면 겉옷을 벗어도 출근 차림에 어울려요.'
   if (work && shoes === '스니커즈' && roomier(top)) {
-    return '품이 넉넉한 상의에 스니커즈를 맞춰 겉옷을 벗으면 한결 가볍게 보이도록 골랐어요.'
+    return '넉넉한 상의에 스니커즈면 편하게 출근하기 좋은 차림이에요.'
   }
   if (bottom === '와이드 팬츠' && roomier(pants) && getObservedRecommendationAttributes(top)?.silhouette === 'regular') {
-    return '상의는 기본 핏으로 골라 와이드 팬츠의 넓은 폭이 더 잘 보여요.'
+    return '상의가 너무 크지 않아서 와이드 팬츠의 넓은 통이 더 잘 보여요.'
   }
   if (outer === '재킷' && top.subcategory === '니트') {
-    return '재킷의 각진 느낌을 니트로 부드럽게 풀었어요.'
+    return '재킷 안에 니트를 입으면 인상이 한결 부드러워 보여요.'
   }
   return chatStyle(items)?.reason
 }
@@ -191,31 +191,31 @@ export function chatColorReason(items: StyleRuleItem[], anchors: readonly string
       return { key: 'accent', priority: priority + 2, text: `${support.label} 덕분에 ${accent.label}의 선명한 색이 더 또렷하게 보여요.` }
     }
     if (other.item.category === 'shoes' && base.name === other.name) {
-      return { key: 'shoes', priority, text: `${base.label}부터 ${other.label}까지 같은 색을 반복해 위아래가 하나로 이어져 보여요.` }
+      return { key: 'shoes', priority, text: `${base.label}부터 ${other.label}까지 색이 맞아서 위아래가 자연스럽게 이어져요.` }
     }
     if (relation === 'tone-on-tone' || (base.name === other.name && gap >= 0.08)) {
-      return { key: 'tone', priority, text: `${pair}의 톤을 조금 달리해 한 계열로 입어도 두 옷의 경계가 또렷해요.` }
+      return { key: 'tone', priority, text: `${pair}${other.final ? '은' : '는'} 같은 계열인데도 밝기가 달라서 밋밋하지 않아요.` }
     }
     if (gap >= 0.2) {
       const inner = light.item.category === 'top' && dark.item.category === 'outer'
       const object = light.label + (light.final ? '을' : '를')
       if (inner && used.has('inner')) {
-        return { key: 'layers', priority, text: `${pair}의 밝기 차이 덕분에 겹쳐 입어도 두 옷이 또렷이 구분돼요.` }
+        return { key: 'layers', priority, text: `${pair}${other.final ? '은' : '는'} 밝기가 달라서 겹쳐 입어도 잘 구분돼요.` }
       }
       return {
         key: inner ? 'inner' : 'contrast', priority: priority + 1,
         text: inner
-          ? `${dark.label} 안에 밝은 ${object} 받쳐 얼굴 쪽으로 시선이 가게 했어요.`
-          : `${dark.label}에 ${object} 더해 전체가 무거워 보이지 않아요.`,
+          ? `${dark.label} 안에 밝은 ${object} 입으면 얼굴 쪽으로 시선이 가요.`
+          : `${dark.label}에 ${object} 곁들이면 전체가 덜 무거워 보여요.`,
       }
     }
     if (base.name === other.name) {
-      return { key: 'same', priority, text: `${pair}의 색을 맞춰 두 옷이 한 벌처럼 이어져 보여요.` }
+      return { key: 'same', priority, text: `${pair}${other.final ? '은' : '는'} 색이 비슷해서 한 벌처럼 이어져 보여요.` }
     }
     if (gap < 0.14) {
-      return { key: 'soft', priority, text: `${pair}의 밝기가 비슷해 색이 달라도 어느 한쪽만 튀지 않아요.` }
+      return { key: 'soft', priority, text: `${pair}${other.final ? '은' : '는'} 밝기가 비슷해서 어느 한쪽도 튀지 않아요.` }
     }
-    return { key: 'step', priority, text: `${dark.label}에서 ${light.label}까지 한 단계 밝아져 두 색이 부드럽게 이어져요.` }
+    return { key: 'step', priority, text: `${dark.label}보다 ${light.label}${light.final ? '이' : '가'} 살짝 밝아서 두 색이 부드럽게 이어져요.` }
   })
   // 비슷한 색 관계가 반복될 때는 다른 옷의 배색도 비교하되 중심 옷을 유지한다.
   const rank = (x: typeof options[number]) => x.priority - (used.has(x.key) ? 4 : 0)
@@ -234,7 +234,7 @@ export function chatCombinationPoint(items: StyleRuleItem[], summary: string) {
 
   if (outer && bottom && !(mentioned(outer) && mentioned(bottom))) {
     if (outer.subcategory === '패딩' && bottom.subcategory === '슬랙스') {
-      return '패딩에 슬랙스를 받쳐 입으면 편안한 차림에도 단정한 느낌이 남아요.'
+      return '패딩을 입어도 슬랙스 덕에 꽤 단정해 보여요.'
     }
     const style = chatStyle([outer, bottom])
     if (style && !summary.includes(style.reason)) return style.reason
@@ -279,9 +279,12 @@ export function chatExplanation(
   const evidence = request && (weak || missingComfort) ? chatPairReason(items, request) : undefined
   const why = evidence ?? (weak ? chatStyle(items)?.reason : tip)
   const palette = chatColorReason(items, anchors, used)
-  const intent = occasion === 'date' ? '데이트룩' : occasion === 'work' || /출근/.test(message) ? '출근룩'
-    : occasion === 'weekend' ? '주말룩' : undefined
-  const lead = why ?? (fallback || (intent && palette ? `${intent}으로 이 조합을 골랐어요.` : undefined))
+  const lead = why || fallback
+  if (!lead && palette) {
+    const when = occasion === 'date' ? '데이트할 땐 ' : occasion === 'work' || /출근/.test(message) ? '출근할 땐 '
+      : occasion === 'weekend' ? '주말엔 ' : ''
+    return { summary: when + palette, palette }
+  }
   if (lead && palette) return { summary: lead + (/[.?]$/.test(lead) ? ' ' : '. ') + palette, palette }
   return { summary: lead || palette || fallback, palette }
 }

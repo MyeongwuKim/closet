@@ -540,12 +540,12 @@ function describeComfort(items: WardrobeItemWithImages[]) {
   const features = new Set(items.map(getComfortFeature))
   const slacks = items.some(item => item.category === 'bottom' && /슬랙스/.test(item.name + ' ' + (item.subcategory ?? '')))
   const shoes = [...features].find(feature => feature === '슬립온' || feature === '스니커즈' || feature === '운동화')
-  const withShoes = shoes && (shoes === '슬립온' ? '슬립온으로' : shoes + '로')
-  if (slacks && withShoes) return `슬랙스로 단정함을 살리고 ${withShoes} 격식을 조금 덜었어요.`
-  if (slacks && features.has('니트')) return '슬랙스에 니트를 맞춰 단정하면서도 부드러운 인상을 살렸어요.'
-  if (slacks && features.has('가디건')) return '슬랙스에 가디건을 걸쳐 격식을 조금 덜었어요.'
-  if (features.has('roomy')) return '몸에 딱 붙지 않도록 여유 있는 핏의 하의를 골랐어요.'
-  if (withShoes) return `${withShoes} 편안한 분위기를 냈어요.`
+  const withShoes = shoes && (shoes === '슬립온' ? '슬립온을' : shoes + '를')
+  if (slacks && withShoes) return `슬랙스에 ${withShoes} 신으면 너무 차려입은 티가 안 나요.`
+  if (slacks && features.has('니트')) return '슬랙스에 니트를 입으면 말끔하면서도 부드러워 보여요.'
+  if (slacks && features.has('가디건')) return '슬랙스에 가디건을 걸치면 한결 편해 보여요.'
+  if (features.has('roomy')) return '하의는 몸에 딱 붙지 않고 여유가 있어요.'
+  if (withShoes) return `${withShoes} 신으면 한결 편해 보여요.`
 }
 
 /** 실제로 함께 고른 옷의 배색·핏·질감이 어울리는 이유를 설명한다. */
@@ -583,7 +583,7 @@ function describeSelectedCombination(
   if (top?.colorMode === 'solid' && (!topAttributes || topAttributes.pattern === 'solid') &&
     bottom?.colorMode === 'solid' && bottomAttributes?.pattern === 'solid' &&
     stored && typeof stored === 'object' && 'texture' in stored && stored.texture === 'corduroy') {
-    reasons.push('코듀로이가 돋보이도록 단색 상의를 골랐어요.')
+    reasons.push('코듀로이에 단색 상의를 입으면 무늬가 없어도 심심하지 않아요.')
   }
   const comfort = comfortPreferred ? describeComfort(items) : undefined
   const summary = comfort ?? colors?.summary ?? reasons.shift() ?? (bottom
@@ -866,7 +866,7 @@ async function prepareReplacements(userId: string, input: TodayOutfitRecommendat
   // 버튼용으로 조회할 때는 최종 세 가지에만 설명을 붙인다.
   const replacement = ({ item, items, brightness, warmer }: ReturnType<typeof optionsFor>[number]): OutfitReplacement => {
     const description = describe(items)
-    // 바뀐 조합에서 확인되는 연출 의도를 먼저 보여 주고, 배색과 날씨는 세부 설명에 남긴다.
+    // 바뀐 옷끼리 어울리는 이유를 먼저 보여 주고 배색과 핏은 세부 설명에 남긴다.
     const reason = (request && chatPairReason(items, request)) ?? chatStyle(items)?.reason
     return { itemId: item.id, ...description, summary: reason ?? description.summary, brightness, warmer }
   }
