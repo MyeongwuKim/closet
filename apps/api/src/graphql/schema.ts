@@ -1,3 +1,5 @@
+import { stylingValues } from '../features/classification/fashionStyling.js'
+
 export const typeDefs = `#graphql
   enum PushPlatform {
     ios
@@ -149,6 +151,16 @@ export const typeDefs = `#graphql
     unknown
   }
 
+  enum FashionStyle { ${stylingValues.primaryStyle.join(' ')} }
+  enum FashionDesignType { ${stylingValues.designType.join(' ')} }
+  enum FashionLength { ${stylingValues.length.join(' ')} }
+  enum FashionShoulderType { ${stylingValues.shoulderType.join(' ')} }
+  enum FashionDesignComplexity { ${stylingValues.designComplexity.join(' ')} }
+  enum FashionVisualWeight { ${stylingValues.visualWeight.join(' ')} }
+  enum FashionLogoVisibility { ${stylingValues.logoVisibility.join(' ')} }
+  enum FashionColorComposition { ${stylingValues.colorComposition.join(' ')} }
+  enum FashionDesignDetail { ${stylingValues.designDetails.join(' ')} }
+
   type FashionItemAttributes {
     layerRole: FashionLayerRole!
     silhouette: FashionSilhouette!
@@ -164,6 +176,17 @@ export const typeDefs = `#graphql
     bottomLegShape: FashionBottomLegShape
     bottomWaistStyle: FashionBottomWaistStyle
     bottomFrontPleats: FashionTrimPresence
+    primaryStyle: FashionStyle
+    secondaryStyles: [FashionStyle!]
+    designType: FashionDesignType
+    designDescription: String
+    length: FashionLength
+    shoulderType: FashionShoulderType
+    designComplexity: FashionDesignComplexity
+    visualWeight: FashionVisualWeight
+    designDetails: [FashionDesignDetail!]
+    logoVisibility: FashionLogoVisibility
+    colorComposition: FashionColorComposition
     warmth: FashionWarmth!
     formality: Float!
     confidence: Float!
@@ -184,6 +207,17 @@ export const typeDefs = `#graphql
     bottomLegShape: FashionBottomLegShape
     bottomWaistStyle: FashionBottomWaistStyle
     bottomFrontPleats: FashionTrimPresence
+    primaryStyle: FashionStyle
+    secondaryStyles: [FashionStyle!]
+    designType: FashionDesignType
+    designDescription: String
+    length: FashionLength
+    shoulderType: FashionShoulderType
+    designComplexity: FashionDesignComplexity
+    visualWeight: FashionVisualWeight
+    designDetails: [FashionDesignDetail!]
+    logoVisibility: FashionLogoVisibility
+    colorComposition: FashionColorComposition
     warmth: FashionWarmth!
     formality: Float!
     confidence: Float!

@@ -790,3 +790,72 @@ test('겸용 집업을 8도에는 외투로, 12도에는 중간 옷으로 한 �
     assert.equal(first.items.filter(({ id }) => id === 'zip').length, 1)
   }
 })
+
+test('채팅에서 상의는 최대 열 벌을 비교하며 비슷한 옷보다 다른 디자인을 남긴다', () => {
+  const tops = Array.from({ length: 15 }, (_, index) => createItem('top' + index, 'top', '니트'))
+  const shirt = createItem('shirt', 'top', '셔츠')
+  const items = [...tops, shirt, createItem('bottom', 'bottom', '데님')]
+  const looks = buildOutfitCombinations(items, 'autumn', undefined, undefined, 'auto', undefined, undefined, undefined, undefined, true)
+  const selected = new Set(looks.map(look => look.items[0].id))
+  assert.equal(selected.size, 10)
+  assert.ok(selected.has('shirt'))
+})
+
+test('채팅은 요청한 코트와 고정한 옷을 모두 남기고 조합 수 대신 고유 의류 수를 제한한다', () => {
+  const wardrobe = (['top', 'bottom', 'outer'] as const).flatMap(category =>
+    Array.from({ length: 15 }, (_, index) => createItem(category + index, category, category)))
+  const chat = (requiredItemIds: string[]) => buildOutfitCombinations(
+    wardrobe, 'winter', undefined, undefined, 'auto', undefined, undefined, undefined,
+    { requiredItemIds, excludedItemIds: [], candidateItemIds: ['outer13', 'outer14'], strictColorScheme: false }, true,
+  )
+  const looks = chat([])
+  assert.ok(looks.length > 18)
+  const outerIds = new Set(looks.flatMap(look => look.items.filter(item => item.category === 'outer').map(item => item.id)))
+  assert.deepEqual(outerIds, new Set(['outer13', 'outer14']))
+  for (const [fixed, max] of [[['outer14'], 20], [['outer14', 'bottom14'], 10]] as const) {
+    const options = chat([...fixed])
+    assert.ok(options.length >= 3)
+    assert.ok(options.every(look => fixed.every(id => look.items.some(item => item.id === id))))
+    assert.ok(new Set(options.flatMap(look => look.items.map(item => item.id))).size <= max)
+  }
+})
+
+test('채팅에서 필수 색감·기온·제외한 조합 조건을 완화하지 않는다', () => {
+  const top = createItem('top', 'top', '셔츠')
+  const bottom = createItem('bottom', 'bottom', '데님')
+  const outer = createItem('outer', 'outer', '코트')
+  const chat = (temperature: number, exclusions?: Set<string>, scheme: 'auto' | 'accent' = 'auto') =>
+    buildOutfitCombinations([top, bottom, outer], 'winter', undefined, temperature, scheme, undefined, exclusions, undefined,
+      { requiredItemIds: ['outer'], excludedItemIds: [], strictColorScheme: true }, true)
+  assert.equal(chat(4).length, 1)
+  assert.deepEqual(chat(25), [])
+  assert.deepEqual(chat(4, undefined, 'accent'), [])
+  assert.deepEqual(chat(4, new Set([JSON.stringify(['bottom', 'outer', 'top'])])), [])
+})
+
+test('검정 코트가 모두 같은 종류로 분류돼도 다른 세부 디자인이 채팅 후보에 남는다', () => {
+  const coats = Array.from({ length: 12 }, (_, i) =>
+    createItem('coat' + i, 'outer', '코트', { fashionAttributes: {
+      ...createLayerAttributes('outer', 'heavy'),
+      designType: i === 11 ? 'duffle_coat' : 'balmacaan_coat',
+    } }))
+  const wardrobe = [createItem('t', 'top', '셔츠'), createItem('b', 'bottom', '데님'), ...coats]
+  const looks = buildOutfitCombinations(wardrobe, 'winter', undefined, 5, 'auto', undefined, undefined, undefined,
+    { requiredItemIds: [], excludedItemIds: [], candidateItemIds: coats.map(item => item.id), strictColorScheme: false }, true)
+  assert.equal(looks.length, 6)
+  assert.ok(looks.some(look => look.items.some(item => item.id === 'coat11')))
+})
+
+test('같은 옷장에서 채팅 조건에 따라 전달하는 고유 의류 수가 달라진다', () => {
+  const wardrobe = (['top', 'bottom', 'outer', 'midlayer', 'shoes', 'dress', 'accessory'] as const).flatMap(category =>
+    Array.from({ length: 10 }, (_, index) => createItem(category + index, category, category)))
+  for (const [filter, expected] of [
+    [{}, 40],
+    [{ occasion: 'work' }, 34],
+    [{ preferredColorItemIds: wardrobe.filter(item => item.category === 'top').map(item => item.id) }, 24],
+  ] as const) {
+    const looks = buildOutfitCombinations(wardrobe, 'winter', undefined, undefined, 'auto', undefined, undefined, undefined,
+      { requiredItemIds: [], excludedItemIds: [], strictColorScheme: false, ...filter }, true)
+    assert.equal(new Set(looks.flatMap(look => look.items.map(item => item.id))).size, expected)
+  }
+})

@@ -4,6 +4,7 @@ import type { FashionItemAttributes } from '@closet/types'
 import { ServiceError } from '../../graphql/errors.js'
 import { RawImage } from '@huggingface/transformers'
 import { analyzeGarmentSizeChartWithOpenAi } from './openAiGarmentSizeAnalyzer.js'
+import { pickStylingAttributes } from './fashionStyling.js'
 import { classifyWardrobeImageWithOpenAi } from './openAiWardrobeClassifier.js'
 
 const fashionAttributes: FashionItemAttributes = {
@@ -21,6 +22,17 @@ const fashionAttributes: FashionItemAttributes = {
   bottomLegShape: 'unknown',
   bottomWaistStyle: 'unknown',
   bottomFrontPleats: 'unknown',
+  primaryStyle: 'minimal',
+  secondaryStyles: ['casual', 'smart_casual'],
+  designType: null,
+  designDescription: null,
+  length: 'regular',
+  shoulderType: 'dropped',
+  designComplexity: 'simple',
+  visualWeight: 'medium',
+  designDetails: [],
+  logoVisibility: null,
+  colorComposition: 'solid',
   warmth: 'medium',
   formality: 0.4,
   confidence: 0.9,
@@ -288,4 +300,50 @@ test('Luna 분류와 사이즈표는 모두 low 추론이 포함된 요청을 �
   assert.equal(chartBody.model, 'gpt-6-luna')
   assert.deepEqual(chartBody.reasoning, { effort: 'low' })
   assert.equal(chart.model, 'gpt-6-luna')
+})
+
+test('옷 사진 한 번의 분석으로 스타일과 디자인을 얻고 불확실한 속성은 미확인으로 둔다', async (t) => {
+  const attributes: FashionItemAttributes = {
+    ...fashionAttributes,
+    layerRole: 'outer',
+    primaryStyle: 'preppy',
+    secondaryStyles: ['classic', 'casual'],
+    designType: 'duffle_coat',
+    designDetails: ['toggle_button'],
+  }
+  const request = mockClassification(t, attributes, { classificationKey: 'outer:coat' })
+  const result = await classifyWardrobeImageWithOpenAi(Buffer.from('test-image'), 'image/png')
+  assert.equal(request.mock.callCount(), 1)
+  const body = JSON.parse(String(request.mock.calls[0].arguments[1]?.body))
+  const { properties, required } = body.text.format.schema.properties.fashionAttributes
+  assert.equal(properties.primaryStyle.enum.filter(Boolean).length, 17)
+  assert.ok(properties.primaryStyle.enum.includes(null))
+  assert.equal(properties.secondaryStyles.maxItems, 2)
+  assert.equal(properties.designDetails.maxItems, 3)
+  assert.ok(properties.designType.enum.includes('duffle_coat'))
+  assert.deepEqual(new Set(required), new Set(Object.keys(properties)))
+  assert.match(body.input[0].content, /보온성과 별개/)
+  assert.deepEqual(result.fashionAttributes, attributes)
+})
+
+test('새 사진 분석에서 디자인 누락, 중복 스타일, 미등록 코드와 긴 설명을 거절한다', async (t) => {
+  for (const invalid of [
+    { shoulderType: undefined }, { primaryStyle: 'imaginary' }, { secondaryStyles: ['minimal'] },
+    { designDetails: ['hood'] }, { designType: 'other', designDescription: '가'.repeat(41) },
+  ]) {
+    await t.test(JSON.stringify(invalid), async (t) => {
+      mockClassification(t, { ...fashionAttributes, ...invalid })
+      await assert.rejects(classifyWardrobeImageWithOpenAi(Buffer.from('test-image'), 'image/png'),
+        /classification output is invalid/)
+    })
+  }
+})
+
+test('추천에는 검증된 스타일만 전달하고 비어 있는 값과 자유 입력은 제외한다', () => {
+  assert.deepEqual(pickStylingAttributes({
+    primaryStyle: 'casual', secondaryStyles: [], designType: 'other', designDescription: '색이 다른 소매',
+    designDetails: ['piping'], logoVisibility: null, note: 'unused',
+  }), { primaryStyle: 'casual', designType: 'other', designDetails: ['piping'] })
+  assert.deepEqual(pickStylingAttributes({ primaryStyle: 'invalid' }), {})
+  assert.deepEqual(pickStylingAttributes({ layerRole: 'outer' }), {})
 })

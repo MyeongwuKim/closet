@@ -51,3 +51,14 @@ test('분석값이 없는 옷도 선택한 값과 카테고리에 맞는 속성�
   assert.equal(attributes.warmth, 'medium')
   assert.equal(attributes.confidence, 0)
 })
+
+test('수동으로 소재를 수정해도 옷 분석으로 얻은 스타일과 디자인이 유지된다', () => {
+  const analyzed: FashionItemAttributes = {
+    ...analyzedAttributes,
+    primaryStyle: 'preppy', secondaryStyles: ['casual', 'classic'], designType: 'duffle_coat',
+    length: 'long', shoulderType: 'dropped', designComplexity: 'moderate', visualWeight: 'heavy',
+    designDetails: ['toggle_button'], logoVisibility: null, colorComposition: 'solid',
+  }
+  const updated = mergeEditableFashionAttributes(analyzed, { material: 'wool', warmth: 'heavy' }, 'outer')
+  assert.deepEqual(updated, { ...updated, ...analyzed, material: 'wool', warmth: 'heavy' })
+})

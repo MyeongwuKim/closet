@@ -8,6 +8,7 @@
 | 앱 인증 | [API 토큰이 WebView 저장소에도 복사됨](#webview-session) | 브리지 단위 검사·iOS 실행 확인 |
 | API | [서버별로 요청 한도가 따로 적용될 위험](#request-limits) | 격리한 MongoDB·Fastify |
 | 사용권 | [안내창을 한 번 열어도 내역 요청이 두 번 전송됨](#credit-history-subscription) | Playwright·모의 API |
+| 사용권 | [채팅 재추천 순번만 바뀌어 같은 결과가 두 번 정산됨](#chat-recommendation-credit-key) | 개발 중 모의 저장소·모델 |
 | 코디북 | [동시 저장으로 같은 조합이 두 번 등록됨](#duplicate-outfit) | 격리한 MongoDB |
 | 플래너 | [새로고침하면 보고 있던 주가 바뀜](#planner-week) | Playwright·모의 API |
 | 플래너 | [일부 실패 시 이미 저장한 날짜를 다시 전송할 위험](#weekly-partial-save) | Playwright·모의 API |
@@ -794,3 +795,33 @@ Playwright로 설정의 사용권 안내창을 한 번 열었을 때 1440px 화�
 
 - [사용권 내역 조회](../apps/web/src/features/lookbook/api/previewCreditQueries.ts)
 - [사용권 안내창 회귀 검사](../tests/ai-credit-history.spec.ts)
+
+<a name="chat-recommendation-credit-key"></a>
+
+## 채팅 재추천 순번만 바뀌어 같은 결과가 두 번 정산됨
+
+### 문제
+
+채팅 추천 개발 중 같은 옷장과 요청으로 재추천 순번만 0에서 1로 변경했다. 모의 모델은 한 번 호출됐지만 사용권 저장소에서 두 번 성공 정산되는 현상을 재현했다.
+
+### 원인
+
+일반 추천은 순번에 따라 모델에 전달하는 조합을 순환한다. 채팅에서는 추천 가능한 의류와 조합을 별도로 선별하므로 순번만 달라져도 모델 입력은 같았다. 실행기는 결과를 재사용했지만 사용권 키에는 순번이 남아 새 요청으로 처리됐다.
+
+### 해결
+
+채팅에서만 사용권 키의 순번을 0으로 통일한다. 실제로 본 코디가 제외되거나 후보가 바뀌는 경우를 구분하도록 조합별 옷 번호와 수정 시각을 해시해 실행기와 사용권 양쪽에 전달한다.
+
+### 개선 결과
+
+같은 대화와 후보에 순번만 바꿔 두 번 요청하면 첫 번째 결과를 재사용한다. 일반 추천의 순번 처리는 유지한다.
+
+### 검증
+
+`apps/api`에서 `node --import tsx --test src/features/outfit/today-outfit-recommendation.service.test.ts`를 실행했다. 순번 회귀 사례에서 모의 모델 호출과 성공 정산이 각각 한 번이었다. 실제 계정의 사용권은 사용하지 않았다.
+
+### 관련 코드
+
+- [추천과 정산 입력](../apps/api/src/features/outfit/today-outfit-recommendation.service.ts)
+- [채팅 후보 해시](../apps/api/src/features/outfit/outfit-chat-selection.ts)
+- [추천 회귀 검사](../apps/api/src/features/outfit/today-outfit-recommendation.service.test.ts)

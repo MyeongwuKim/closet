@@ -10,6 +10,7 @@ import { ServiceError } from '../../graphql/errors.js'
 import { assertTextCharacters } from '../../lib/inputText.js'
 import { parseDateOnly } from '../../lib/date.js'
 import { getKoreaDate } from '@closet/types/wardrobe-preferences'
+import { stylingSchema, validStylingAttributes } from '../classification/fashionStyling.js'
 import { imageRepository } from '../image/image.repository.js'
 import {
   wardrobeRepository,
@@ -118,10 +119,19 @@ const fashionAttributeValues = {
 function normalizeFashionAttributes(
   value: FashionItemAttributes | null | undefined,
   category: ClothingCategory | null | undefined,
+  storedAttributes?: unknown,
 ) {
   if (!value) return undefined
 
+  // 구버전 폼은 같은 카테고리의 소재만 편집해도 분석 JSON을 통째로 교체한다.
+  // 새 필드를 하나라도 보냈다면 명시한 null까지 그대로 사용한다.
+  const legacyEdit = !Object.keys(stylingSchema).some(key => Object.hasOwn(value, key))
+  const retained = legacyEdit && storedAttributes && typeof storedAttributes === 'object'
+    ? Object.fromEntries(Object.entries(storedAttributes).filter(([key]) => Object.hasOwn(stylingSchema, key)))
+    : {}
+
   const isValid =
+    validStylingAttributes(value) &&
     fashionAttributeValues.layerRole.includes(value.layerRole) &&
     fashionAttributeValues.silhouette.includes(value.silhouette) &&
     fashionAttributeValues.pattern.includes(value.pattern) &&
@@ -183,6 +193,7 @@ function normalizeFashionAttributes(
     : {}
 
   return {
+    ...(validStylingAttributes(retained) ? retained : {}),
     ...value,
     texture: value.texture ?? 'unknown',
     ribbedCuffs: value.ribbedCuffs ?? 'unknown',
@@ -580,6 +591,7 @@ export const wardrobeService = {
           : normalizeFashionAttributes(
               input.fashionAttributes,
               nextCategory,
+              nextCategory === currentItem.category ? currentItem.fashionAttributes : undefined,
             ) as unknown as Prisma.InputJsonValue,
       additionalCategories: normalizeAdditionalCategories(
         nextCategory,

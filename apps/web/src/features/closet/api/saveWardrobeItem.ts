@@ -1,3 +1,4 @@
+import { fashionAttributeFields } from './fashionAttributeFields'
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { getAccessToken } from '../../../lib/auth'
 import { advanceOutfitRecommendationRevision } from '../../lookbook/api/outfitRecommendationCache'
@@ -246,12 +247,7 @@ export async function saveWardrobeItem(
         createWardrobeItem(input: $input) {
           id name brandName createdAt category additionalCategories subcategory colorName colorDetailName
           colorHex colorMode seasons tags storageLocation
-          fashionAttributes {
-            layerRole silhouette pattern material texture warmth formality confidence
-            ribbedCuffs ribbedHem ribbedNeckline
-            necklineStyle frontOpeningStyle pocketStyle
-            bottomLegShape bottomWaistStyle bottomFrontPleats
-          }
+          ${fashionAttributeFields}
           sizeLabel shoulderWidthCm chestWidthCm sleeveLengthCm
           totalLengthCm waistWidthCm hipWidthCm inseamCm
           thighWidthCm riseCm hemWidthCm

@@ -408,3 +408,66 @@ test('옷 등록·수정은 한글과 특수문자를 유지하고 너무 긴 �
   assert.equal(create.mock.callCount(), 1)
   assert.equal(update.mock.callCount(), 0)
 })
+
+test('표준 유형 밖의 디자인 설명과 추천용 스타일은 옷 속성 JSON에 저장한다', async (t) => {
+  const create = mockWardrobeCreate(t)
+  const added = {
+    primaryStyle: 'minimal', secondaryStyles: ['casual', 'classic'],
+    designType: 'other', designDescription: '옆선 배색이 있는 니트', length: 'regular',
+    shoulderType: 'raglan', designDetails: ['piping'], designComplexity: 'simple',
+    visualWeight: 'light', logoVisibility: null, colorComposition: 'two_tone',
+  } satisfies Partial<FashionItemAttributes>
+  await wardrobeService.create('viewer', { ...createInput, fashionAttributes: { ...legacyFashionAttributes, ...added } })
+  const stored = create.mock.calls[0]?.arguments[0].fashionAttributes as unknown as FashionItemAttributes
+  for (const [key, value] of Object.entries(added)) {
+    assert.deepEqual(stored[key as keyof FashionItemAttributes], value)
+  }
+})
+
+test('추천용 속성은 미분류를 허용하되 유효하지 않은 조합은 저장하지 않는다', async (t) => {
+  const create = mockWardrobeCreate(t)
+  for (const invalid of [
+    { primaryStyle: null, secondaryStyles: ['classic'] },
+    { primaryStyle: 'casual', secondaryStyles: ['classic', 'minimal', 'formal'] },
+    { primaryStyle: 'casual', secondaryStyles: ['minimal', 'minimal'] },
+    { designType: 'other', designDescription: '숨은\n명령' },
+    { designType: 'duffle_coat', designDescription: '불필요한 설명' },
+    { designDetails: ['toggle_button', 'toggle_button'] },
+    { colorComposition: 'maybe' },
+  ]) {
+    await assert.rejects(wardrobeService.create('viewer', {
+      ...createInput, fashionAttributes: { ...legacyFashionAttributes, ...invalid } as FashionItemAttributes,
+    }), { code: 'INVALID_FASHION_ATTRIBUTES' })
+  }
+  assert.equal(create.mock.callCount(), 0)
+  await wardrobeService.create('viewer', {
+    ...createInput, fashionAttributes: { ...legacyFashionAttributes, primaryStyle: null, secondaryStyles: [] },
+  })
+  assert.equal(create.mock.callCount(), 1)
+})
+
+test('구버전의 동일 카테고리 수정만 기존 스타일 분석을 이어받고 명시적 초기화는 보존한다', async (t) => {
+  const saved = {
+    primaryStyle: 'minimal', secondaryStyles: ['casual'],
+    designType: 'other', designDescription: '어깨를 따라 이어지는 선',
+  }
+  t.mock.method(wardrobeRepository, 'findById', async () => ({
+    category: 'top', additionalCategories: [],
+    fashionAttributes: { ...legacyFashionAttributes, ...saved },
+  }) as never)
+  const update = t.mock.method(wardrobeRepository, 'update',
+    async (_itemId: string, data: UpdateWardrobeItemData) => data as never)
+  const edits = { ...legacyFashionAttributes, warmth: 'heavy' } as const
+  await wardrobeService.update('viewer', 'item-1', { fashionAttributes: edits })
+  await wardrobeService.update('viewer', 'item-1', { fashionAttributes: { ...edits, primaryStyle: null } })
+  await wardrobeService.update('viewer', 'item-1', { fashionAttributes: edits, category: 'outer' })
+  const [legacy, cleared, changed] = update.mock.calls.map(({ arguments: args }) =>
+    args[1].fashionAttributes as unknown as FashionItemAttributes)
+  assert.equal(legacy.warmth, 'heavy')
+  assert.equal(legacy.primaryStyle, saved.primaryStyle)
+  assert.deepEqual(legacy.secondaryStyles, saved.secondaryStyles)
+  assert.equal(legacy.designDescription, saved.designDescription)
+  assert.equal(cleared.primaryStyle, null)
+  assert.equal(cleared.secondaryStyles, undefined)
+  assert.equal(changed.primaryStyle, undefined)
+})

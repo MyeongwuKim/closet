@@ -1,3 +1,4 @@
+import { fashionAttributeFields } from './fashionAttributeFields'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   ClothingCategory,
@@ -102,12 +103,7 @@ export function useWardrobeItemsQuery(enabled = true, options: { refetchOnMount?
             wardrobeItems {
               id name brandName createdAt archivedAt category additionalCategories subcategory colorName colorDetailName
               colorHex colorMode seasons tags storageLocation wearAvoidanceReason recommendationResumeOn
-              fashionAttributes {
-                layerRole silhouette pattern material texture warmth formality confidence
-                ribbedCuffs ribbedHem ribbedNeckline
-                necklineStyle frontOpeningStyle pocketStyle
-                bottomLegShape bottomWaistStyle bottomFrontPleats
-              }
+              ${fashionAttributeFields}
               sizeLabel shoulderWidthCm chestWidthCm sleeveLengthCm
               totalLengthCm waistWidthCm hipWidthCm inseamCm
               thighWidthCm riseCm hemWidthCm
@@ -204,12 +200,7 @@ export interface UpdateWardrobeItemVariables {
 export const wardrobeItemFields = `
   id name brandName createdAt archivedAt category additionalCategories subcategory colorName colorDetailName
   colorHex colorMode seasons tags storageLocation wearAvoidanceReason recommendationResumeOn
-  fashionAttributes {
-    layerRole silhouette pattern material texture warmth formality confidence
-    ribbedCuffs ribbedHem ribbedNeckline
-    necklineStyle frontOpeningStyle pocketStyle
-    bottomLegShape bottomWaistStyle bottomFrontPleats
-  }
+  ${fashionAttributeFields}
   sizeLabel shoulderWidthCm chestWidthCm sleeveLengthCm
   totalLengthCm waistWidthCm hipWidthCm inseamCm
   thighWidthCm riseCm hemWidthCm
