@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ClothingCategory, TodayOutfitRecommendation, WardrobeItem } from '@closet/types'
 import { applyForecastSeason, conversationMessages, newConversationRequest, planConversation, type OutfitSelection } from '../src/features/plan/utils/conversationOutfit'
+import { parseConversationReplacement } from '../src/features/plan/utils/conversationReplacement'
 
 const date = '2026-12-28'
 
@@ -69,6 +70,106 @@ function selection(): OutfitSelection {
     choices: [choice(coat, knit, pants), choice(coat, shirt, slacks), choice(coat, knit, slacks)],
   }
 }
+
+test('직접 교체는 현재 보던 코디를 사용하고 번호를 지정하면 그 코디의 한 벌을 고른다', () => {
+  const last = selection()
+  for (const message of ['두 번째 코디에서 바지만', '2번 코디의 바지만 바꿔 줘', '코디 2에서 바지만 교체해 주세요']) {
+    const swap = parseConversationReplacement(message, last, wardrobe)
+    assert.equal(swap?.kind, 'swap', message)
+    assert.equal(swap.index, 1)
+    assert.equal(swap.targetItemId, slacks.id)
+  }
+  assert.equal(last.index, 0)
+  last.index = 1
+  for (const message of ['이너만 더 밝게', '밝은 이너', '이너를 밝게 바꿔 줘', '이너만 더 밝은 색으로 바꿔줘']) {
+    assert.deepEqual(parseConversationReplacement(message, last, wardrobe),
+      { kind: 'swap', index: 1, targetItemId: shirt.id, brightness: 'lighter' }, message)
+  }
+  assert.deepEqual(parseConversationReplacement('상의만 어둡게', last, wardrobe),
+    { kind: 'swap', index: 1, targetItemId: shirt.id, brightness: 'darker' })
+  assert.deepEqual(parseConversationReplacement('더 따뜻한 겉옷으로', last, wardrobe),
+    { kind: 'swap', index: 1, targetItemId: coat.id, warmer: true })
+  assert.deepEqual(parseConversationReplacement('다른 아우터', last, wardrobe),
+    { kind: 'swap', index: 1, targetItemId: coat.id })
+  assert.deepEqual(parseConversationReplacement('바지만 바꿔 줄 수 있어?', last, wardrobe),
+    { kind: 'swap', index: 1, targetItemId: slacks.id })
+  const otherCoat = { ...coat, id: 'other' }
+  assert.deepEqual(parseConversationReplacement('바지는 그대로 두고 코트만 바꿔줘', last, [...wardrobe, otherCoat]),
+    { kind: 'swap', index: 1, targetItemId: coat.id, allowedItemIds: [otherCoat.id] })
+  assert.deepEqual(last.request.pinned, [])
+})
+
+test('교체한 옷과 제외 조건은 그 코디에서 다시 요청할 때만 반영한다', () => {
+  const last = selection()
+  const original = last.choices[0]
+  last.request.filters.requiredItemIds = [coat.id]
+  last.request.filters.candidateItemIds = undefined
+  last.request.anchors = [coat.id]
+  assert.equal(parseConversationReplacement('다른 아우터', last, wardrobe)?.kind, 'notice')
+  last.choices[0] = { ...choice(parka, knit, pants), changes: { previous: original, picked: [parka.id], removed: [coat.id] } }
+  const modify = (index: number) => {
+    const plan = planConversation('편안한 룩 추천해줘', wardrobe, date, null, { ...last, index }, undefined, undefined, undefined, 'change')
+    assert.equal(plan.kind, 'request')
+    return plan.request.filters
+  }
+  assert.deepEqual(modify(0).requiredItemIds, [parka.id])
+  assert.deepEqual(modify(0).excludedItemIds, [coat.id])
+  assert.deepEqual(modify(1).requiredItemIds, [coat.id])
+  assert.deepEqual(modify(1).excludedItemIds, [])
+  last.choices[0] = original
+  assert.deepEqual(modify(0).requiredItemIds, [coat.id])
+  assert.deepEqual(modify(0).excludedItemIds, [])
+})
+
+test('종류·상품·색을 명시한 교체는 그 조건에 맞는 새 옷만 허용한다', () => {
+  const last = selection()
+  const shoes = item('shoes', '더비', 'shoes', '구두')
+  const sneakers = item('sneakers', '캔버스화', 'shoes', '스니커즈')
+  const boots = item('boots', '부츠', 'shoes', '부츠')
+  const white = { ...shirt, id: 'cream', name: '옥스퍼드', colorName: '화이트' }
+  last.choices[0].items.push(shoes)
+  const items = [...wardrobe, white, shoes, sneakers, boots]
+  for (const [message, targetItemId, allowed] of [
+    ['신발을 스니커즈로', shoes.id, sneakers.id], ['구두 대신 운동화로', shoes.id, sneakers.id],
+    ['코트 말고 패딩', coat.id, parka.id], ['코트 아니 패딩으로', coat.id, parka.id],
+    ['다른 흰 이너로', knit.id, white.id], ['이너만 흰색으로 바꿔줘', knit.id, white.id],
+    ['옥스퍼드 셔츠로 바꿔 줘', knit.id, shirt.id], ['바지를 슬랙스로 교체', pants.id, slacks.id],
+  ]) {
+    assert.deepEqual(parseConversationReplacement(message, last, items),
+      { kind: 'swap', index: 0, targetItemId, allowedItemIds: [allowed] }, message)
+  }
+})
+
+test('고정된 옷과 없는 번호·부위·후보는 교체 안내로 종료하고 유료 추천을 준비하지 않는다', () => {
+  const last = selection()
+  const missing = wardrobe.filter(x => x !== parka)
+  for (const message of ['코트 말고 패딩', '다른 아우터', '신발을 스니커즈로', '4번 코디의 이너만 더 밝게']) {
+    assert.equal(parseConversationReplacement(message, last, missing)?.kind, 'notice', message)
+  }
+  assert.equal(parseConversationReplacement('신발을 메리제인으로 바꿔줘', last, wardrobe)?.kind, 'notice')
+  assert.equal(parseConversationReplacement('바지만 바꿔 줘', last, wardrobe.filter(x => x !== knit))?.kind, 'notice')
+  const paused: WardrobeItem[] = [...missing, { ...parka, wearAvoidanceReason: 'fit_issue' }]
+  assert.equal(parseConversationReplacement('다른 아우터', last, paused)?.kind, 'notice')
+  last.request.filters.excludedItemIds = [slacks.id]
+  assert.equal(parseConversationReplacement('바지만 바꿔 줘', last, wardrobe)?.kind, 'notice')
+  last.request.filters.excludedItemIds = []
+  last.request.pinned = [pants.id]
+  last.request.directItemId = coat.id
+  for (const message of ['바지만 바꿔 줘', '두 번째 코디에서 이너만 더 밝게', '코트 말고 패딩']) {
+    const notice = parseConversationReplacement(message, last, wardrobe)
+    assert.equal(notice?.kind, 'notice', message)
+    assert.match(notice.note, /고정|직접/)
+  }
+})
+
+test('스타일·날짜·복합 변경과 근거·날씨·고정·복원은 기존 대화 판정에 맡긴다', () => {
+  for (const message of ['편안한 룩 추천해줘', '좀 더 밝게', '바지만 바꾸고 캐주얼하게', '코트로 데이트룩 추천해줘',
+    '검은 코트에 흰 이너', '바지와 이너를 바꿔 줘', '내일은 다른 아우터', '왜 이 바지야?', '이너는 어때?',
+    '이 코트로 추울까?', '바지만 고정해 줘', '이전 바지로 복원', '아까 두 번째 코디 보여줘',
+    '바지를 남성적인 느낌으로 바꿔줘', '코트를 출근룩으로 바꿔줘', '이너를 봄에 맞는 색으로 바꿔 줘']) {
+    assert.equal(parseConversationReplacement(message, selection(), wardrobe), undefined, message)
+  }
+})
 
 test('검은 아우터 후보에서 직접 고른 옷과 무채색 조건을 새 추천에 전달한다', () => {
   const plan = planConversation('검은색 아우터로 해서 무채색 코디할래', wardrobe, date, null, undefined, parka.id)
@@ -294,6 +395,55 @@ test('데이트 코디를 더 편하게 바꾸면 약속을 유지하고 독립 
     assert.deepEqual(fresh.request.filters.requiredItemIds, [])
     assert.equal(fresh.request.scheme, 'auto')
   }
+})
+
+test('결과에서 직접 변경하면 같은 문장도 기존 약속과 날짜, 고정·제외·배색 조건을 유지한다', () => {
+  const first = planConversation('내일 겨울 데이트룩으로 패딩 말고 무채색 코디', wardrobe, date)
+  assert.equal(first.kind, 'request')
+  const last = { ...selection(), request: { ...first.request, pinned: [knit.id] } }
+  const message = '편안한 룩 추천해줘'
+  const edit = planConversation(message, wardrobe, date, null, last, undefined, undefined, undefined, 'change')
+  assert.equal(edit.kind, 'request')
+  assert.equal(edit.request.date, '2026-12-29')
+  assert.equal(edit.request.explicitSeason, 'winter')
+  assert.equal(edit.request.filters.occasion, 'date')
+  assert.equal(edit.request.filters.comfortPreferred, true)
+  assert.deepEqual(edit.request.filters.requiredItemIds, [knit.id])
+  assert.deepEqual(edit.request.filters.excludedItemIds, [parka.id])
+  assert.equal(edit.request.scheme, 'achromatic')
+  assert.equal(edit.request.filters.strictColorScheme, true)
+  assert.deepEqual(conversationMessages([last], edit.request), [first.request.message, message])
+  const fresh = planConversation(message, wardrobe, date)
+  assert.equal(fresh.kind, 'request')
+  assert.equal(fresh.request.date, date)
+  assert.equal(fresh.request.filters.occasion, 'casual')
+  assert.deepEqual(fresh.request.filters.requiredItemIds, [])
+  assert.deepEqual(fresh.request.filters.excludedItemIds, [])
+})
+
+test('직접 입력에서 새 날짜·목적은 반영하고 직접 선택한 상품은 유지한다', () => {
+  const first = planConversation('내일 데이트룩', wardrobe, date, null, undefined, undefined, undefined, coat.id)
+  assert.equal(first.kind, 'request')
+  const last = { ...selection(), request: first.request }
+  const edit = planConversation('오늘 출근룩으로 추천해줘', wardrobe, date, null, last, undefined, undefined, undefined, 'change')
+  assert.equal(edit.kind, 'request')
+  assert.equal(edit.request.date, date)
+  assert.equal(edit.request.filters.occasion, 'work')
+  assert.equal(edit.request.directItemId, coat.id)
+  assert.deepEqual(edit.request.filters.requiredItemIds, [coat.id])
+  const broader = planConversation('아우터로 편안한 룩 추천해줘', wardrobe, date, null, last, undefined, undefined, undefined, 'change')
+  assert.equal(broader.kind, 'request')
+  assert.deepEqual(broader.request.filters.requiredItemIds, [coat.id])
+  assert.equal(broader.request.filters.candidateItemIds, undefined)
+})
+
+test('변경 화면에서 분위기만 바꾸면 처음에 자동 비교한 후보를 특정 옷으로 고정하지 않는다', () => {
+  const last = selection()
+  const change = planConversation('편안한 룩 추천해줘', wardrobe, date, null, last, undefined, undefined, undefined, 'change')
+  assert.equal(change.kind, 'request')
+  assert.deepEqual(change.request.filters.requiredItemIds, [])
+  assert.deepEqual(change.request.filters.candidateItemIds, [coat.id, parka.id])
+  assert.deepEqual(change.request.candidates[0], [coat, parka])
 })
 
 test('확인 전에 새 룩을 요청해도 이전 상황과 옷을 강제하지 않는다', () => {

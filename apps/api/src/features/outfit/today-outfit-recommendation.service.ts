@@ -5,7 +5,8 @@ import { prefersCleanStyle, conversationScopeInstructions, outfitConversationIns
 import { withRecommendationCredit } from '../preview-credits/recommendation-credit.service.js'
 import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
 import { isRecommendationText } from './recommendation-text.js'
-import { COLOR_RULES_VERSION, describeOutfitColors } from './outfit-color-rules.js'
+import { garmentWarmth } from './outfit-warmth.js'
+import { COLOR_RULES_VERSION, describeOutfitColors, getItemLightness } from './outfit-color-rules.js'
 import { aiExecutor } from '../../lib/ai/ai-execution.js'
 import { getOpenAiRequestConfig } from '../../lib/ai/openai-model.js'
 import { requestAiJson } from '../../lib/ai/ai-http.js'
@@ -18,12 +19,13 @@ import { requestAiJson } from '../../lib/ai/ai-http.js'
  * 실제 착용일 평균 기온과 비슷한 예보가 있으면 체감 이력으로 보온성 순위를 보정한다.
  * 전날 플래너·추천 기록의 핵심 조합은 제외하고 조건이 맞는 범위에서 최근 신발의 반복도 줄인다.
  * 대화에서 고정한 옷과 필수 색감은 조합 단계에서 지킨다. 일반 추천은 지정한 색감이 없으면 기본 배색을 허용한다.
+ * 한 벌만 바꾸면 나머지 옷을 유지한 채 전체 옷장에서 같은 역할을 찾아 모델 호출과 사용권 처리 없이 설명을 다시 계산한다.
  * 일반 추천은 후보 번호, 채팅은 옷 번호와 추천 이유를 받아 서버가 검증한 조합과 대조한다.
  * AI 선택에 실패하면 서버 순위와 날씨 맥락을 포함한 결과를 반환한다.
  * 완성할 조합이 없으면 ready=false와 부족한 구성 설명을 반환한다.
  */
 import { createHash } from 'node:crypto'
-import type { FashionTexture, TodayOutfitColorScheme, ThermalRecommendationContext } from '@closet/types'
+import type { FashionTexture, OutfitReplacement, TodayOutfitColorScheme, ThermalRecommendationContext } from '@closet/types'
 import { getThermalRecommendationContext } from './thermal-recommendation.service.js'
 import { isWardrobeRecommendationPaused } from '@closet/types/wardrobe-preferences'
 import type {
@@ -51,6 +53,7 @@ import {
   getFashionAttributes,
   getOutfitReuseRank,
   preferWarmthFits,
+  resolveReplacementSlot,
   type OutfitCombination,
   type OutfitRequestPreferences,
 } from './outfit-style-rules.js'
@@ -58,6 +61,7 @@ import {
 export interface TodayOutfitRecommendationInput {
   conversation?: string[] | null
   previousItemIds?: string[] | null
+  continueConversation?: boolean | null
   requiredItemIds?: string[] | null
   preferredColorItemIds?: string[] | null
   candidateItemIds?: string[] | null
@@ -343,7 +347,7 @@ async function requestOpenAiRecommendation(
   }
 
   // 기존 채팅 화면에서 보낸 후속 발화는 이번 호출 안에서 맥락을 함께 판정한다.
-  const needsScope = Boolean(chat && chat.messages.length > 1)
+  const needsScope = Boolean(chat && !chat.continueConversation && chat.messages.length > 1)
   const properties = chat ? {
     ...(needsScope && { conversationScope: { type: 'string', enum: ['new', 'continue'] } }),
     looks: chatLooksSchema(proposalLimit, [...selectable.keys()].map(id => itemNumbers.get(id)!)),
@@ -371,6 +375,9 @@ async function requestOpenAiRecommendation(
             content: [
               ...(chat ? [] : ['후보 중 데일리 코디로 가장 자연스러운 완성 조합 하나를 골라 candidateId를 반환하세요.']),
               ...(needsScope ? conversationScopeInstructions : []),
+              ...(chat?.continueConversation
+                ? ['선택한 코디를 수정하는 요청입니다. 마지막 말이 새 문장이어도 기존 목적과 조건을 유지하고, 직접 변경한 조건만 갱신하세요. 예를 들어 데이트룩 다음에 편안한 룩을 요청하면 편안한 데이트룩을 고르세요.']
+                : []),
               ...(chat ? outfitConversationInstructions : []),
               ...(request?.mood === 'masculine'
                 ? ['매니시한 분위기는 직선적인 실루엣, 테일러링, 워크웨어 디테일을 기준으로 비교하세요. 착용자의 성별은 추정하지 마세요.']
@@ -452,6 +459,7 @@ async function requestOpenAiRecommendation(
     }
     const looks = validateChatLooks(parsed.looks, proposalLimit, candidates, itemNumbers, chat.messages, fixed, limit, casual, chat.previous.length > 0)
     const answer = { model, candidateId: looks[0].candidateId, looks }
+    if (chat.continueConversation) return { ...answer, conversationScope: 'continue' as const }
     if (!needsScope) return answer
     const scope = parsed.conversationScope
     if (scope !== 'new' && scope !== 'continue') throw new Error('Invalid conversation scope')
@@ -725,83 +733,169 @@ function changesOnlyBottom(selected: TodayOutfitCombination, candidate: TodayOut
     candidate.items.some(item => !selected.items.includes(item) && item.category === 'bottom')
 }
 
+/**
+ * 오늘 추천과 한 벌 교체가 같은 계정·날짜·옷장·체감 기록을 기준으로 조합을 평가하도록 준비한다.
+ * 모델이 작성한 설명과 무관하게 실제로 선택된 옷으로 배색과 착용 근거를 계산한다.
+ */
+async function prepareRecommendation(userId: string, input: TodayOutfitRecommendationInput) {
+  parseDateOnly(input.date, '추천 날짜')
+  const colorScheme = parseColorScheme(input.colorScheme)
+  const weather = normalizeWeatherSnapshot(input.weather, input.date)
+  // 현재 기온과 과거 하루 평균을 섞지 않는다. 일 평균 예보가 없으면 개인 보정 없이 기존 추천을 사용한다.
+  const thermalContext = typeof weather?.meanTemperatureC === 'number'
+    ? await getThermalRecommendationContext(userId, input.date, weather.meanTemperatureC)
+    : null
+  if (input.thermalContextRevision != null && input.thermalContextRevision !== thermalContext?.revision) {
+    throw new ServiceError('체감 기록이 바뀌었어요. 최신 기록으로 다시 추천해주세요.', 'THERMAL_CONTEXT_CHANGED')
+  }
+  const season = input.season
+  const wardrobeItems = await wardrobeRepository.findMany(userId, {})
+  const classifiedItems = wardrobeItems.filter(
+    (item): item is WardrobeItemWithImages =>
+      item.userId === userId && !item.archivedAt &&
+      item.classificationStatus === 'classified' &&
+      Boolean(item.category) &&
+      item.category !== 'other',
+  )
+  const chat = readOutfitConversation(input, classifiedItems)
+  const request = parseRequestPreferences(input, classifiedItems, prefersCleanStyle(chat?.messages.at(-1)))
+  // 직전 코디 전부를 지정한 연출 요청만 이미 본 코디를 허용한다. 새 신발이나 소품도 임의로 추가하지 않는다.
+  const keepPrevious = chat && chat.previous.length > 0 && request?.requiredItemIds.length === chat.previous.length &&
+    chat.previous.every(item => request.requiredItemIds.includes(item.id))
+  const baseItemId = input.baseItemId ?? undefined
+  const baseItem = classifiedItems.find(
+    (item) => item.id === baseItemId && item.userId === userId && !item.archivedAt,
+  )
+  if (baseItemId !== undefined && !baseItem) {
+    throw new ServiceError(
+      '분류가 완료된 내 옷장 아이템만 추천 기준으로 사용할 수 있어요.',
+      'INVALID_OUTFIT_RECOMMENDATION',
+    )
+  }
+  const seasonalItems = classifiedItems.filter((item) =>
+    !request?.excludedItemIds.includes(item.id) && isSeasonSuitable(item, season) && (item.id === baseItemId || !isWardrobeRecommendationPaused(item, input.date)),
+  )
+  const recommendationItems = excludeOuterItems(
+    seasonalItems,
+    (input.excludedOuterItemIds ?? []).slice(0, 10).filter(id => !request?.requiredItemIds.includes(id)),
+    baseItemId,
+  )
+  const indexOutfits = (outfits: string[][] | null | undefined) => new Map(
+    (outfits ?? []).slice(0, 51)
+      .filter((ids) => ids.length > 0 && ids.length <= 5)
+      .map((ids) => {
+        const normalized = [...new Set(ids)].sort()
+        return [JSON.stringify(normalized), normalized] as const
+      }),
+  )
+  const previousDayOutfitKeys = new Set(indexOutfits(input.previousDayOutfitItemIds).keys())
+  const seenOutfits = indexOutfits(input.seenOutfitItemIds)
+  if (keepPrevious) seenOutfits.delete(getCoreCombinationKey(chat.previous))
+  const ownedShoeIds = new Set(recommendationItems.filter((item) => hasCategory(item, 'shoes')).map(({ id }) => id))
+  const recentShoeIds = [...new Set((input.recentShoeItemIds ?? []).slice(0, 51))].filter((id) => ownedShoeIds.has(id))
+  const footwearRanks = new Map(recentShoeIds.map((id, index) => [id, recentShoeIds.length - index]))
+  const variantItems = new Set(recommendationItems.filter((item) =>
+    item.id !== baseItemId && (hasCategory(item, 'top') || hasCategory(item, 'bottom') || hasCategory(item, 'dress')),
+  ).map(({ id }) => id))
+  const coreUsage = new Map<string, number>()
+  for (const outfit of seenOutfits.values()) {
+    for (const id of outfit) {
+      if (variantItems.has(id)) coreUsage.set(id, (coreUsage.get(id) ?? 0) + 1)
+    }
+  }
+  // 클라이언트는 최신순 ID만 보낸다. 현재 옷장에서 온전히 복원할 수 있는 배색만 비교한다.
+  const byId = new Map(classifiedItems.map((item) => [item.id, item]))
+  const recentPalettes = [...seenOutfits.values()].slice(0, 3).map((ids) => {
+    const items = ids.flatMap((id) => byId.get(id) ?? [])
+    return items.length === ids.length ? items : []
+  })
+  const repeats = { footwearRanks, coreUsage, recentPalettes }
+  const thermalReason = describeThermalContext(thermalContext)
+  const describe = (items: WardrobeItemWithImages[], hasChatPalette = false) => {
+    const colorSchemeApplied = getColorSchemeFitScore(items, colorScheme) > 0
+    const description = describeSelectedCombination(items, baseItem, weather, colorScheme, request?.comfortPreferred, hasChatPalette)
+    if (!colorSchemeApplied) description.reasons.push('선택한 색감 조건을 충족하지 못해 기본 조합을 골랐어요.')
+    const headline = colorScheme === 'auto' ? description.headline
+      : `${colorSchemeApplied ? colorSchemeLabels[colorScheme] : '기본 추천'} · ${description.headline}`
+
+    return {
+      headline,
+      summary: description.summary,
+      reasons: (thermalReason ? [thermalReason, ...description.reasons] : description.reasons).slice(0, 3),
+      colorSchemeApplied,
+    }
+  }
+  return {
+    season, weather, colorScheme, thermalContext, chat, request, keepPrevious, baseItem, baseItemId, byId, seasonalItems,
+    recommendationItems, previousDayOutfitKeys, seenOutfits, repeats, describe,
+  }
+}
+
+function observedWarmth(item: WardrobeItemWithImages) {
+  const attributes = getObservedRecommendationAttributes(item)
+  if (!attributes || attributes.warmth === 'unknown') return undefined
+  // 이름으로 보완한 질감은 순위에만 쓰고 교체 전후 보온 차이의 근거에서 뺀다.
+  const saved = item.fashionAttributes
+  const texture = saved && typeof saved === 'object' && 'texture' in saved ? attributes.texture : undefined
+  return garmentWarmth({ ...attributes, texture })
+}
+
 export const todayOutfitRecommendationService = {
-  async recommend(userId: string, input: TodayOutfitRecommendationInput) {
-    parseDateOnly(input.date, '추천 날짜')
-    const colorScheme = parseColorScheme(input.colorScheme)
-    const weather = normalizeWeatherSnapshot(input.weather, input.date)
-    // 현재 기온과 과거 하루 평균을 섞지 않는다. 일 평균 예보가 없으면 개인 보정 없이 기존 추천을 사용한다.
-    const thermalContext = typeof weather?.meanTemperatureC === 'number'
-      ? await getThermalRecommendationContext(userId, input.date, weather.meanTemperatureC)
-      : null
-    if (input.thermalContextRevision != null && input.thermalContextRevision !== thermalContext?.revision) {
-      throw new ServiceError('체감 기록이 바뀌었어요. 최신 기록으로 다시 추천해주세요.', 'THERMAL_CONTEXT_CHANGED')
-    }
-    const variation = Math.max(0, Math.min(Math.trunc(input.variation ?? 0), 20))
-    const season = input.season
-    const wardrobeItems = await wardrobeRepository.findMany(userId, {})
-    const classifiedItems = wardrobeItems.filter(
-      (item): item is WardrobeItemWithImages =>
-        item.userId === userId && !item.archivedAt &&
-        item.classificationStatus === 'classified' &&
-        Boolean(item.category) &&
-        item.category !== 'other',
-    )
-    const chat = readOutfitConversation(input, classifiedItems)
-    const request = parseRequestPreferences(input, classifiedItems, prefersCleanStyle(chat?.messages.at(-1)))
-    // 직전 코디 전부를 지정한 연출 요청만 이미 본 코디를 허용한다. 새 신발이나 소품도 임의로 추가하지 않는다.
-    const keepPrevious = chat && chat.previous.length > 0 && request?.requiredItemIds.length === chat.previous.length &&
-      chat.previous.every(item => request.requiredItemIds.includes(item.id))
-    const baseItemId = input.baseItemId ?? undefined
-    const baseItem = classifiedItems.find(
-      (item) => item.id === baseItemId && item.userId === userId && !item.archivedAt,
-    )
-    if (baseItemId !== undefined && !baseItem) {
-      throw new ServiceError(
-        '분류가 완료된 내 옷장 아이템만 추천 기준으로 사용할 수 있어요.',
-        'INVALID_OUTFIT_RECOMMENDATION',
-      )
-    }
-    const seasonalItems = classifiedItems.filter((item) =>
-      !request?.excludedItemIds.includes(item.id) && isSeasonSuitable(item, season) && (item.id === baseItemId || !isWardrobeRecommendationPaused(item, input.date)),
-    )
-    const recommendationItems = excludeOuterItems(
-      seasonalItems,
-      (input.excludedOuterItemIds ?? []).slice(0, 10).filter(id => !request?.requiredItemIds.includes(id)),
-      baseItemId,
-    )
-    const indexOutfits = (outfits: string[][] | null | undefined) => new Map(
-      (outfits ?? []).slice(0, 51)
-        .filter((ids) => ids.length > 0 && ids.length <= 5)
-        .map((ids) => {
-          const normalized = [...new Set(ids)].sort()
-          return [JSON.stringify(normalized), normalized] as const
-        }),
-    )
-    const previousDayOutfitKeys = new Set(indexOutfits(input.previousDayOutfitItemIds).keys())
-    const seenOutfits = indexOutfits(input.seenOutfitItemIds)
-    if (keepPrevious) seenOutfits.delete(getCoreCombinationKey(chat.previous))
-    const ownedShoeIds = new Set(recommendationItems.filter((item) => hasCategory(item, 'shoes')).map(({ id }) => id))
-    const recentShoeIds = [...new Set((input.recentShoeItemIds ?? []).slice(0, 51))].filter((id) => ownedShoeIds.has(id))
-    const footwearRanks = new Map(recentShoeIds.map((id, index) => [id, recentShoeIds.length - index]))
-    const variantItems = new Set(recommendationItems.filter((item) =>
-      item.id !== baseItemId && (hasCategory(item, 'top') || hasCategory(item, 'bottom') || hasCategory(item, 'dress')),
-    ).map(({ id }) => id))
-    const coreUsage = new Map<string, number>()
-    for (const outfit of seenOutfits.values()) {
-      for (const id of outfit) {
-        if (variantItems.has(id)) coreUsage.set(id, (coreUsage.get(id) ?? 0) + 1)
-      }
-    }
-    // 클라이언트는 최신순 ID만 보낸다. 현재 옷장에서 온전히 복원할 수 있는 배색만 비교한다.
-    const byId = new Map(classifiedItems.map((item) => [item.id, item]))
-    const recentPalettes = [...seenOutfits.values()].slice(0, 3).map((ids) => {
-      const items = ids.flatMap((id) => byId.get(id) ?? [])
-      return items.length === ids.length ? items : []
+  /** 현재 코디의 한 자리만 바꾼 조합을 적합도순으로 돌려준다. 고정한 옷이거나 맞는 옷이 없으면 빈 목록이다. */
+  async replacements(
+    userId: string, input: TodayOutfitRecommendationInput, itemIds: string[], targetItemId: string,
+  ): Promise<OutfitReplacement[]> {
+    const invalid = () => new ServiceError('교체할 옷과 현재 코디를 다시 확인해 주세요.', 'INVALID_OUTFIT_RECOMMENDATION')
+    if (!itemIds.length || itemIds.length > 5 || new Set(itemIds).size !== itemIds.length ||
+        !targetItemId || !itemIds.includes(targetItemId)) throw invalid()
+
+    const {
+      season, weather, colorScheme, thermalContext, request, baseItemId, byId,
+      recommendationItems, previousDayOutfitKeys, seenOutfits, repeats, describe,
+    } = await prepareRecommendation(userId, { ...input, conversation: null, previousItemIds: null, continueConversation: false })
+    const current = itemIds.map(id => {
+      const item = byId.get(id)
+      if (!item) throw invalid()
+      return item
     })
-    const repeats = { footwearRanks, coreUsage, recentPalettes }
+    const slot = resolveReplacementSlot(current, targetItemId)
+    if (!slot) throw invalid()
+    if (targetItemId === baseItemId || request?.requiredItemIds.includes(targetItemId)) return []
+
+    // 신발·소품 교체는 핵심 구성이 그대로다. 편집 중인 구성만 당일 기록에서 빼고 전날 제한은 유지한다.
+    seenOutfits.delete(getCoreCombinationKey(current))
+    const combinations = buildOutfitCombinations(
+      recommendationItems, season, baseItemId, weather?.apparentTemperatureC, colorScheme, thermalContext ?? undefined,
+      new Set([...previousDayOutfitKeys, ...seenOutfits.keys()]), repeats, request, true, slot,
+    )
+    const target = slot.current[slot.index]
+    const lightness = getItemLightness(target)
+    const warmth = observedWarmth(target)
+    // 교체에서는 목적에 맞는 옷을 앞에 두고, 필수 조건을 통과한 나머지도 기존 순위대로 보여준다.
+    const preferred = preferOccasionCombinations(combinations, request, baseItemId)
+    const ranked = preferred.length === combinations.length ? combinations : [...new Set([...preferred, ...combinations])]
+    return ranked.map(({ items }) => {
+      const item = items[slot.index]
+      const nextLightness = getItemLightness(item)
+      const nextWarmth = observedWarmth(item)
+      return {
+        itemId: item.id,
+        ...describe(items),
+        brightness: lightness === undefined || nextLightness === undefined || nextLightness === lightness
+          ? null : nextLightness > lightness ? 'lighter' : 'darker',
+        warmer: warmth !== undefined && nextWarmth !== undefined && nextWarmth > warmth,
+      }
+    })
+  },
+
+  async recommend(userId: string, input: TodayOutfitRecommendationInput) {
+    const {
+      season, weather, colorScheme, thermalContext, chat, request, keepPrevious, baseItem, baseItemId, seasonalItems,
+      recommendationItems, previousDayOutfitKeys, seenOutfits, repeats, describe,
+    } = await prepareRecommendation(userId, input)
+    const variation = Math.max(0, Math.min(Math.trunc(input.variation ?? 0), 20))
     const buildCombinations = (excluded?: ReadonlySet<string>) => buildOutfitCombinations(
-      keepPrevious ? recommendationItems.filter(item => request.requiredItemIds.includes(item.id)) : recommendationItems,
+      keepPrevious ? recommendationItems.filter(item => request?.requiredItemIds.includes(item.id)) : recommendationItems,
       season,
       baseItemId,
       weather?.apparentTemperatureC,
@@ -906,29 +1000,20 @@ export const todayOutfitRecommendationService = {
     const selectedCombination = aiCombination ?? candidates[0]!
     const aiModel = aiCombination ? result?.model : null
     const combinationCount = new Set(combinations.map(({ items }) => getCoreCombinationKey(items))).size
-    const thermalReason = describeThermalContext(thermalContext)
     // 각 코디의 설명은 해당 조합의 옷으로 계산하고 AI가 고른 조합에만 모델명을 표시한다.
     const describeChoice = ({ items }: TodayOutfitCombination, model?: string | null, hasChatPalette = false) => {
-      const colorSchemeApplied = getColorSchemeFitScore(items, colorScheme) > 0
-      const description = describeSelectedCombination(items, baseItem, weather, colorScheme, request?.comfortPreferred, hasChatPalette)
-      if (!colorSchemeApplied) description.reasons.push('선택한 색감 조건을 충족하지 못해 기본 조합을 골랐어요.')
-      const headline = colorScheme === 'auto' ? description.headline
-        : `${colorSchemeApplied ? colorSchemeLabels[colorScheme] : '기본 추천'} · ${description.headline}`
       return {
         date: input.date,
         season,
         ready: true,
         combinationCount,
-        headline,
-        summary: description.summary,
+        ...describe(items, hasChatPalette),
         style: null,
         items,
-        reasons: (thermalReason ? [thermalReason, ...description.reasons] : description.reasons).slice(0, 3),
         thermalContext,
         profileSummary: [],
         model: model ?? `wardrobe-combination-${COLOR_RULES_VERSION}`,
         source: model ? 'ai' : 'fallback',
-        colorSchemeApplied,
         weather,
       }
     }

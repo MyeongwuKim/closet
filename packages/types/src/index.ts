@@ -314,6 +314,19 @@ export interface ThermalRecommendationContext {
   sampleCount: number
 }
 
+/** 선택한 옷 한 벌을 itemId로 바꿨을 때의 코디 설명과 기존 옷 대비 변화다. */
+export interface OutfitReplacement {
+  itemId: string
+  headline: string
+  summary: string
+  reasons: string[]
+  /** 두 옷의 실제 단색을 비교할 수 없거나 명도가 같으면 null이다. */
+  brightness: 'lighter' | 'darker' | null
+  /** 두 옷의 분석 근거로 보온성이 높아지는 것을 확인한 경우에만 true다. */
+  warmer: boolean
+  colorSchemeApplied: boolean
+}
+
 export interface TodayOutfitRecommendation {
   /** 두 문장 이상을 받은 모델이 판단한 현재 요청의 대화 범위. */
   conversationScope?: 'new' | 'continue' | null

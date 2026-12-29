@@ -15,6 +15,7 @@
 | 옷 등록 | [사진 분석 도중 서버가 종료됨](#cloud-run-memory) | Cloud Run 메모리 기록·로컬 측정 |
 | 옷 등록 | [사진을 한 번 자르면 손잡이가 사라짐](#crop-handles) | Playwright 터치·마우스, 좌표 단위 검사 |
 | 옷장·코디북 | [목록의 첫 사진이 늦게 표시됨](#catalog-images) | 로컬 HTTPS 재생·Chromium |
+| AI 추천 | [교체 취소 후 저장 대상이나 되돌리기 상태가 달라짐](#chat-replacement-state) | 개발 중 모의 GraphQL·Chromium |
 | AI 추천 | [체감 8°C에 중간 옷을 과하게 추천함](#outfit-warmth) | 개발 계정·당시 실제 AI 호출 |
 | AI 추천 | [정상 응답을 모델 전환 검사에서 실패로 판정](#model-contract) | 모의 검사·당시 실제 AI 호출 |
 | AI 룩북 | [생성과 저장 중 어디서 지연됐는지 알 수 없음](#preview-duration) | 구간별 측정·출력 설정별 1회 비교 |
@@ -825,3 +826,33 @@ Playwright로 설정의 사용권 안내창을 한 번 열었을 때 1440px 화�
 - [추천과 정산 입력](../apps/api/src/features/outfit/today-outfit-recommendation.service.ts)
 - [채팅 후보 해시](../apps/api/src/features/outfit/outfit-chat-selection.ts)
 - [추천 회귀 검사](../apps/api/src/features/outfit/today-outfit-recommendation.service.test.ts)
+
+<a name="chat-replacement-state"></a>
+
+## 교체 취소 후 저장 대상이나 되돌리기 상태가 달라짐
+
+### 문제
+
+개발 중 첫 코디에서 두 번째 코디의 옷을 바꿔 달라고 입력하고 미리보기를 취소하자 두 번째 코디가 선택된 채 일정에 저장됐다. 교체를 확정한 뒤 스타일 변경의 사용권 확인을 취소하면 옷은 남아도 되돌리기가 사라졌다.
+
+### 원인
+
+교체 후보를 조회하기 전에 선택 번호를 바꾸면서 임시 미리보기가 저장 대상까지 바꿨다. 되돌리기 내역은 결과 컴포넌트에만 남아 있어 사용권 확인 후 결과를 다시 열면 사라졌다. 교체 조건을 공통 요청에 합쳐 보관하면 다른 코디로 이동해도 이전 교체의 필수 옷과 제외 조건이 적용됐다.
+
+### 해결
+
+미리보기에는 대상 번호만 전달하고 사용자가 확정할 때 번호와 옷을 함께 바꾼다. 교체 전 조합과 변경한 옷 ID를 해당 코디에 연결해 대화에서 복원할 수 있도록 했다. 공통 요청은 유지하고 다음 추천을 계획할 때 선택한 코디의 변경 조건을 반영한다.
+
+### 개선 결과
+
+교체를 취소하면 보고 있던 코디가 그대로 남는다. 추천 승인을 취소한 뒤에도 직전 교체를 되돌릴 수 있고 다른 조합의 조건은 유지된다.
+
+### 검증
+
+모의 GraphQL과 Chromium 320·390·1440px에서 번호를 지정한 교체 취소, 추천 승인 취소 후 되돌리기, 일정·코디북에 저장한 옷 ID 일치를 확인했다. 웹 단위 테스트에서 교체와 제외 조건이 다른 조합으로 넘어가지 않는지 확인했다. 실제 DB와 유료 AI, 실기기는 사용하지 않았다.
+
+### 관련 코드
+
+- [교체 확정과 취소](../apps/web/src/features/plan/components/today-outfit-recommendation/ConversationResult.tsx)
+- [코디별 조건](../apps/web/src/features/plan/utils/conversationOutfit.ts)
+- [교체 회귀 검사](../tests/conversation-replacements.spec.ts)

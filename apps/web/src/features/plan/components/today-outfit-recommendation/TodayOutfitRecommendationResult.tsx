@@ -126,7 +126,7 @@ export function TodayOutfitRecommendationResult({
   onApplied,
 }: TodayOutfitRecommendationResultProps) {
   const { approval, confirm, accepted } = useConversationApproval()
-  const replay = conversation?.selection?.choices[0]
+  const replay = conversation?.selection?.choices
   const dayLabel = recommendationDayLabels[mode]
   const closetItems = useClosetStore((state) => state.items)
   const [activeOverlay, setActiveOverlay] = useState<
@@ -141,6 +141,7 @@ export function TodayOutfitRecommendationResult({
   const {
     recommendation,
     choices,
+    replacementContext,
     previousDate,
     hasPreviousDayPlan,
     recommendationQuery,
@@ -153,6 +154,7 @@ export function TodayOutfitRecommendationResult({
     filters: conversation?.request.filters,
     chat: conversation && !replay ? {
       conversation: conversationMessages((conversation.history ?? []).filter(entry => 'choices' in entry), conversation.request),
+      continueConversation: !conversation.request.startsContext && conversation.previous ? true : undefined,
       previousItemIds: conversation.request.startsContext ? undefined : conversation.previous?.choices[conversation.previous.index].items.map(item => item.id),
     } : undefined,
     confirmInline: conversation ? confirm : undefined,
@@ -269,18 +271,16 @@ export function TodayOutfitRecommendationResult({
   return (
     <>
       <section
-        key={`${recommendation.headline}:${recommendation.items.map((item) => item.id).join(',')}`}
+        key={conversation ? 'conversation' : `${recommendation.headline}:${recommendation.items.map((item) => item.id).join(',')}`}
         className={`flex h-full min-h-0 flex-col overflow-hidden bg-surface ${conversation ? 'pb-[env(safe-area-inset-bottom)]' : ''}`}
         aria-busy={recommendationQuery.isFetching || lookbookOffer.isApplying}
         inert={Boolean(lookbookOffer.draft)}
       >
         {conversation ? (
           <ConversationResult turn={conversation} choices={choices} selection={recommendation} disabled={isSaving}
-            onChoice={actions.selectChoice} onDetails={() => setActiveOverlay('explanation')}
-            onEdit={item => {
-              const slotId = item && getOutfitSlotId(item)
-              setActiveOverlay(slotId ? { slotId } : 'detail-result')
-            }} />
+            wardrobe={recommendationQuery.wardrobeItems} context={replacementContext}
+            onChange={actions.editChoice} onChoice={actions.selectChoice}
+            onDetails={() => setActiveOverlay('explanation')} onEdit={() => setActiveOverlay('detail-result')} />
         ) : <>
         {recommendationQuery.isFetching && !awaitingCredit ? (
           <RecommendationRefreshLoading

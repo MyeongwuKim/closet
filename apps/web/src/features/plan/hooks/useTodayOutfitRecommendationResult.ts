@@ -12,7 +12,6 @@ import { useWardrobeItemsQuery } from '../../closet/api/wardrobeQueries'
 import { getWardrobePreferenceKey } from '../../closet/utils/wardrobePreferences'
 import type {
   OutfitPreview,
-  TodayOutfitRecommendation,
   Season,
   WardrobeItem,
   WeatherSnapshot,
@@ -33,6 +32,7 @@ import { usePlanStore } from '../stores/usePlanStore'
 import type { ColorScheme } from '../data/colorSchemes'
 import { useThermalRecommendationContextQuery } from '../api/thermalRecommendationQueries'
 import { recommendationDayLabels, type RecommendationMode } from '../components/today-outfit-recommendation/recommendationFlow'
+import type { ConversationChoice } from '../utils/conversationOutfit'
 import { getThermalRecommendationMean } from '../utils/thermalRecommendationContext'
 import { MAX_SEEN_RECOMMENDATIONS } from '../utils/todayRecommendationHistory'
 import {
@@ -47,7 +47,7 @@ interface UseTodayOutfitRecommendationResultOptions {
   chat?: RecommendationChatInput
   filters?: ConversationFilters
   confirmInline?: (balance: number, signal: AbortSignal) => Promise<boolean>
-  replay?: TodayOutfitRecommendation
+  replay?: ConversationChoice[]
   initialChoice?: number
   onCancelCredit: () => void
   viewerId: string
@@ -190,11 +190,11 @@ export function useTodayOutfitRecommendationResult({
     },
   }
   // 기존 후보 복원은 같은 키의 새 추천 실패·재시도와 분리하고 현재 옷장에서 유효한 조합만 보여준다.
-  const reusable = replay && wardrobeReady && [replay, ...(replay.alternatives ?? [])].every(result =>
+  const reusable = replay && wardrobeReady && replay.every(result =>
     result.date === date && canReuseWardrobeRecommendation(result.items, wardrobeQuery.data, date, []))
   const recommendationQuery = replay ? {
     ...liveQuery,
-    data: reusable ? replay : undefined,
+    data: reusable ? replay[0] : undefined,
     error: wardrobeQuery.error ?? (reusable ? null : new Error('옷장에 없는 옷이나 추천을 보류한 옷이 있어요.')),
     isLoading: !wardrobeReady && !wardrobeQuery.isError,
     isError: !reusable,
@@ -205,12 +205,19 @@ export function useTodayOutfitRecommendationResult({
   // 선택 변경은 이미 받은 조합 사이에서만 이뤄지며 재추천 시 첫 조합으로 돌아간다.
   const [choiceIndex, selectChoice] = useState(initialChoice ?? 0)
   const primary = recommendationQuery.data
-  const choices = primary ? [primary, ...(primary.alternatives ?? [])] : []
+  // 교체와 되돌리기는 이 대화의 각 코디에만 적용한다. 최초 AI 응답과 추천 기록은 그대로 보존한다.
+  const [edits, setEdits] = useState<Record<number, ConversationChoice>>({})
+  const originals = primary ? replay ?? [primary, ...(primary.alternatives ?? [])] : []
+  const choices: ConversationChoice[] = originals.map((original, index) => edits[index] ?? original)
+  function editChoice(index: number, next: ConversationChoice) {
+    selectChoice(index)
+    setEdits(current => ({ ...current, [index]: next }))
+  }
   const queriedRecommendation = choices[choiceIndex] ?? primary
   const isBaseItemMissing = Boolean(
-    baseItemId &&
+    !replay && baseItemId &&
       queriedRecommendation?.ready &&
-      !queriedRecommendation.items.some((item) => item.id === baseItemId),
+      !originals[choiceIndex]?.items.some((item) => item.id === baseItemId),
   )
   const recommendation = isBaseItemMissing || !queriedRecommendation
     ? undefined
@@ -293,6 +300,11 @@ export function useTodayOutfitRecommendationResult({
   return {
     recommendation,
     choices,
+    replacementContext: {
+      viewerId, date, season, colorScheme, weather: weather ?? undefined, thermalContextRevision: thermalRevision,
+      previousDayOutfitItemIds: previousDayOutfits ?? [], seenOutfitItemIds: uniqueRecommendationOutfits(seenOutfits), recentShoeItemIds,
+      ready: previousDayOutfits !== null && isThermalContextReady && !preferencesChanged,
+    },
     previousDate,
     hasPreviousDayPlan: previousDayContext?.hasPlan ?? false,
     recommendationQuery,
@@ -302,6 +314,7 @@ export function useTodayOutfitRecommendationResult({
     isSaving: setDirectPlannerEntry.isPending,
     actions: {
       selectChoice,
+      editChoice,
       requestAnotherRecommendation,
       applyRecommendation,
     },

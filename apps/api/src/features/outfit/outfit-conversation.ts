@@ -7,24 +7,25 @@ import type { StyleRuleItem } from './outfit-style-rules.js'
 
 /** 대화 원문은 모델 요청에만 쓰고 사용권과 실행기의 재사용 키에는 문맥 해시만 남긴다. */
 export function readOutfitConversation<T extends StyleRuleItem & { updatedAt: Date }>(
-  input: { conversation?: string[] | null; previousItemIds?: string[] | null },
+  input: { conversation?: string[] | null; previousItemIds?: string[] | null; continueConversation?: boolean | null },
   owned: T[],
 ) {
   const { conversation } = input
   const previousIds = input.previousItemIds ?? []
-  if (conversation == null && !previousIds.length) return
+  const continueConversation = input.continueConversation === true
+  if (!continueConversation && conversation == null && !previousIds.length) return
   const previous = Array.isArray(previousIds) && previousIds.length <= 5
     ? owned.filter(item => previousIds.includes(item.id))
     : null
   if (!Array.isArray(conversation) || !conversation.length || conversation.length > 4 ||
       conversation.some(line => typeof line !== 'string' || !line.trim() || line.length > 120 || /[\p{Cc}]/u.test(line.replace(/[\r\n\t]/g, ''))) ||
-      !previous || previous.length !== previousIds.length) {
+      !previous || previous.length !== previousIds.length || (continueConversation && !previous.length)) {
     throw new ServiceError('최근 코디 요청과 이전 옷을 다시 확인해 주세요.', 'INVALID_OUTFIT_RECOMMENDATION')
   }
   const messages = conversation.map(line => line.trim())
   previous.sort((a, b) => a.id.localeCompare(b.id))
-  const key = aiInputKey({ version: 12, messages, previous: previous.map(({ id, updatedAt }) => [id, updatedAt]) })
-  return { messages, previous, key }
+  const key = aiInputKey({ version: 12, messages, ...(continueConversation && { continueConversation }), previous: previous.map(({ id, updatedAt }) => [id, updatedAt]) })
+  return { messages, previous, key, continueConversation }
 }
 
 // 같은 유료 호출에서 대화 범위를 먼저 정하고 그 판단에 따라 후보와 답변을 함께 고른다.

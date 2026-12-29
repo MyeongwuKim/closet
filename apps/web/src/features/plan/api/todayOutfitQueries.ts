@@ -66,6 +66,7 @@ interface TodayOutfitRecommendationPayload
 export interface RecommendationChatInput {
   conversation: string[]
   previousItemIds?: string[]
+  continueConversation?: boolean
 }
 
 /** 옷과 배색·순위 조건은 문장과 별도로 서버에서 검증한다. */

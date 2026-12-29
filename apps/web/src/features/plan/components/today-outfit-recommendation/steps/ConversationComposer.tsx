@@ -6,6 +6,7 @@ interface ConversationComposerProps {
   onSend: (text: string) => void
   placeholder?: string
   disabled?: boolean
+  autoFocus?: boolean
   examples?: string[]
   initialText?: string
   /** 예시를 클릭하면 바로 전송하지 않고 입력창에서 수정할 수 있게 한다. */
@@ -17,6 +18,7 @@ export function ConversationComposer({
   onSend,
   placeholder = '원하는 코디를 적어 주세요',
   disabled = false,
+  autoFocus,
   examples,
   initialText = '',
   ref,
@@ -74,6 +76,7 @@ export function ConversationComposer({
     <div className="flex shrink-0 items-center gap-2 rounded-[1.25rem] border border-accent/35 bg-surface py-1.5 pr-2 pl-3.5 shadow-sm focus-within:border-accent">
       <textarea
         ref={input}
+        autoFocus={autoFocus}
         aria-label="코디 요청"
         rows={1}
         maxLength={120}

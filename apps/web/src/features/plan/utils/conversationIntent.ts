@@ -78,13 +78,15 @@ function suggestAlternatives(pool: WardrobeItem[], matches: WardrobeItem[], colo
   return ids(nearby.length ? nearby : alternatives)
 }
 
-/** 상품명을 먼저 소비해 ‘데님 재킷’을 청바지와 재킷 두 조건으로 오해하지 않는다. */
-function readGarments(text: string, items: WardrobeItem[]) {
+/** 추천과 한 벌 교체 모두 상품명부터 구분한다. 남은 표현에서 읽은 코디 번호는 복원이나 교체 대상 지정에 쓴다. */
+export function readConversationGarments(message: string, items: WardrobeItem[]) {
+  const text = compact(message).replace(/블랙[앤&]화이트/g, '무채색')
   const active = items.filter(item => !item.archivedAt && item.category && item.category !== 'other' && item.classificationStatus === 'classified')
   const named = active.map(item => ({ item, key: compact(item.name) }))
     .filter(({ key }) => key.length >= 2 && !categories.has(key) && text.includes(key))
     .sort((a, b) => b.key.length - a.key.length)
   const garments: ConversationGarment[] = []
+  const mentionedCategories = new Set<ClothingCategory>()
   const excluded = new Set<string>()
   let rest = ''
   for (let i = 0; i < text.length;) {
@@ -103,6 +105,7 @@ function readGarments(text: string, items: WardrobeItem[]) {
     }
     const label = product ? product.item.name : [color, word].filter(Boolean).join(' ')
     const category = product ? product.item.category : word ? categories.get(word)! : null
+    if (category) mentionedCategories.add(category)
     const pool = category ? active.filter(item => wardrobeItemHasCategory(item, category)) : active
     const type = word && (aliases[word]?.[1] ?? word)
     const byType = type ? matchRequest(type, pool) : pool
@@ -128,23 +131,28 @@ function readGarments(text: string, items: WardrobeItem[]) {
     garment.itemIds = garment.itemIds.filter(id => !excluded.has(id))
     garment.alternativeIds = garment.alternativeIds.filter(id => !excluded.has(id))
   }
-  return { rest, garments, excludedItemIds: [...excluded] }
+  const number = rest.match(/(?:첫|두|세)(?:번째|째)|[1-9]번(?:째)?|코디[1-9](?![0-9]|가지|개)/)?.[0]
+  let index: number | undefined
+  if (number) {
+    const ordinal = ['첫', '두', '세'].indexOf(number[0])
+    index = ordinal >= 0 ? ordinal : Number(number.match(/\d/)?.[0]) - 1
+  }
+  let brightness: ConversationIntent['brightness']
+  if (/밝게|밝은|어두운데|너무어두|화사/.test(rest)) brightness = 'lighter'
+  else if (/어둡게|어두운|너무밝|짙게/.test(rest)) brightness = 'darker'
+  return { rest, garments, excludedItemIds: [...excluded], mentionedCategories, number, index, brightness }
 }
 
 /** 승인 전에는 기기에서 명시 조건과 무료로 처리할 동작을 찾는다. 날짜·추천 보류와 실제 조합 가능 여부는 추천 단계에서 확인한다. */
 export function parseConversationIntent(text: string, items: WardrobeItem[]): ConversationIntent {
-  const { rest, garments, excludedItemIds } = readGarments(compact(text).replace(/블랙[앤&]화이트/g, '무채색'), items)
+  const { rest, garments, excludedItemIds, index, brightness } = readConversationGarments(text, items)
   const intent: ConversationIntent = { action: 'unknown', garments, excludedItemIds }
   const day = conversationDay(text)
   if (day) intent.day = day
 
-  const number = rest.match(/(?:첫|두|세)(?:번째|째)|[1-9]번|코디[1-9](?![0-9]|가지|개)/)?.[0]
-  if (number || /복원|되돌|돌려줘|돌아가|(?:아까|이전)(?:걸|거|코디)?(?:으로|로|보여|다시|가나아|이좋|$)|원래대로|처음걸/.test(rest)) {
+  if (index !== undefined || /복원|되돌|돌려줘|돌아가|(?:아까|이전)(?:걸|거|코디)?(?:으로|로|보여|다시|가나아|이좋|$)|원래대로|처음걸/.test(rest)) {
     intent.action = 'restore'
-    if (number) {
-      const ordinal = ['첫', '두', '세'].indexOf(number[0])
-      intent.restoreIndex = ordinal >= 0 ? ordinal : Number(number.match(/\d/)?.[0]) - 1
-    }
+    if (index !== undefined) intent.restoreIndex = index
     return intent
   }
   if (/추울|더울|쌀쌀할|춥지|덥지|따뜻할|날씨어때|기온어때|입어도될까/.test(rest)) {
@@ -177,8 +185,7 @@ export function parseConversationIntent(text: string, items: WardrobeItem[]): Co
   else if (/단정|포멀/.test(rest)) intent.occasion = 'work'
   else if (/주말|나들이/.test(rest)) intent.occasion = 'weekend'
   else if (intent.comfortPreferred && /룩|코디/.test(rest)) intent.occasion = 'casual'
-  if (/밝게|밝은|어두운데|너무어두|화사/.test(rest)) intent.brightness = 'lighter'
-  else if (/어둡게|어두운|너무밝|짙게/.test(rest)) intent.brightness = 'darker'
+  if (brightness) intent.brightness = brightness
   if (rest.includes('봄')) intent.season = 'spring'
   else if (rest.includes('여름')) intent.season = 'summer'
   else if (rest.includes('가을')) intent.season = 'autumn'
