@@ -1966,3 +1966,90 @@ test('격식을 풀어준다는 설명을 옷을 푸는 동작으로 읽어 같�
   assert.equal(result.source, 'ai')
   assert.equal(result.summary, tip)
 })
+
+test('옷 나열과 단정하다는 말만 남은 설명은 실제 겉옷과 이너의 대비로 설명한다', async t => {
+  setupWardrobe(t, [
+    createItem('니트', 'top', { subcategory: '니트', colorHex: '#B3AEAA', colorName: '그레이' }),
+    createItem('슬랙스', 'bottom'),
+    createItem('재킷', 'outer', {
+      subcategory: '재킷', colorHex: '#2F241F', colorName: '브라운',
+      fashionAttributes: {
+        layerRole: 'outer', silhouette: 'regular', pattern: 'solid', material: 'cotton',
+        warmth: 'medium', formality: 0.5, confidence: 0.9, frontOpeningStyle: 'buttons',
+      },
+    }),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const tip = '니트와 슬랙스의 차분한 조합에 재킷이 더해져 데이트에 단정한 인상을 줘요.'
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const prompt = JSON.parse(JSON.parse(String(options.body)).input[1].content)
+    const itemNumbers = prompt.wardrobe.map((item: { number: number }) => item.number)
+    return Response.json({ output_text: JSON.stringify({ looks: [{ itemNumbers, tip }] }) })
+  })
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, occasion: 'date', conversation: ['데이트룩 만들어줘'],
+  })
+  assert.equal(result.source, 'ai')
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.doesNotMatch(result.summary, /단정한 인상/)
+  assert.match(result.summary, /재킷/)
+  assert.match(result.summary, /밝은 니트/)
+  assert.match(result.summary, /열어|열면/)
+})
+
+test('구체적인 질문과 넣어 입지 말라는 조건은 일반 연출법으로 덮어쓰지 않는다', async t => {
+  setupWardrobe(t, [
+    createItem('니트', 'top'),
+    createItem('슬랙스', 'bottom', { subcategory: '슬랙스', colorHex: '#EEEEEE' }),
+    createItem('로퍼', 'shoes', { subcategory: '로퍼', colorHex: '#242424' }),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const tip = '니트와 슬랙스에 로퍼를 신어도 출근하기에 지나치게 격식 있어 보이지 않아요.'
+  t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const prompt = JSON.parse(JSON.parse(String(options.body)).input[1].content)
+    return Response.json({ output_text: JSON.stringify({ looks: [{ itemNumbers: prompt.candidates[0].itemNumbers, tip }] }) })
+  })
+  for (const message of ['로퍼가 출근에 너무 격식 있어 보여?', '출근룩 추천해줘. 상의 넣지 마']) {
+    const result = await todayOutfitRecommendationService.recommend(userId, {
+      ...input, occasion: 'work', conversation: [message],
+    })
+    assert.equal(result.summary, tip)
+  }
+})
+
+test('패딩을 고른 이유와 실내에서 남는 옷을 실제 모델 연출 문장 앞에 한 번만 붙인다', async t => {
+  setupWardrobe(t, [
+    createItem('니트', 'top', { subcategory: '니트' }),
+    createItem('슬랙스', 'bottom', { subcategory: '슬랙스' }),
+    createItem('패딩', 'outer', { subcategory: '패딩' }),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const tip = '니트 앞자락을 슬랙스에 살짝 넣어 보세요.'
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const prompt = JSON.parse(JSON.parse(String(options.body)).input[1].content)
+    return Response.json({ output_text: JSON.stringify({ looks: [{ itemNumbers: prompt.candidates[0].itemNumbers, tip }] }) })
+  })
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, occasion: 'date', conversation: ['데이트룩 추천해줘'],
+  })
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.match(result.summary, /^밖에서는 패딩.*실내에서는 니트와 슬랙스/)
+  assert.ok(result.summary.endsWith(tip))
+  assert.equal(result.summary.split(tip).length, 2)
+})
+
+test('고른 니트에 없는 브이넥과 소매를 드러내기 위해 신발을 맞추라는 조언은 거른다', () => {
+  const items = [createItem('니트', 'top'), createItem('코트', 'outer'), createItem('부츠', 'shoes')]
+  assert.ok(!isOutfitTip('코트 사이로 니트의 브이넥을 보여 주세요.', items, []))
+  assert.ok(!isOutfitTip('코트 소매가 보이도록 부츠와 맞춰 입으세요.', items, []))
+  assert.ok(isOutfitTip('코트 사이로 니트의 브이넥을 보여 주세요.', [
+    createItem('브이 넥 니트', 'top', { name: '브이 넥 니트' }), ...items.slice(1),
+  ], []))
+})
+
+test('모델 원문도 앞여밈이 없는 겉옷을 열어 입으라고 제안할 수 없다', () => {
+  const items = [createItem('니트', 'top'), createItem('점퍼', 'outer', { fashionAttributes: { frontOpeningStyle: 'none' } })]
+  assert.ok(!isOutfitTip('점퍼 앞을 열어 니트가 보이게 입어 보세요.', items, []))
+  assert.ok(!isOutfitTip('겉옷을 열고 니트가 보이게 입어 보세요.', items, []))
+  assert.ok(isOutfitTip('점퍼 소매 아래로 니트가 보이게 입어 보세요.', items, []))
+})

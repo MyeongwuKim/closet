@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { pickStylingAttributes } from '../classification/fashionStyling.js'
 import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
-import { chatStyle } from './outfit-chat-style.js'
+import { canVaryAdvice, chatStyle, stylingFocus } from './outfit-chat-style.js'
 import { isOutfitTip, outfitTipMaxLength, outfitTipPattern, prefersCasualStyle } from './outfit-conversation.js'
 import type { OutfitCombination, OutfitRequestPreferences, StyleRuleItem } from './outfit-style-rules.js'
 
@@ -202,7 +202,7 @@ export function chatLayers(candidates: Combination[], numbers: Map<string, numbe
   return [...layers.values()]
 }
 
-type Proposal = { outfit: Combination; tip: string; index: number; casualOnly: boolean }
+type Proposal = { outfit: Combination; tip: string; index: number; casualOnly: boolean; focus?: string }
 
 /** 색만 다른 같은 종류도 반복으로 본다. 고정 아이템과 액세서리는 비교 대상에서 뺀다. */
 function overlap(a: Combination, b: Combination, fixed: string[]) {
@@ -225,7 +225,10 @@ function selectLooks(proposals: Proposal[], limit: number, candidates: Combinati
   function visit(start: number, picked: Proposal[], penalty: number, worst: number) {
     const tips = picked.filter(p => p.tip).length
     const casualCount = picked.filter(p => p.casualOnly).length
-    const rank = [picked.length, tips, -casualCount, -(penalty + worst * 2)]
+    // 비슷한 착장끼리는 세 벌 모두 앞자락만 넣으라는 식의 반복을 줄인다.
+    const focus = picked.flatMap(p => p.focus ? [p.focus] : [])
+    const repeatedAdvice = focus.length - new Set(focus).size
+    const rank = [picked.length, tips, -casualCount, -(penalty + worst * 2 + repeatedAdvice * 5)]
     const difference = rank.findIndex((value, i) => value !== bestRank[i])
     if (tips && (!best.length || (difference >= 0 && rank[difference] > bestRank[difference]))) {
       bestRank = rank
@@ -253,9 +256,10 @@ function selectLooks(proposals: Proposal[], limit: number, candidates: Combinati
 /** 모델의 옷 번호를 순서와 무관하게 완성 조합과 대조한다. 통과한 결과가 없으면 정산 전에 실패한다. */
 export function validateChatLooks(
   value: unknown, limit: number, candidates: Combination[], numbers: Map<string, number>, messages: string[], fixed: string[] = [],
-  displayLimit = limit, casual?: ReadonlySet<Combination>,
+  displayLimit = limit, casual?: ReadonlySet<Combination>, hasPrevious = false,
 ) {
   if (!Array.isArray(value) || !value.length || value.length > limit || value.length > 6) throw new Error('Invalid look count')
+  const varyAdvice = canVaryAdvice(messages, hasPrevious)
   const proposals: Proposal[] = []
   const rejected = { format: 0, numbers: 0, combination: 0, tip: 0, duplicate: 0 }
   for (const [index, choice] of value.entries()) {
@@ -269,7 +273,7 @@ export function validateChatLooks(
     if (typeof choice.tip !== 'string') { rejected.format++; continue }
     const tip = isOutfitTip(choice.tip, outfit.items, messages) ? choice.tip : ''
     if (!tip) rejected.tip++
-    proposals.push({ outfit, tip, index, casualOnly: casual?.has(outfit) ?? false })
+    proposals.push({ outfit, tip, index, focus: varyAdvice ? stylingFocus(tip) : undefined, casualOnly: casual?.has(outfit) ?? false })
   }
   // 설명이 유효한 코디부터 중복을 검사하고, 화면에는 모델이 제안한 순서대로 돌려준다.
   proposals.sort((a, b) => Number(Boolean(b.tip)) - Number(Boolean(a.tip)))
