@@ -4,6 +4,8 @@ import type {
 } from '@prisma/client'
 import type {
   FashionItemAttributes,
+  FashionDesignType,
+  FashionStyle,
   FashionMaterial,
   FashionPattern,
   FashionSilhouette,
@@ -48,6 +50,7 @@ export interface OutfitRequestPreferences {
   excludedItemIds: string[]
   strictColorScheme: boolean
   comfortPreferred?: boolean
+  cleanPreferred?: boolean
   occasion?: 'work' | 'casual' | 'weekend' | 'date'
   brightness?: 'lighter' | 'darker'
 }
@@ -63,12 +66,53 @@ function getMannishStyleScore(item: StyleRuleItem) {
   return (structured ? 1 : 0) + (roomy ? 0.25 : 0) + (sturdy ? 0.25 : 0)
 }
 
-/** 출근에는 단정한 구성, 데이트에는 격식을 조금 덜어 낸 구성을 우선하되 실제 동선과 취향은 모델이 비교한다. */
-function getOccasionScore(item: StyleRuleItem, occasion: OutfitRequestPreferences['occasion']) {
-  if (!occasion) return 0
-  const target = { work: 0.75, date: 0.55, weekend: 0.35, casual: 0.2 }[occasion]
+type Occasion = NonNullable<OutfitRequestPreferences['occasion']>
+
+const occasionStyles: Record<Occasion, { styles: FashionStyle[]; designs: FashionDesignType[] }> = {
+  work: { styles: ['minimal', 'classic', 'formal', 'smart_casual'], designs: ['blazer', 'oxford_shirt', 'slacks', 'derby_shoes', 'loafers'] },
+  date: { styles: ['minimal', 'classic', 'dandy', 'smart_casual'], designs: ['cardigan', 'duffle_coat', 'chinos', 'jeans', 'loafers'] },
+  weekend: { styles: ['casual', 'outdoor', 'sporty', 'workwear'], designs: ['jeans', 'cargo_pants', 'sneakers', 'sweatshirt'] },
+  casual: { styles: ['casual', 'street', 'cityboy', 'sporty'], designs: ['jeans', 'hoodie', 'sweatshirt', 'sneakers'] },
+}
+
+/** 검증된 분석만 순위에 반영한다. 여러 단서가 겹쳐도 품목명 한 번의 가점보다 작게 제한한다. */
+function observedStyleScore(item: StyleRuleItem, request: OutfitRequestPreferences, attributes: FashionItemAttributes) {
+  const { occasion, comfortPreferred, cleanPreferred } = request
+  if (attributes.confidence < 0.6 || (!occasion && !cleanPreferred)) return 0
+  const { primaryStyle, secondaryStyles, designType, designComplexity, logoVisibility, visualWeight } =
+    pickStylingAttributes(item.fashionAttributes)
+  let score = 0
+  if (occasion) {
+    const { styles, designs } = occasionStyles[occasion]
+    if (primaryStyle && styles.includes(primaryStyle)) score += 0.12
+    else if (secondaryStyles?.some(style => styles.includes(style))) score += 0.06
+    if (designType && designs.includes(designType)) score += 0.08
+    if (occasion === 'work' && primaryStyle && ['sporty', 'outdoor', 'street'].includes(primaryStyle)) score -= 0.1
+    if (comfortPreferred && attributes.silhouette === 'relaxed') score += 0.1
+  }
+  if (cleanPreferred || occasion === 'work' || occasion === 'date') {
+    if (logoVisibility === 'large') score -= 0.12
+    if (designComplexity === 'ornate') score -= 0.08
+    if (attributes.silhouette === 'oversized') score -= 0.04
+  }
+  if (cleanPreferred) {
+    if (primaryStyle === 'minimal') score += 0.1
+    if (designComplexity === 'simple') score += 0.08
+    if (logoVisibility === 'none') score += 0.06
+    // 시각적 무게는 인상의 단서로만 쓰고 옷의 두께나 보온 점수로 환산하지 않는다.
+    if (visualWeight === 'light') score += 0.04
+  }
+  return Math.max(-0.3, Math.min(0.3, score))
+}
+
+/** 출근에는 단정한 구성, 편안한 출근에는 격식을 조금 낮춘 구성을 우선한다. */
+function getOccasionScore(item: StyleRuleItem, request: OutfitRequestPreferences) {
+  const { occasion } = request
   const attributes = getFashionAttributes(item)
-  const score = 1 - Math.abs(attributes.formality - target)
+  const detail = observedStyleScore(item, request, attributes)
+  if (!occasion) return detail
+  const target = { work: request.comfortPreferred ? 0.6 : 0.75, date: 0.55, weekend: 0.35, casual: 0.2 }[occasion]
+  const score = 1 - Math.abs(attributes.formality - target) + detail
   if (occasion !== 'work' && occasion !== 'date') return score
   const text = item.name + ' ' + (item.subcategory ?? '')
   if (/조거|트레이닝|운동복|슬리퍼|플리스|후드/.test(text)) return score - (occasion === 'work' ? 0.55 : 0.25)
@@ -107,8 +151,8 @@ export function getComfortFeature(item: StyleRuleItem) {
 
 /** 격식·명도·스타일을 개별 의류 점수에 반영한다. */
 function getRequestScore(item: StyleRuleItem, request: OutfitRequestPreferences, temperature?: number) {
-  const { occasion, brightness } = request
-  const formality = getOccasionScore(item, occasion)
+  const { brightness } = request
+  const formality = getOccasionScore(item, request)
   const lightness = brightness && item.category !== 'shoes' && item.category !== 'accessory'
     ? getItemLightness(item) : undefined
   const shade = lightness === undefined ? 0 : brightness === 'lighter' ? lightness : 1 - lightness
@@ -756,7 +800,7 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
     }
     if (!availableItems.some(item => colorMatches.has(item.id))) return []
   }
-  const requestScores = request && (request.occasion || request.brightness || request.mood || request.comfortPreferred || colorMatches)
+  const requestScores = request && (request.occasion || request.cleanPreferred || request.brightness || request.mood || request.comfortPreferred || colorMatches)
     ? new Map(availableItems.map(item => [item.id, getRequestScore(item, request, apparentTemperatureC) + (colorMatches?.has(item.id) ? 4 : 0)]))
     : undefined
   // 역할별 후보 수를 제한하기 전에 사용자가 고정한 옷을 앞에 둔다.
@@ -898,7 +942,7 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
   // 보온 차이가 작은 후보끼리만 순환한다. 맞는 옷이 부족하면 가장 가까운 구성부터 쓴다.
   let preferred = preferWarmthFits(matchingCombinations)
   if (repeats && (repeats.footwearRanks.size || repeats.coreUsage.size)) {
-    if (chat && request?.occasion === 'date') {
+    if (chat && (request?.occasion || request?.cleanPreferred)) {
       // 같은 핵심 착장은 이미 제외했다. 최근 사용 순위가 한 단계 다르다는 이유로 다른 신발까지 모두 빼지 않는다.
       const ranks = new Map(preferred.map(option => [option, getOutfitReuseRank(option.items, repeats)]))
       preferred = [...preferred].sort((a, b) => ranks.get(a)! - ranks.get(b)!)

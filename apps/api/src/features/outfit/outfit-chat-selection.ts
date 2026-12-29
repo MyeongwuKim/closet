@@ -25,6 +25,36 @@ export function chatPoolKey(combinations: OutfitCombination<StyleRuleItem & { up
   return hash.update(JSON.stringify([...versions])).digest('hex')
 }
 
+/** 운동용 하의와 구두류의 조합은 다른 선택지가 있을 때만 줄인다. 명시한 옷과 후속 연출 요청을 우선한다. */
+export function preferOccasionCombinations<T extends Combination>(
+  candidates: T[], request?: OutfitRequestPreferences, baseItemId?: string, message = '',
+) {
+  if (request?.occasion !== 'work' && request?.occasion !== 'date') return candidates
+  const relaxed = /플리스|트레이닝|조거|스웨트/
+  const formal = /부츠|블러처|더비|로퍼|구두|첼시|모카신|moccasin|boots?|loafers?|derby|blucher/i
+  const fixed = new Set([...request.requiredItemIds, ...(request.candidateItemIds ?? []), baseItemId])
+  if (relaxed.test(message) && formal.test(message)) return candidates
+  // 운동용 하의를 직접 지정하지 않았다면 다른 하의가 충분할 때 그쪽을 먼저 비교한다.
+  if (!relaxed.test(message)) {
+    const bottoms = new Set<string>()
+    const everyday = candidates.filter(({ items }) => {
+      const pants = items.find(x => x.category === 'bottom')
+      if (!pants) return true
+      if (relaxed.test(pants.name + ' ' + pants.subcategory)) return false
+      bottoms.add(pants.id)
+      return true
+    })
+    if (bottoms.size >= 3 && !request.candidateItemIds?.length && !request.preferredColorItemIds?.length) return everyday
+  }
+  const preferred = candidates.filter(({ items }) => {
+    const pants = items.find(x => x.category === 'bottom')
+    const shoes = items.find(x => x.category === 'shoes')
+    if (!pants || !shoes || (fixed.has(pants.id) && fixed.has(shoes.id))) return true
+    return !relaxed.test(pants.name + ' ' + pants.subcategory) || !formal.test(shoes.name + ' ' + shoes.subcategory)
+  })
+  return preferred.length ? preferred : candidates
+}
+
 /** 조합의 첫 옷은 이너 또는 원피스다. 겉옷·신발만 바뀐 결과는 같은 착장으로 처리한다. */
 export function basePair({ items }: Combination, fixed: string[] = []) {
   const bottom = items.find(item => item.category === 'bottom' || item.additionalCategories?.includes('bottom'))
@@ -44,7 +74,7 @@ function exampleDirections(combinations: Combination[]) {
       observed.set(anchor.id, style?.primaryStyle ?? undefined)
     }
     const matched = chatStyle(option.items)
-    return [option, { direction: matched?.direction ?? observed.get(anchor.id), matched: Boolean(matched) }]
+    return [option, { direction: matched?.direction ?? observed.get(anchor.id), matched: Boolean(matched?.direction) }]
   }))
 }
 
@@ -70,7 +100,7 @@ export function chatExamples(combinations: Combination[], numbers: Map<string, n
       }
       const style = styles?.get(option)
       const kind = option.items[0].subcategory
-      if (fresh && styles && examples.length < 3) {
+      if (fresh && occasion && examples.length < 3) {
         if (style?.direction && !directions.has(style.direction)) fresh += style.matched ? 4 : 2
         if (kind && !topKinds.has(kind)) fresh += 2
       }
@@ -114,16 +144,41 @@ function repeatsLook(option: Combination, accepted: Combination[], fixed: string
   })
 }
 
+/** 같은 신발을 지정하지 않았고 같은 착장에 다른 신발을 신을 수 있다면 반복한 후순위 조합을 제외한다. */
+function repeatsShoes(option: Combination, accepted: Combination[], candidates: Combination[], fixed: string[]) {
+  const shoe = option.items.find(item => item.category === 'shoes')
+  if (!shoe || fixed.includes(shoe.id)) return false
+  const used = new Set(accepted.flatMap(other => other.items.filter(item => item.category === 'shoes').map(item => item.id)))
+  if (!used.has(shoe.id)) return false
+  const rest = option.items.filter(item => item !== shoe)
+  return candidates.some(({ items }) => items.length === option.items.length &&
+    items.some(item => item.category === 'shoes' && !used.has(item.id)) &&
+    rest.every(item => items.some(other => item.id === other.id)))
+}
+
+/** 기온에 맞는 상체 조합만 번호로 압축한다. 하의·신발과 전체 배색은 모델이 조합하고 서버가 다시 대조한다. */
+export function chatLayers(candidates: Combination[], numbers: Map<string, number>) {
+  const layers = new Map<string, number[]>()
+  for (const { items } of candidates) {
+    const ids = items.filter((item, index) => index === 0 || item.category === 'outer' ||
+      item.category === 'midlayer' || item.additionalCategories?.some(role => role === 'outer' || role === 'midlayer'))
+      .map(item => numbers.get(item.id)!)
+    layers.set(ids.join(','), ids)
+  }
+  return [...layers.values()]
+}
+
 /** 모델의 옷 번호를 순서와 무관하게 완성 조합과 대조한다. 통과한 결과가 없으면 정산 전에 실패한다. */
 export function validateChatLooks(
   value: unknown, limit: number, candidates: Combination[], numbers: Map<string, number>, messages: string[], fixed: string[] = [],
 ) {
   if (!Array.isArray(value) || !value.length || value.length > limit) throw new Error('Invalid look count')
-  const looks: Look[] = []
+  const proposals: { outfit: Combination; tip: string; index: number }[] = []
+  const selected: typeof proposals = []
   const used = new Set<string>()
   const accepted: Combination[] = []
   const rejected = { format: 0, numbers: 0, combination: 0, tip: 0, duplicate: 0 }
-  for (const choice of value) {
+  for (const [index, choice] of value.entries()) {
     if (!choice || typeof choice !== 'object' || Object.keys(choice).length !== 2) { rejected.format++; continue }
     const ids = choice.itemNumbers
     if (!Array.isArray(ids) || !ids.length || ids.length > 5 ||
@@ -131,17 +186,30 @@ export function validateChatLooks(
     const outfit = candidates.find(({ items }) =>
       items.length === ids.length && items.every(item => ids.includes(numbers.get(item.id))))
     if (!outfit) { rejected.combination++; continue }
-    if (!isOutfitTip(choice.tip, outfit.items, messages)) { rejected.tip++; continue }
+    if (typeof choice.tip !== 'string') { rejected.format++; continue }
+    const tip = isOutfitTip(choice.tip, outfit.items, messages) ? choice.tip : ''
+    if (!tip) rejected.tip++
+    proposals.push({ outfit, tip, index })
+  }
+  // 설명이 유효한 코디부터 중복을 검사하고, 화면에는 모델이 제안한 순서대로 돌려준다.
+  proposals.sort((a, b) => Number(Boolean(b.tip)) - Number(Boolean(a.tip)))
+  for (const proposal of proposals) {
+    const { outfit } = proposal
     const key = basePair(outfit, fixed)
-    if (used.has(key)) { rejected.duplicate++; continue }
+    const sameShoe = !/신발|운동화|스니커즈|로퍼|부츠|더비|구두|슬립온|모카신|샌들/.test(messages.at(-1) ?? '') &&
+      repeatsShoes(outfit, accepted, candidates, fixed)
+    if (used.has(key) || sameShoe) { rejected.duplicate++; continue }
     // 좁은 옷장에서는 유일한 대안을 버리지 않는다. 서버가 모델의 답변에 다른 옷을 끼워 넣지도 않는다.
     if (repeatsLook(outfit, accepted, fixed) && candidates.some(candidate =>
       !used.has(basePair(candidate, fixed)) && !repeatsLook(candidate, accepted, fixed))) { rejected.duplicate++; continue }
     accepted.push(outfit)
     used.add(key)
-    looks.push({ candidateId: outfit.id, tip: choice.tip })
+    selected.push(proposal)
   }
+  const looks = selected.sort((a, b) => a.index - b.index)
+    .map(({ outfit, tip }) => ({ candidateId: outfit.id, tip }))
   console.info('[outfit-chat]', { returned: value.length, accepted: looks.length, rejected })
-  if (!looks.length) throw new Error('No valid conversation looks')
+  // 일부 문장만 잘못되면 그 문장만 서버 설명으로 대체한다. 유효한 응답이 전혀 없으면 정산하지 않는다.
+  if (!looks.some(look => look.tip)) throw new Error('No valid conversation looks')
   return looks
 }

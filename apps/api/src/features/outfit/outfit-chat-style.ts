@@ -44,5 +44,8 @@ export function chatStyle(items: StyleRuleItem[]) {
   if (denim && /셔츠/.test(top) && !/티\s*셔츠|스웨트\s*셔츠/.test(top)) return {
     direction: 'smart_casual', reason: '셔츠에 데님을 맞춰서 단정하면서도 너무 차려입은 느낌이 들지 않아요.',
   }
+  if (denim && /재킷|자켓/.test(outer) && /부츠/.test(shoes)) return {
+    reason: '데님에 재킷을 걸쳐 단정하게 잡고, 부츠로 바짓단에 무게감을 줬어요.',
+  }
   return undefined
 }
