@@ -1,9 +1,9 @@
 import type { WardrobeItem } from '@closet/types'
-import { ArrowLeftRight, ChevronRight, LockKeyhole, PencilLine, Undo2, X } from 'lucide-react'
+import { ArrowLeftRight, ChevronRight, LockKeyhole, MessageSquarePlus, Undo2, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ClosetItemVisual } from '../../../closet/components/ClosetItemVisual'
-import type { ReplacementContext } from '../../api/outfitReplacements'
-import { requestForChoice, type ConversationChoice } from '../../utils/conversationOutfit'
+import { useOutfitChangeSuggestions, type ReplacementContext } from '../../api/outfitReplacements'
+import { canSuggestWardrobeItem, replaceConversationItem, requestForChoice, type ConversationChoice } from '../../utils/conversationOutfit'
 import { parseConversationReplacement } from '../../utils/conversationReplacement'
 import { formatRecommendationHeadline } from '../../utils/todayOutfitRecommendation'
 import { OutfitPalette, type ConversationTurn } from './ConversationConfirmation'
@@ -47,6 +47,16 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
   }, [swap, selection])
   const active = { request, choices, index }
   const lockedItem = (id: string) => request.pinned.includes(id) || request.directItemId === id || request.filters.requiredItemIds.includes(id)
+  const currentRequest = requestForChoice(request, selection)
+  const itemIds = selection.items.map(item => item.id)
+  const suggestions = useOutfitChangeSuggestions(context, currentRequest.filters, itemIds, itemIds.filter(lockedItem))
+  // 서버가 비교한 옷이 현재 옷장에 남아 있고, 바꾸려는 자리도 그대로일 때만 바로 적용한다.
+  const available = context.ready && suggestions.isSuccess && !suggestions.isFetching ? suggestions.data : []
+  const changes = available.flatMap(({ label, targetItemId, replacement }) => {
+    if (lockedItem(targetItemId) || !itemIds.includes(targetItemId) || itemIds.includes(replacement.itemId)) return []
+    const item = wardrobe.find(candidate => candidate.id === replacement.itemId && canSuggestWardrobeItem(candidate, context.date))
+    return item ? [{ label, targetItemId, item, replacement }] : []
+  })
   const selectable = (choice: ConversationChoice) => request.pinned.every(id => choice.items.some(item => item.id === id))
   function choose(next: number) {
     if (disabled || !choices[next] || !selectable(choices[next])) return
@@ -73,7 +83,12 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
 
   const undo = selection.changes?.previous
   return <>
-    <ConversationThread leadIn={turn.leadIn} message={turn.message} turnId={turn.turnId} history={turn.history}>
+    <ConversationThread leadIn={turn.leadIn} message={turn.message} turnId={turn.turnId} history={turn.history}
+      requestAction={<button ref={opener} type="button" aria-label="이 코디에 요청 추가" title="이 코디에 요청 추가"
+        className="-my-1 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-canvas"
+        onClick={() => setWriting(!writing)} disabled={disabled} aria-expanded={writing}>
+        <MessageSquarePlus size={17} />
+      </button>}>
       <div className="flex min-h-8 items-center justify-between gap-1 text-xs [@media(max-height:610px)]:min-h-6">
         <span className="font-bold">{scope === 'new' ? '새 코디' : scope === 'continue' ? '이어서 추천한 코디' : '추천 코디'} {choices.length}개</span>
         <div className="flex items-center gap-2">
@@ -103,7 +118,7 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
         <div key={index} className="outfit-chat-card mt-2 rounded-2xl border border-line px-3 pt-3 [@media(max-height:610px)]:mt-1 [@media(max-height:610px)]:pt-1.5">
           <h2 aria-live="polite" className="text-[15px] font-bold break-keep wrap-anywhere">{formatRecommendationHeadline(selection.headline)}</h2>
           <p className="mt-1 text-xs text-muted [@media(max-height:610px)]:sr-only">{selection.items.every(item => lockedItem(item.id))
-            ? '요청에 맞춰 모든 옷을 고정했어요.' : '사진을 눌러 옷 한 벌만 무료로 바꿔보세요.'}</p>
+            ? '요청에 맞춰 모든 옷을 고정했어요.' : '옷 사진을 누르면 한 벌씩 무료로 바꿀 수 있어요.'}</p>
           <div ref={photos} className="mt-3 flex gap-1.5 [@media(max-height:610px)]:mt-1.5" role="group" aria-label="옷별 교체">
             {selection.items.map(item => {
               const locked = lockedItem(item.id)
@@ -131,15 +146,25 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
     <div className="shrink-0 pt-1">
       {writing ? <div className="flex items-center gap-1 [&>div]:min-w-0 [&>div]:flex-1">
         <ConversationComposer autoFocus onSend={send} disabled={disabled} placeholder="예) 이너만 더 밝게" />
-        <button type="button" aria-label="입력 접기" className="grid size-11 shrink-0 place-items-center" onClick={() => setWriting(false)}><X size={18} /></button>
-      </div> : <div className="flex flex-wrap items-center justify-evenly gap-x-2 text-xs font-semibold text-accent">
-        {previous && <button type="button" className="min-h-11" onClick={() => turn.onSend('이전 코디로 복원', active)}>이전 코디</button>}
-        {request.pinned.length > 0 && <button type="button" className="min-h-11" onClick={() => turn.onUnpin(active)}>고정 풀기</button>}
-        <button ref={opener} type="button" onClick={() => setWriting(true)} disabled={disabled}
-          className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-1 text-sm hover:bg-canvas">
-          <PencilLine size={15} />변경사항 직접 입력
-        </button>
-      </div>}
+        <button type="button" aria-label="입력 접기" className="grid size-11 shrink-0 place-items-center" onClick={() => {
+          setWriting(false)
+          opener.current?.focus({ preventScroll: true })
+        }}><X size={18} /></button>
+      </div> : <>
+        {(previous || request.pinned.length > 0) && <div className="flex items-center justify-between text-xs font-semibold text-accent">
+          {previous && <button type="button" className="min-h-11" onClick={() => turn.onSend('이전 코디로 복원', active)}>이전 코디</button>}
+          {request.pinned.length > 0 && <button type="button" className="min-h-11" onClick={() => turn.onUnpin(active)}>고정 풀기</button>}
+        </div>}
+        {changes.length > 0 && <div className="flex flex-wrap gap-1.5 pb-1" role="group" aria-label="한 벌만 무료로 바꾸기">
+          {changes.map(({ label, targetItemId, item, replacement }) => (
+            <button type="button" key={targetItemId} disabled={disabled} title={item.name}
+              onClick={() => changeChoice(replaceConversationItem(selection, targetItemId, item, replacement))}
+              className="min-h-11 grow rounded-xl bg-brand-secondary-soft px-2 text-[13px] max-[360px]:px-1 max-[360px]:text-xs font-semibold whitespace-nowrap text-brand-secondary-ink hover:bg-sage active:scale-[0.98] disabled:opacity-50">
+              {label}
+            </button>
+          ))}
+        </div>}
+      </>}
     </div>
     {swap && <ConversationReplacementPicker choice={choices[swap.index]} request={requestForChoice(request, choices[swap.index])}
       context={context} wardrobe={wardrobe}

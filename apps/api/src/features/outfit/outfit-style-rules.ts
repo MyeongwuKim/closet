@@ -762,7 +762,7 @@ export function getOutfitReuseRank(items: StyleRuleItem[], preferences: OutfitRe
 const outfitRoles = ['top', 'bottom', 'dress', 'midlayer', 'outer', 'shoes', 'accessory'] as const
 type OutfitRole = typeof outfitRoles[number]
 
-function fitsRole(item: StyleRuleItem, role: OutfitRole) {
+export function fitsRole(item: StyleRuleItem, role: OutfitRole) {
   if (role === 'outer') return isOuterLayer(item)
   if (role === 'midlayer') return isMidLayer(item)
   if (role === 'top') {

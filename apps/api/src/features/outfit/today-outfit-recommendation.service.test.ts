@@ -231,6 +231,122 @@ test('교체 조회는 인증 후 전체 옷장에서 찾고 모델·사용권·
   for (const call of [reserve, settle, ai, push]) assert.equal(call.mock.callCount(), 0)
 })
 
+test('데이트룩에서 로퍼를 스니커즈로 바꾸면 바뀐 옷이 분위기에 주는 효과를 설명한다', async t => {
+  setupWardrobe(t, [
+    createItem('top', 'top', { subcategory: '니트' }),
+    createItem('denim', 'bottom', { subcategory: '데님' }),
+    createItem('coat', 'outer', { subcategory: '코트' }),
+    createItem('loafers', 'shoes', { subcategory: '로퍼' }),
+    createItem('sneakers', 'shoes', { subcategory: '스니커즈' }),
+  ])
+  const [change] = await todayOutfitRecommendationService.changeSuggestions(
+    userId, { ...input, occasion: 'date' }, ['top', 'denim', 'coat', 'loafers'],
+  )
+  assert.equal(change.replacement.itemId, 'sneakers')
+  assert.match(change.replacement.summary, /코트.*데님.*스니커즈.*차려입은 느낌/)
+  assert.doesNotMatch(change.replacement.summary, /로퍼/)
+})
+
+test('바로 바꾸기는 인증 후 옷장을 한 번만 읽고 유효한 교체를 요청·밝기·종류 순으로 최대 세 개 제안한다', async t => {
+  const wardrobe = setupWardrobe(t, [
+    createItem('top', 'top'), createItem('bottom', 'bottom'), createItem('shoes', 'shoes'), createItem('outer', 'outer'),
+    createItem('light', 'top', { colorHex: '#FFFFFF' }), createItem('other', 'top'),
+    createItem('jeans', 'bottom', { subcategory: '데님' }), createItem('coat', 'outer', { subcategory: '코트' }),
+    createItem('sneakers', 'shoes', { subcategory: '스니커즈' }), createItem('foreign', 'top', { userId: 'another' }),
+  ])
+  const forbid = async () => { throw new Error('바로 바꾸기에서는 실행할 수 없음') }
+  const reserve = t.mock.method(recommendationCreditRepository, 'reserve', forbid)
+  const settle = t.mock.method(recommendationCreditRepository, 'settle', forbid)
+  const ai = t.mock.method(aiExecutor, 'run', forbid)
+  const push = t.mock.method(pushService, 'sendCompletion', forbid)
+  const app = await buildApp()
+  t.after(() => app.close())
+  const query = `query ($input: TodayOutfitRecommendationInput!, $ids: [ID!]!) {
+    outfitChangeSuggestions(input: $input, itemIds: $ids) {
+      label targetItemId replacement { itemId headline summary reasons brightness warmer colorSchemeApplied }
+    }
+  }`
+  const current = ['bottom', 'top', 'shoes', 'outer']
+  const history = t.mock.method(thermalRecommendationRepository, 'findHistory', async () => [])
+  const conditions = { ...input, comfortPreferred: true, weather: {
+    date: input.date, temperatureC: 8, minTemperatureC: 5, maxTemperatureC: 10, apparentTemperatureC: 8, meanTemperatureC: 8,
+    precipitationProbability: 0, weatherCode: 0, summary: '맑음', recommendedSeason: 'autumn' as const,
+    source: 'open-meteo' as const, attribution: 'Open-Meteo', attributionUrl: 'https://open-meteo.com/',
+  } }
+  const request = (ids = current) => app.inject({
+    method: 'POST', url: '/graphql', payload: { query, variables: { input: conditions, ids } },
+  })
+  assert.equal((await request()).json().errors[0].extensions.code, 'UNAUTHENTICATED')
+  assert.equal(wardrobe.mock.callCount(), 0)
+  t.mock.method(authService, 'getViewer', async () => ({ id: userId }))
+  const { data, errors } = (await request()).json()
+  assert.equal(errors, undefined)
+  assert.equal(wardrobe.mock.callCount(), 1)
+  assert.equal(history.mock.callCount(), 1)
+  const changes: Awaited<ReturnType<typeof todayOutfitRecommendationService.changeSuggestions>> = data.outfitChangeSuggestions
+  assert.deepEqual(changes.map(c => [c.label, c.targetItemId, c.replacement.itemId]), [
+    ['스니커즈로', 'shoes', 'sneakers'], ['이너를 밝게', 'top', 'light'], ['데님으로', 'bottom', 'jeans'],
+  ])
+  for (const { targetItemId, replacement } of changes) {
+    const options = await todayOutfitRecommendationService.replacements(userId, conditions, current, targetItemId)
+    assert.deepEqual(replacement, options.find(c => c.itemId === replacement.itemId))
+  }
+  for (const ids of [[], ['top', 'top', 'bottom'], ['foreign', 'bottom']]) {
+    assert.equal((await request(ids)).json().errors[0].extensions.code, 'INVALID_OUTFIT_RECOMMENDATION')
+  }
+  for (const call of [reserve, settle, ai, push]) assert.equal(call.mock.callCount(), 0)
+})
+
+test('바로 바꾸기는 고정·기준·중복·배색을 지키고 검증되지 않은 종류를 표시하지 않는다', async t => {
+  setupWardrobe(t, [
+    createItem('top', 'top'), createItem('bottom', 'bottom'), createItem('outer', 'outer'),
+    createItem('light', 'top', { colorHex: '#FFFFFF' }), createItem('other', 'bottom'),
+    createItem('coat', 'outer', { subcategory: '코트' }), createItem('red', 'outer', { colorHex: '#FF0000' }),
+    createItem('unsafe', 'outer', { subcategory: '임의 문구', colorMode: 'solid' }),
+  ])
+  const current = ['top', 'bottom', 'outer']
+  const fixed = { ...input, baseItemId: 'top', requiredItemIds: ['bottom'], colorScheme: 'achromatic', strictColorScheme: true }
+  const changes = todayOutfitRecommendationService.changeSuggestions
+  const proposals = await changes(userId, { ...fixed, candidateItemIds: ['outer', 'coat'] }, current)
+  assert.deepEqual(proposals.map(c => [c.label, c.replacement.itemId]), [['코트로', 'coat']])
+  const recent = { ...fixed, seenOutfitItemIds: [['top', 'bottom', 'coat']] }
+  const fallback = await changes(userId, recent, current)
+  assert.deepEqual(fallback.map(c => [c.label, c.replacement.itemId]), [['다른 겉옷으로', 'unsafe']])
+  assert.deepEqual(await changes(userId, { ...recent, excludedItemIds: ['unsafe'] }, current), [])
+})
+
+test('두 자리에 쓸 수 있는 겸용 옷은 바로 바꾸기에 한 번만 노출한다', async t => {
+  setupWardrobe(t, [
+    createItem('top', 'top'), createItem('bottom', 'bottom'), createItem('mid', 'midlayer'), createItem('outer', 'outer'),
+    createItem('dual', 'midlayer', { additionalCategories: ['outer'], subcategory: '가디건' }),
+  ])
+  const result = await todayOutfitRecommendationService.changeSuggestions(userId, input, ['top', 'bottom', 'mid', 'outer'])
+  assert.deepEqual(result.map(c => c.replacement.itemId), ['dual'])
+  const changeDual = await todayOutfitRecommendationService.changeSuggestions(userId, input, ['top', 'bottom', 'dual'])
+  assert.deepEqual(changeDual.map(c => c.targetItemId), ['dual'])
+  const outer = await todayOutfitRecommendationService.changeSuggestions(
+    userId, { ...input, candidateItemIds: ['dual', 'outer'] }, ['top', 'bottom', 'dual'],
+  )
+  assert.deepEqual(outer.map(c => [c.label, c.replacement.itemId]), [['다른 겉옷으로', 'outer']])
+})
+
+test('겉옷 겸용 재킷을 중간에만 입는 후드로 바꿀 때 겉옷이라고 부르지 않는다', async t => {
+  const attrs = { silhouette: 'regular', pattern: 'solid', material: 'cotton', formality: 0.5, confidence: 0.9 }
+  setupWardrobe(t, [
+    createItem('shirt', 'top', { fashionAttributes: { ...attrs, layerRole: 'base', warmth: 'medium' } }),
+    createItem('pants', 'bottom'),
+    createItem('jacket', 'outer', { additionalCategories: ['midlayer'], fashionAttributes: { ...attrs, layerRole: 'outer', warmth: 'light' } }),
+    createItem('hoodie', 'top', { subcategory: '후드', fashionAttributes: { ...attrs, layerRole: 'mid', warmth: 'heavy' } }),
+  ])
+  const weather = {
+    date: input.date, temperatureC: 8, minTemperatureC: 5, maxTemperatureC: 10, apparentTemperatureC: 8,
+    precipitationProbability: 0, weatherCode: 0, summary: '맑음', recommendedSeason: 'autumn' as const,
+    source: 'open-meteo' as const, attribution: 'Open-Meteo', attributionUrl: 'https://open-meteo.com/',
+  }
+  const changes = await todayOutfitRecommendationService.changeSuggestions(userId, { ...input, weather }, ['shirt', 'pants', 'jacket'])
+  assert.deepEqual(changes.map(c => [c.label, c.replacement.itemId]), [['따뜻한 후드', 'hoodie']])
+})
+
 test('교체는 소유·활성·분류와 현재 코디 구성을 검증하고 보류·계절·제외·중복 조건을 지킨다', async t => {
   setupWardrobe(t, [
     createItem('top', 'top'), createItem('pants', 'bottom'), createItem('other-pants', 'bottom'),
@@ -786,10 +902,59 @@ test('풀오버와 코듀로이 팬츠에 코트를 고른 이유를 상품명 �
   assert.equal(result.source, 'fallback')
   assert.match(result.summary, /밝기 차이.*허리선/)
   assert.ok(result.reasons.some(reason => reason.includes('풀오버') && reason.includes('팬츠')))
-  assert.ok(result.reasons.some(reason => reason.includes('코듀로이') && reason.includes('골')))
+  assert.ok(result.reasons.includes('코듀로이가 돋보이도록 단색 상의를 골랐어요.'))
   assert.ok(result.reasons.some(reason => reason.includes('더플코트')))
   assert.equal(new Set([result.summary, ...result.reasons]).size, 4)
-  assert.doesNotMatch([result.summary, ...result.reasons].join(' '), /매치했어요|체형|슬림/)
+  assert.doesNotMatch([result.summary, ...result.reasons].join(' '), /매치했어요|체형|슬림|단색 옷과 함께 입으면/)
+})
+
+test('능직이나 누빔만 확인된 옷에 질감 설명을 붙여 조합 포인트를 채우지 않는다', async (t) => {
+  const attributes = { silhouette: 'regular', pattern: 'solid', material: 'cotton', warmth: 'medium', formality: 0.5, confidence: 0.9 }
+  setupWardrobe(t, [
+    createItem('top', 'top', { name: '셔츠', colorHex: null }),
+    createItem('pants', 'bottom', { name: '면바지', colorHex: null,
+      fashionAttributes: { ...attributes, layerRole: 'single', texture: 'twill' },
+    }),
+    createItem('coat', 'outer', { name: '재킷', colorHex: null,
+      fashionAttributes: { ...attributes, layerRole: 'outer', texture: 'quilted' },
+    }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, { ...input, baseItemId: 'coat' })
+  assert.equal(result.ready, true)
+  assert.doesNotMatch(result.summary, /능직|사선 결|누빔|입체감|단색 옷과 함께 입으면/)
+  assert.deepEqual(result.reasons, [])
+})
+
+test('코듀로이 하의에 체크 셔츠를 입으면 단색 겉옷만 보고 상의가 단색이라고 설명하지 않는다', async (t) => {
+  setupWardrobe(t, [
+    createItem('top', 'top', { name: '체크 셔츠', colorMode: 'patterned' }),
+    createItem('pants', 'bottom', { name: '바지',
+      fashionAttributes: { layerRole: 'single', silhouette: 'regular', pattern: 'solid', material: 'cotton',
+        texture: 'corduroy', warmth: 'medium', formality: 0.5, confidence: 0.9 },
+    }),
+    createItem('coat', 'outer', { name: '재킷' }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, { ...input, baseItemId: 'coat' })
+  assert.equal(result.ready, true)
+  assert.doesNotMatch([result.summary, ...result.reasons].join(' '), /코듀로이|단색 상의/)
+})
+
+test('추운 날에는 실제 기온과 체감온도를 구분하고 선택한 겉옷을 알려 준다', async (t) => {
+  setupWardrobe(t, [
+    createItem('니트', 'top', { seasons: ['winter'] }),
+    createItem('바지', 'bottom', { seasons: ['winter'] }),
+    createItem('더플코트', 'outer', { seasons: ['winter'] }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, season: 'winter',
+    weather: {
+      date: input.date, temperatureC: 10, minTemperatureC: 4, maxTemperatureC: 12, apparentTemperatureC: 8,
+      precipitationProbability: 0, weatherCode: 0, summary: '맑음', recommendedSeason: 'winter',
+      source: 'open-meteo', attribution: 'Open-Meteo', attributionUrl: 'https://open-meteo.com/',
+    },
+  })
+  assert.ok(result.items.some(item => item.id === '더플코트'))
+  assert.ok(result.reasons.some(reason => /체감온도.*8°C.*더플코트/.test(reason)))
 })
 
 test('패턴과 단색은 무늬를 살리는 이유를 설명하고 확인되지 않은 색과 핏은 단정하지 않는다', async (t) => {

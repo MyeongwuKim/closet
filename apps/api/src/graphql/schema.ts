@@ -567,6 +567,12 @@ export const typeDefs = `#graphql
     colorSchemeApplied: Boolean!
   }
 
+  type OutfitChangeSuggestion {
+    label: String!
+    targetItemId: ID!
+    replacement: OutfitReplacement!
+  }
+
   type TodayOutfitRecommendation {
     conversationScope: String
     alternatives: [TodayOutfitRecommendation!]
@@ -1086,6 +1092,7 @@ export const typeDefs = `#graphql
     outfitRecommendation(input: OutfitRecommendationInput!): OutfitRecommendation!
     todayOutfitRecommendation(input: TodayOutfitRecommendationInput!): TodayOutfitRecommendation!
     outfitReplacements(input: TodayOutfitRecommendationInput!, itemIds: [ID!]!, targetItemId: ID!): [OutfitReplacement!]!
+    outfitChangeSuggestions(input: TodayOutfitRecommendationInput!, itemIds: [ID!]!): [OutfitChangeSuggestion!]!
     thermalRecommendationContext(date: String!, meanTemperatureC: Float!): ThermalRecommendationContext!
     plannerWeek(weekStartsOn: String!): PlannerWeek
     plannerEntries(from: String!, to: String!): [PlannerEntry!]!

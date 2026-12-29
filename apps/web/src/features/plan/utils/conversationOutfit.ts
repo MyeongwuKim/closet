@@ -1,4 +1,4 @@
-import type { Season, TodayOutfitRecommendation, WardrobeItem, WeatherSnapshot } from '@closet/types'
+import type { OutfitReplacement, Season, TodayOutfitRecommendation, WardrobeItem, WeatherSnapshot } from '@closet/types'
 import { isWardrobeRecommendationPaused } from '@closet/types/wardrobe-preferences'
 import { wardrobeItemHasCategory } from '../../closet/utils/wardrobeCategories'
 import type { ConversationFilters } from '../api/todayOutfitQueries'
@@ -7,6 +7,12 @@ import { getSeasonForDate } from '../components/today-outfit-recommendation/reco
 import { getColorSchemeLabel, type ColorScheme } from '../data/colorSchemes'
 import { getKoreaPlannerTomorrow } from './plannerWear'
 import { conversationDay, parseConversationIntent } from './conversationIntent'
+
+/** 새 요청과 교체 선택지 모두 사용자가 현재 추천을 허용한 옷만 사용한다. */
+export function canSuggestWardrobeItem(item: WardrobeItem, date: string) {
+  return !item.archivedAt && item.category && item.category !== 'other' &&
+    item.classificationStatus === 'classified' && !isWardrobeRecommendationPaused(item, date)
+}
 
 export interface OutfitRequest {
   message: string
@@ -31,6 +37,25 @@ export interface OutfitRequest {
 /** 코디별 교체 조건은 대화가 열려 있는 동안만 보관하고 AI 응답 기록과 분리한다. */
 export interface ConversationChoice extends TodayOutfitRecommendation {
   changes?: { previous: ConversationChoice; picked: string[]; removed: string[] }
+}
+
+/** 바로 바꾸기와 사진 미리보기 모두 검증된 한 자리와 설명만 갱신한다. */
+export function replaceConversationItem(
+  choice: ConversationChoice,
+  targetItemId: string,
+  item: WardrobeItem,
+  replacement: OutfitReplacement,
+  excludePrevious = false,
+): ConversationChoice {
+  const { headline, summary, reasons, colorSchemeApplied } = replacement
+  const items = choice.items.map(previous => previous.id === targetItemId ? item : previous)
+  const picked = (choice.changes?.picked ?? []).filter(id => id !== targetItemId)
+  const removed = (choice.changes?.removed ?? []).filter(id => id !== item.id)
+  if (excludePrevious) removed.unshift(targetItemId)
+  return {
+    ...choice, items, headline, summary, reasons, colorSchemeApplied,
+    changes: { previous: choice, picked: [...picked, item.id], removed },
+  }
 }
 
 export function requestForChoice(request: OutfitRequest, choice: ConversationChoice): OutfitRequest {
@@ -132,8 +157,7 @@ export function planConversation(
   const day = conversationDay(message)
   const targetDate = day === 'tomorrow' ? getKoreaPlannerTomorrow(date)
     : day === 'today' || standalone ? date : (extend ? draft.date : undefined) ?? last?.request.date ?? date
-  const available = items.filter(item => !item.archivedAt && item.category && item.category !== 'other' &&
-    item.classificationStatus === 'classified' && !isWardrobeRecommendationPaused(item, targetDate))
+  const available = items.filter(item => canSuggestWardrobeItem(item, targetDate))
   const latest = parseConversationIntent(message, available)
   const append = leadIn.length > 0 && (!latest.garments.length || Boolean(draft?.directItemId)) && !latest.excludedItemIds.length &&
     (latest.action === 'unknown' || latest.action === 'recommend')

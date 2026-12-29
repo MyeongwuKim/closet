@@ -86,7 +86,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(sheet.getByText('니트와 재킷', { exact: true })).toBeVisible()
     await expect(input).toHaveCount(0)
     expect((await message.boundingBox())!.y).toBeCloseTo(messageY, 0)
-    await expect(sheet.getByRole('button', { name: '변경사항 직접 입력' })).toBeInViewport({ ratio: 1 })
+    await expect(sheet.getByRole('button', { name: '이 코디에 요청 추가' })).toBeInViewport({ ratio: 1 })
     expect.soft((await sheet.boundingBox())!.height).toBeCloseTo(height, 0)
     await expect.soft(sheet.getByRole('button', { name: '설명 전체 보기' })).toBeInViewport({ ratio: 1, timeout: 1000 })
     await page.screenshot({ path: testInfo.outputPath('choices.png'), animations: 'disabled' })

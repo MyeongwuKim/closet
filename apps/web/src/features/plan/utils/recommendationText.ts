@@ -15,7 +15,10 @@ export function cleanRecommendationText(value: string): string {
 
 /** 이전 서버와 저장 기록의 기본 추천 문구를 현재 화면 문구로 바꾼다. */
 function formatRecommendationCopy(value: string, hasWeather = false): string {
-  return cleanRecommendationText(value)
+  const text = cleanRecommendationText(value)
+  // 이전 서버의 질감 문구는 실제 조합을 설명하지 않는다. 사용자의 저장 기록은 그대로 둔다.
+  if (/^단색 옷과 함께 입으면 .+에 있는 .+이 더 또렷하게 보여요\.$/u.test(text)) return ''
+  return text
     .replace(/^(봄|여름|가을|겨울)에 입을 기본 구성을 골랐어요\./u, (_, season: string) =>
       hasWeather ? '날씨에 맞춰 옷을 골랐어요.' : `${season}에 입기 좋은 코디예요.`,
     )

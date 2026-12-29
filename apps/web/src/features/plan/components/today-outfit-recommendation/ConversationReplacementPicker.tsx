@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ClosetItemVisual } from '../../../closet/components/ClosetItemVisual'
 import { closetCategoryLabels } from '../../../closet/constants'
 import { useOutfitReplacements, type ReplacementContext } from '../../api/outfitReplacements'
-import type { OutfitRequest, ConversationChoice } from '../../utils/conversationOutfit'
+import { canSuggestWardrobeItem, replaceConversationItem, type OutfitRequest, type ConversationChoice } from '../../utils/conversationOutfit'
 import type { parseConversationReplacement } from '../../utils/conversationReplacement'
 
 export type Swap = Extract<ReturnType<typeof parseConversationReplacement>, { kind: 'swap' }>
@@ -35,9 +35,10 @@ export function ConversationReplacementPicker({ context, wardrobe, choice, reque
   const query = useOutfitReplacements(context, filters, choice.items.map(item => item.id), targetItemId)
   const byId = new Map(wardrobe.map(item => [item.id, item]))
   const allowed = allowedItemIds && new Set(allowedItemIds)
-  const candidates = (query.data ?? []).flatMap(option => {
+  const options = context.ready && query.isSuccess && !query.isFetching ? query.data : []
+  const candidates = options.flatMap(option => {
     const item = byId.get(option.itemId)
-    if (!item || item.archivedAt || (allowed && !allowed.has(item.id)) ||
+    if (!item || !canSuggestWardrobeItem(item, context.date) || (allowed && !allowed.has(item.id)) ||
       (warmer && !option.warmer) || (brightness && option.brightness !== brightness)) return []
     const tags = [item.subcategory, option.warmer && '더 따뜻하게',
       option.brightness === 'lighter' && '더 밝게', option.brightness === 'darker' && '더 어둡게']
@@ -58,12 +59,7 @@ export function ConversationReplacementPicker({ context, wardrobe, choice, reque
 
   function apply() {
     if (!preview) return
-    const { headline, summary, reasons, colorSchemeApplied } = preview.option
-    const picked = (choice.changes?.picked ?? []).filter(id => id !== targetItemId)
-    const removed = (choice.changes?.removed ?? []).filter(id => id !== preview.item.id)
-    if (allowedItemIds) removed.unshift(targetItemId)
-    onApply({ ...choice, items, headline, summary, reasons, colorSchemeApplied,
-      changes: { previous: choice, picked: [...picked, preview.item.id], removed } })
+    onApply(replaceConversationItem(choice, targetItemId, preview.item, preview.option, Boolean(allowedItemIds)))
   }
 
   return <dialog ref={dialog} role="dialog" aria-label={label + ' 바꾸기'} aria-modal="true"
@@ -89,7 +85,7 @@ export function ConversationReplacementPicker({ context, wardrobe, choice, reque
         </div>
         <p className="mt-4 text-sm font-bold break-keep wrap-anywhere">{current.name} 대신 입을 옷</p>
         {!context.ready ? <p role="status" className="mt-3 text-sm">일정과 날씨를 확인한 뒤 다시 열어 주세요.</p>
-          : query.isPending ? <p role="status" className="mt-3 flex items-center gap-2 text-sm"><LoaderCircle size={16} className="animate-spin" />옷장에서 어울리는 옷을 찾고 있어요.</p>
+          : query.isPending || query.isFetching ? <p role="status" className="mt-3 flex items-center gap-2 text-sm"><LoaderCircle size={16} className="animate-spin" />옷장에서 어울리는 옷을 찾고 있어요.</p>
           : query.isError ? <div role="alert" className="mt-3 text-sm">교체할 옷을 불러오지 못했어요.
             <button type="button" className="min-h-11 px-2 font-bold text-accent" onClick={() => void query.refetch()}>다시 시도</button>
           </div>

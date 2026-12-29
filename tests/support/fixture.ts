@@ -294,6 +294,7 @@ function handleGraphql(api: MockApi, { query, variables = {} }: GraphqlRequest):
         colors: [...new Map(items.map((item) => [item.colorName, { name: item.colorName, hex: item.colorHex }])).values()],
       } }
     }
+    case 'OutfitChangeSuggestions': return { outfitChangeSuggestions: [] }
     case 'WardrobeItems': return { wardrobeItems: filterWardrobe(api.wardrobeItems) }
     case 'WardrobeItem': return { wardrobeItem: api.wardrobeItems.find((item) => item.id === variables.id && !item.archivedAt) ?? null }
     case 'WardrobeBrandOptions': return { wardrobeBrandOptions: [...new Set(filterWardrobe(api.wardrobeItems).map((item) => item.brandName).filter(Boolean))] }

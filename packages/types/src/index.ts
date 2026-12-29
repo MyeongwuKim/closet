@@ -327,6 +327,13 @@ export interface OutfitReplacement {
   colorSchemeApplied: boolean
 }
 
+/** 보고 있는 코디의 targetItemId 한 벌을 바로 교체하는 버튼과 검증된 결과다. */
+export interface OutfitChangeSuggestion {
+  label: string
+  targetItemId: string
+  replacement: OutfitReplacement
+}
+
 export interface TodayOutfitRecommendation {
   /** 두 문장 이상을 받은 모델이 판단한 현재 요청의 대화 범위. */
   conversationScope?: 'new' | 'continue' | null

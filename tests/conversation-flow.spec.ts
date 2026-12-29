@@ -50,7 +50,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const input = sheet.getByRole('textbox', { name: '코디 요청' })
     const button = (name: string) => sheet.getByRole('button', { name, exact: true })
     const send = async (message: string) => {
-      if (!await input.count()) await button('변경사항 직접 입력').click()
+      if (!await input.count()) await button('이 코디에 요청 추가').click()
       await input.fill(message)
       await input.press('Enter')
     }
@@ -208,7 +208,7 @@ test('자유로운 상황 요청과 같은 조건의 후속 의견을 구분하�
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   const send = async (message: string) => {
     const field = sheet.getByRole('textbox', { name: '코디 요청' })
-    if (!await field.count()) await sheet.getByRole('button', { name: '변경사항 직접 입력' }).click()
+    if (!await field.count()) await sheet.getByRole('button', { name: '이 코디에 요청 추가' }).click()
     await field.fill(message)
     await field.press('Enter')
   }
@@ -279,10 +279,12 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
     await expect(button('계절 선택')).toBeInViewport({ ratio: 1 })
     await expect(button('오늘 날씨로 바로 추천')).toBeInViewport({ ratio: 1 })
     await expect(input).toBeInViewport({ ratio: 1 })
-    await expect(button('출근룩 만들어 줘')).toBeInViewport({ ratio: 1 })
+    await expect(sheet.getByText('이렇게 말해 보세요')).toHaveCount(0)
+    await expect(button('출근룩 만들어 줘')).toHaveCount(0)
+    await expect(input).toHaveAttribute('placeholder', '출근룩 만들어 줘')
     const sheetHeight = (await sheet.boundingBox())!.height
     await snap('start')
-    await button('출근룩 만들어 줘').click()
+    await input.fill('출근룩 만들어 줘')
     await expect(input).toHaveValue('출근룩 만들어 줘')
     await button('옷 선택').click()
     const search = sheet.getByRole('searchbox', { name: '내 옷 검색' })
@@ -374,7 +376,7 @@ test('320px: 새 요청은 팝업을 유지하고 이전 메시지와 직접 고
   await button('추천받기').click()
   await expect(button(shirt.name + ' 고정')).toBeDisabled()
   expect(requests[0]).toMatchObject({ requiredItemIds: [shirt.id] })
-  await button('변경사항 직접 입력').click()
+  await button('이 코디에 요청 추가').click()
   await input.fill('좀 더 밝게')
   await input.press('Enter')
   await expect(button('추천받기')).toBeVisible()
@@ -400,7 +402,7 @@ test('320px: 새 요청은 팝업을 유지하고 이전 메시지와 직접 고
   expect(requests[1].baseItemId).toBeUndefined()
 })
 
-test('변경사항 직접 입력은 데이트 목적을 유지하고 새 요청은 같은 문장으로도 이전 맥락을 비운다', async ({ page, mockApi }, testInfo) => {
+test('이 코디에 요청 추가는 데이트 목적을 유지하고 새 요청은 같은 문장으로도 이전 맥락을 비운다', async ({ page, mockApi }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const messages = ['데이트룩 추천해줘', '좀 더 편하게 해줘', '편안한 룩 추천해줘', '편안한 룩 추천해줘', '좀 더 밝게 해줘']
@@ -425,7 +427,7 @@ test('변경사항 직접 입력은 데이트 목적을 유지하고 새 요청�
   for (const [index, message] of messages.entries()) {
     if (index === 3) await sheet.getByRole('button', { name: '새 요청' }).click()
     const field = sheet.getByRole('textbox', { name: '코디 요청' })
-    if (!await field.count()) await sheet.getByRole('button', { name: '변경사항 직접 입력' }).click()
+    if (!await field.count()) await sheet.getByRole('button', { name: '이 코디에 요청 추가' }).click()
     await field.fill(message)
     await field.press('Enter')
     const approve = sheet.getByRole('button', { name: '추천받기', exact: true })
