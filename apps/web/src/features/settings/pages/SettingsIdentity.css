@@ -15,9 +15,9 @@
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   min-height: 54px; padding: 12px 16px; font-size: .8125rem; line-height: 1.6;
 }
-.settings-identity-data-row dt { display: flex; align-items: center; gap: 9px; flex-shrink: 0; color: var(--color-muted); }
-.settings-identity-data-row dt svg { flex-shrink: 0; color: var(--color-accent); }
-.settings-identity-data-row dd { min-width: 0; color: var(--color-ink); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.settings-identity-data-row dt, .settings-app-version span { display: flex; align-items: center; gap: 9px; flex-shrink: 0; color: var(--color-muted); }
+.settings-identity-data-row dt svg, .settings-app-version svg { flex-shrink: 0; color: var(--color-accent); }
+.settings-identity-data-row dd, .settings-app-version strong { min-width: 0; color: var(--color-ink); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .settings-account-loading { padding: 16px; color: var(--color-muted); font-size: .8125rem; line-height: 1.7; }
 .settings-identity-action {
   display: flex; align-items: center; width: 100%; min-height: 66px;
@@ -42,4 +42,23 @@
 .settings-app-brand p { margin-top: 8px; color: var(--color-muted); font-size: .8125rem; line-height: 1.6; }
 @media (hover: hover) {
   .settings-identity-action:not(:disabled):hover { background: var(--color-canvas); }
+}
+
+.settings-app-version { width: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.settings-app-version:active { background: var(--color-canvas); }
+.settings-app-details {
+  position: fixed; inset: auto 0 0; width: min(100%, 440px); max-width: none;
+  max-height: 95dvh; margin: 0 auto; border: 0; padding: 0; border-radius: 26px 26px 0 0;
+  color: var(--color-ink); background: var(--color-canvas); overscroll-behavior: contain;
+}
+.settings-app-details::backdrop { background: rgb(53 37 31 / 40%); }
+.settings-app-details-panel { padding: 12px 20px max(32px, env(safe-area-inset-bottom)); }
+.settings-app-details-panel::before {
+  content: ''; display: block; width: 38px; height: 4px; margin: 0 auto 23px;
+  border-radius: 4px; background: var(--color-line);
+}
+@media (min-width: 640px) {
+  .settings-app-details { inset: 0; margin: auto; border-radius: 24px; }
+  .settings-app-details-panel { padding: 24px; }
+  .settings-app-details-panel::before { display: none; }
 }
