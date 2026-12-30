@@ -47,6 +47,7 @@ async function mockTomorrowWeather(page: Page, mockApi: MockApi, locationGranted
   mockApi.wardrobeItems.push(createWardrobeItem({ id: 'rain-jacket', name: '비 오는 날 재킷', category: 'outer', seasons: ['autumn'] }))
   const weatherDates: string[] = []
   const recommendationInputs: unknown[] = []
+  const replacementInputs: unknown[] = []
   const thermalInputs: unknown[] = []
   const plannerInputs: unknown[] = []
 
@@ -59,6 +60,9 @@ async function mockTomorrowWeather(page: Page, mockApi: MockApi, locationGranted
     } else if (query.includes('query ThermalRecommendationContext')) {
       thermalInputs.push(variables)
       await route.fulfill({ json: { data: { thermalRecommendationContext: thermalContext } } })
+    } else if (query.includes('query OutfitReplacements')) {
+      replacementInputs.push(variables.input)
+      await route.fulfill({ json: { data: { outfitReplacements: [] } } })
     } else if (query.includes('query TodayOutfitRecommendation')) {
       const { date, season, colorScheme, weather } = variables.input
       recommendationInputs.push(variables.input)
@@ -74,7 +78,7 @@ async function mockTomorrowWeather(page: Page, mockApi: MockApi, locationGranted
     }
   })
 
-  return { weatherDates, recommendationInputs, thermalInputs, plannerInputs }
+  return { weatherDates, recommendationInputs, thermalInputs, plannerInputs, replacementInputs }
 }
 
 test('한국 기준 내일의 예보로 다음 주 일정에 코디를 담고 오늘의 착용 기록은 유지한다', async ({ page, mockApi }, testInfo) => {
@@ -330,6 +334,13 @@ test('오늘 대화에서 내일 기온은 무료로 보고 내일 출근룩은 
   await expect(sheet.getByRole('heading', { name: /내일 · 출근룩/ })).toBeVisible()
   expect(requests.recommendationInputs).toHaveLength(0)
   await sheet.getByRole('button', { name: '추천받기', exact: true }).click()
+  await sheet.getByRole('button', { name: mockApi.wardrobeItems[0].name + ' 바꾸기' }).click()
+  await expect(page.getByText(/지금 조건에 맞는 다른 옷이 없어요/)).toBeVisible()
+  expect(requests.replacementInputs).toEqual([expect.objectContaining({
+    date: tomorrow, occasion: 'work', weather: expect.objectContaining({ date: tomorrow, apparentTemperatureC: 12 }),
+    thermalContextRevision: thermalContext.revision,
+  })])
+  await page.getByRole('button', { name: '교체 취소' }).click()
   await sheet.getByRole('button', { name: '내일 일정에 담기' }).click()
   await page.getByRole('alertdialog', { name: '코디북에도 추가할까요?' }).getByRole('button', { name: '나중에' }).click()
   await expect(sheet).toHaveCount(0)

@@ -557,6 +557,22 @@ export const typeDefs = `#graphql
     sampleCount: Int!
   }
 
+  type OutfitReplacement {
+    itemId: ID!
+    headline: String!
+    summary: String!
+    reasons: [String!]!
+    brightness: String
+    warmer: Boolean!
+    colorSchemeApplied: Boolean!
+  }
+
+  type OutfitChangeSuggestion {
+    label: String!
+    targetItemId: ID!
+    replacement: OutfitReplacement!
+  }
+
   type TodayOutfitRecommendation {
     conversationScope: String
     alternatives: [TodayOutfitRecommendation!]
@@ -715,6 +731,7 @@ export const typeDefs = `#graphql
   input TodayOutfitRecommendationInput {
     conversation: [String!]
     previousItemIds: [ID!]
+    continueConversation: Boolean
     requiredItemIds: [ID!]
     preferredColorItemIds: [ID!]
     candidateItemIds: [ID!]
@@ -1074,6 +1091,8 @@ export const typeDefs = `#graphql
     outfitPreviewForItems(selectedItemIds: [ID!]!, style: String): CompletedOutfitPreview
     outfitRecommendation(input: OutfitRecommendationInput!): OutfitRecommendation!
     todayOutfitRecommendation(input: TodayOutfitRecommendationInput!): TodayOutfitRecommendation!
+    outfitReplacements(input: TodayOutfitRecommendationInput!, itemIds: [ID!]!, targetItemId: ID!): [OutfitReplacement!]!
+    outfitChangeSuggestions(input: TodayOutfitRecommendationInput!, itemIds: [ID!]!): [OutfitChangeSuggestion!]!
     thermalRecommendationContext(date: String!, meanTemperatureC: Float!): ThermalRecommendationContext!
     plannerWeek(weekStartsOn: String!): PlannerWeek
     plannerEntries(from: String!, to: String!): [PlannerEntry!]!

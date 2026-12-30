@@ -1,10 +1,11 @@
 import type { WardrobeItem } from '@closet/types'
-import { isWardrobeRecommendationPaused } from '@closet/types/wardrobe-preferences'
-import { ArrowUpRight, CloudSun, Leaf, Shirt } from 'lucide-react'
+import { CloudSun, Leaf, RefreshCw, Shirt } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useWardrobeItemsQuery } from '../../../../closet/api/wardrobeQueries'
+import { ClosetItemVisual } from '../../../../closet/components/ClosetItemVisual'
 import { PreviewCreditSummary } from '../../../../lookbook/components/PreviewCreditSummary'
 import { useAiCreditAction } from '../../../../lookbook/hooks/useAiCreditAction'
+import { canSuggestWardrobeItem } from '../../../utils/conversationOutfit'
 import { matchRequest } from '../matchRequest'
 import { getSeasonForDate } from '../recommendationFlow'
 import { ConversationComposer } from './ConversationComposer'
@@ -21,10 +22,10 @@ interface RecommendationIntroStepProps {
   onChooseConditions: () => void
 }
 
-/** 계절에 맞는 내 옷을 예시로 보여 주되 직접 선택 목록에서는 다른 계절 옷도 고를 수 있다. */
-function wardrobeExamples(items: WardrobeItem[], date: string) {
-  const season = getSeasonForDate(date)
-  const current = items.filter(item => item.seasons.includes(season))
+const photoCount = 4
+
+/** 입력창이 비어 있을 때만 보여 줄 문장을 이번 계절의 옷으로 만든다. */
+function wardrobeExamples(current: WardrobeItem[]) {
   const outer = matchRequest('검정 아우터', current)[0]
   const favorite = current.find(item => item.name.trim().length >= 2 && item.name.length <= 9)
   const dateLook = outer ? '검정 아우터로 데이트룩 골라 줘'
@@ -38,10 +39,16 @@ export function RecommendationIntroStep({
 }: RecommendationIntroStepProps) {
   const wardrobe = useWardrobeItemsQuery()
   const items = useMemo(() => (wardrobe.data ?? []).filter(item =>
-    !item.archivedAt && item.classificationStatus === 'classified' && item.category && item.category !== 'other'
-    && item.seasons.length && !isWardrobeRecommendationPaused(item, date)), [wardrobe.data, date])
-  const prompts = useMemo(() => wardrobeExamples(items, date), [items, date])
-  const composer = useRef<{ fill: (text: string) => void; getText: () => string }>(null)
+    item.seasons.length && canSuggestWardrobeItem(item, date)), [wardrobe.data, date])
+  // 첫 화면에는 이번 계절의 사진만 보여 주고 ‘옷 선택’에서는 다른 계절의 옷도 찾을 수 있다.
+  const season = getSeasonForDate(date)
+  const seasonalItems = useMemo(() => items.filter(item => item.seasons.includes(season)), [items, season])
+  const prompts = useMemo(() => wardrobeExamples(seasonalItems), [seasonalItems])
+  const photos = seasonalItems.filter(item => item.imageUrl?.trim())
+  const [start, setStart] = useState(0)
+  const visible = photos.slice(0, photoCount).map((_, index) => photos[(start + index) % photos.length])
+  const composer = useRef<{ getText: () => string }>(null)
+  const pickItem = (item: WardrobeItem) => onPickItem(item, composer.current?.getText() ?? '')
   const [picking, setPicking] = useState(false)
   const pickButton = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef(false)
@@ -61,11 +68,11 @@ export function RecommendationIntroStep({
   return <>
     <section className={`recommendation-intro h-full min-h-0 flex-col gap-2 pb-[env(safe-area-inset-bottom)] text-ink ${picking ? 'hidden' : 'flex'}`}>
       <div className="recommendation-intro__body flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-        <div className="recommendation-intro__intro">
+        <div className="recommendation-intro__intro shrink-0">
           <h3 className="text-[1.375rem] font-bold tracking-tight">{dayLabel} 뭐 입지?</h3>
-          <p className="mt-1 break-keep text-sm text-muted">입고 싶은 옷이나 원하는 분위기를 알려주세요.</p>
+          <p className="mt-1 break-keep text-sm text-muted">약속이나 원하는 분위기를 자유롭게 적어 보세요.</p>
         </div>
-        <div className="recommendation-intro__shortcuts grid shrink-0 grid-cols-3 gap-2">
+        <div className="recommendation-intro__shortcuts grid shrink-0 grid-cols-3 border-y border-line">
           <button type="button" disabled={checking} aria-label={weatherLabel} onClick={() => void weather.execute(onRecommendWithWeather)}>
             <CloudSun aria-hidden />
             <span>{checking || weather.requiresAd ? weatherLabel : `${dayLabel} 날씨`}</span>
@@ -79,24 +86,34 @@ export function RecommendationIntroStep({
             <span>계절 선택</span>
           </button>
         </div>
-        <div className="recommendation-intro__examples flex shrink-0 flex-col gap-2">
-          <p className="text-sm font-semibold">이렇게 말해 보세요</p>
-          {prompts.map((text, index) => (
-            <button type="button" key={index} onClick={() => composer.current?.fill(text)}
-              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-line px-3.5 py-2 text-left text-sm font-medium hover:bg-canvas">
-              <span className="min-w-0 break-keep wrap-anywhere">{text}</span>
-              <ArrowUpRight aria-hidden className="shrink-0 text-accent" size={17} />
-            </button>
-          ))}
-        </div>
+        {visible.length > 0 && <div className="recommendation-intro__wardrobe shrink-0">
+          <div className="flex min-h-11 items-center justify-between gap-2">
+            <h4 className="font-bold tracking-tight">{dayLabel === '오늘' ? '오늘 끌리는 옷이 있나요?' : '내일 입고 싶은 옷이 있나요?'}</h4>
+            {photos.length > photoCount && <button type="button" disabled={weather.isPending}
+              className="flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-accent"
+              onClick={() => setStart((start + photoCount) % photos.length)}>
+              다른 옷 보기 <RefreshCw aria-hidden size={13} />
+            </button>}
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {visible.map(item => (
+              <button type="button" key={item.id} aria-label={item.name + ' 선택'} disabled={weather.isPending}
+                onClick={() => pickItem(item)} className="group min-w-0 rounded-xl">
+                <span aria-hidden className="recommendation-intro__photo block overflow-hidden rounded-xl bg-canvas group-hover:bg-brand-secondary-soft">
+                  <ClosetItemVisual item={item} compact />
+                </span>
+                <span className="mt-2 block truncate text-xs font-semibold">{item.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>}
         <div className="recommendation-intro__balance mt-auto shrink-0">
           <PreviewCreditSummary kind="recommendation" />
-          <p className="text-center text-xs text-muted">추천받기를 눌러야 사용권이 차감돼요.</p>
         </div>
       </div>
       <ConversationComposer ref={composer} disabled={weather.isPending} initialText={initialText} examples={prompts} onSend={onSend} />
     </section>
     {picking && <RecommendationItemPicker items={items} loading={wardrobe.isPending} failed={wardrobe.isError}
-      onRetry={() => void wardrobe.refetch()} onBack={() => { returnFocus.current = true; setPicking(false) }} onPickItem={item => onPickItem(item, composer.current?.getText() ?? '')} />}
+      onRetry={() => void wardrobe.refetch()} onBack={() => { returnFocus.current = true; setPicking(false) }} onPickItem={pickItem} />}
   </>
 }

@@ -13,8 +13,17 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     mockApi.wardrobeItems = [top, pants, coat, other, parka]
 
     const requests: Record<string, unknown>[] = []
+    const swaps: { input: Record<string, unknown>; itemIds: string[]; targetItemId: string }[] = []
     await page.route('**/graphql', async route => {
       const { query, variables } = route.request().postDataJSON()
+      if (query.includes('query OutfitReplacements')) {
+        swaps.push(variables)
+        const candidate = variables.targetItemId === pants.id ? other : parka
+        return route.fulfill({ json: { data: { outfitReplacements: [{
+          itemId: candidate.id, headline: '니트와 ' + candidate.name, summary: '명암 차이를 줬어요.',
+          reasons: [], brightness: null, warmer: false, colorSchemeApplied: true,
+        }] } } })
+      }
       if (query.includes('query PreviewCredits')) {
         const totalRemaining = 5 - requests.length
         return route.fulfill({ json: { data: { previewCredits: {
@@ -41,6 +50,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const input = sheet.getByRole('textbox', { name: '코디 요청' })
     const button = (name: string) => sheet.getByRole('button', { name, exact: true })
     const send = async (message: string) => {
+      if (!await input.count()) await button('이 코디에 요청 추가').click()
       await input.fill(message)
       await input.press('Enter')
     }
@@ -66,13 +76,20 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     expect(requests[0].conversation).toEqual([message])
     expect(requests[0].previousItemIds).toBeUndefined()
     await snap('result')
-    await button('바지만 바꿔 줘').click()
+    await expect(input).toHaveCount(0)
+    await send('바지만 바꿔 줘')
+    await button('이 옷으로 바꾸기').click()
+    await expect(button('코디 1')).toHaveAttribute('aria-pressed', 'true')
+    await expect(button('와이드 팬츠 바꾸기')).toBeVisible()
+    await button('되돌리기').click()
+    await expect(button('코듀로이 팬츠 바꾸기')).toBeVisible()
+    await send('2번 코디로')
     await expect(button('코디 2')).toHaveAttribute('aria-pressed', 'true')
     await expect(button('와이드 팬츠 바꾸기')).toBeVisible()
-    await expect(button('더플코트 바꾸기')).toBeVisible()
+    await expect(button('더플코트 고정')).toBeDisabled()
     await expect(button('멜란지 풀오버 바꾸기')).toBeVisible()
     await expect(approve).toHaveCount(0)
-    await expect(sheet.locator('p').filter({ hasText: '바지만 바꿔 줘' })).toBeVisible()
+    await expect(sheet.locator('p').filter({ hasText: '2번 코디로' })).toBeVisible()
     await expect(button('이전 코디')).toBeInViewport({ ratio: 1 })
     await snap('swap')
     await send('이전 코디로 복원')
@@ -84,21 +101,32 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(approve).toBeVisible()
     await button('취소').click()
     await expect(button('고정 풀기')).toBeVisible()
-    await send('코트 말고 패딩으로')
-    await button('메시지 수정').click()
-    await expect(input).toHaveValue('코트 말고 패딩으로')
     await send('코트 말고 패딩으로 바꿔 줘')
+    await expect(button('다운 점퍼 미리보기')).toBeVisible()
+    await button('이 옷으로 바꾸기').click()
+    await expect(button('다운 점퍼 바꾸기')).toBeVisible()
+    expect(swaps).toHaveLength(2)
+    expect(swaps[0].input.baseItemId).toBe(coat.id)
+    expect(swaps[1]).toMatchObject({ targetItemId: coat.id, itemIds: [top.id, pants.id, coat.id],
+      input: { colorScheme: 'achromatic', strictColorScheme: true } })
+    expect(swaps[1].input).not.toHaveProperty('conversation')
+    await send('좀 더 차분하게 추천해줘')
+    await button('메시지 수정').click()
+    await expect(input).toHaveValue('좀 더 차분하게 추천해줘')
+    await send('편안한 룩 추천해줘')
     await expect(approve).toBeVisible()
     expect(requests).toHaveLength(1)
     await expect(sheet.getByText('보유 4개 → 사용 후 3개')).toBeVisible()
     await snap('next')
     await approve.click()
-    await expect(button('다운 점퍼 바꾸기')).toBeVisible()
+    await expect(button('다운 점퍼 고정')).toBeDisabled()
     expect(requests).toHaveLength(2)
-    expect(requests[1]).toMatchObject({ colorScheme: 'achromatic', excludedItemIds: [coat.id] })
+    expect(requests[1]).toMatchObject({ colorScheme: 'achromatic', continueConversation: true })
     expect(requests[1].requiredItemIds).toEqual(expect.arrayContaining([top.id, pants.id, parka.id]))
-    expect(requests[1].conversation).toEqual(['바지만 바꿔 줘', '이전 코디로 복원', '니트랑 바지는 유지해 줘', '코트 말고 패딩으로 바꿔 줘'])
-    expect(requests[1].previousItemIds).toEqual([top.id, pants.id, coat.id])
+    expect(requests[1].excludedItemIds).toContain(coat.id)
+    expect(requests[1].requiredItemIds).not.toContain(coat.id)
+    expect(requests[1].conversation).toEqual(['2번 코디로', '이전 코디로 복원', '니트랑 바지는 유지해 줘', '편안한 룩 추천해줘'])
+    expect(requests[1].previousItemIds).toEqual([top.id, pants.id, parka.id])
     expect(JSON.stringify(requests)).not.toContain('좀 더 밝게')
   })
 }
@@ -180,6 +208,7 @@ test('자유로운 상황 요청과 같은 조건의 후속 의견을 구분하�
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   const send = async (message: string) => {
     const field = sheet.getByRole('textbox', { name: '코디 요청' })
+    if (!await field.count()) await sheet.getByRole('button', { name: '이 코디에 요청 추가' }).click()
     await field.fill(message)
     await field.press('Enter')
   }
@@ -250,10 +279,12 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
     await expect(button('계절 선택')).toBeInViewport({ ratio: 1 })
     await expect(button('오늘 날씨로 바로 추천')).toBeInViewport({ ratio: 1 })
     await expect(input).toBeInViewport({ ratio: 1 })
-    await expect(button('출근룩 만들어 줘')).toBeInViewport({ ratio: 1 })
+    await expect(sheet.getByText('이렇게 말해 보세요')).toHaveCount(0)
+    await expect(button('출근룩 만들어 줘')).toHaveCount(0)
+    await expect(input).toHaveAttribute('placeholder', '출근룩 만들어 줘')
     const sheetHeight = (await sheet.boundingBox())!.height
     await snap('start')
-    await button('출근룩 만들어 줘').click()
+    await input.fill('출근룩 만들어 줘')
     await expect(input).toHaveValue('출근룩 만들어 줘')
     await button('옷 선택').click()
     const search = sheet.getByRole('searchbox', { name: '내 옷 검색' })
@@ -276,7 +307,7 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
     await expect(sheet.getByRole('heading', { name: /출근룩/ })).toBeVisible()
     await snap('work')
     await button('추천받기').click()
-    await expect(button('테일러드 재킷 바꾸기')).toBeVisible()
+    await expect(button('테일러드 재킷 고정')).toBeDisabled()
     expect(sent[0]).toMatchObject({ occasion: 'work', requiredItemIds: [jacket.id], baseItemId: jacket.id })
     await button('AI 코디 추천 닫기').click()
     await open.click()
@@ -299,7 +330,7 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
     expect(sent[1].baseItemId).toBeUndefined()
     await snap('result')
 
-    await button('새 대화').click()
+    await button('새 요청').click()
     const comfort = '편안한 출근룩 추천해줘'
     await input.fill(comfort)
     await input.press('Enter')
@@ -315,7 +346,7 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
   })
 }
 
-test('320px: 새 대화는 팝업을 유지하고 이전 메시지와 직접 고른 옷을 다음 요청에서 제외한다', async ({ page, mockApi }, testInfo) => {
+test('320px: 새 요청은 팝업을 유지하고 이전 메시지와 직접 고른 옷을 다음 요청에서 제외한다', async ({ page, mockApi }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   mockApi.wardrobeItems = mockApi.wardrobeItems.map(item => ({ ...item, seasons: ['spring', 'summer', 'autumn', 'winter'] }))
@@ -337,14 +368,15 @@ test('320px: 새 대화는 팝업을 유지하고 이전 메시지와 직접 고
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   const button = (name: string) => sheet.getByRole('button', { name, exact: true })
   const input = sheet.getByRole('textbox', { name: '코디 요청' })
-  const start = button('새 대화')
+  const start = button('새 요청')
   await expect(start).toHaveCount(0)
   await input.fill('출근룩으로 입을래')
   await button('옷 선택').click()
   await button(shirt.name).click()
   await button('추천받기').click()
-  await expect(button(shirt.name + ' 바꾸기')).toBeVisible()
+  await expect(button(shirt.name + ' 고정')).toBeDisabled()
   expect(requests[0]).toMatchObject({ requiredItemIds: [shirt.id] })
+  await button('이 코디에 요청 추가').click()
   await input.fill('좀 더 밝게')
   await input.press('Enter')
   await expect(button('추천받기')).toBeVisible()
@@ -370,11 +402,11 @@ test('320px: 새 대화는 팝업을 유지하고 이전 메시지와 직접 고
   expect(requests[1].baseItemId).toBeUndefined()
 })
 
-test('데이트룩을 조정한 뒤 모델이 새 요청으로 구분하면 그 이전 맥락은 다시 보내지 않는다', async ({ page, mockApi }, testInfo) => {
+test('이 코디에 요청 추가는 데이트 목적을 유지하고 새 요청은 같은 문장으로도 이전 맥락을 비운다', async ({ page, mockApi }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const messages = ['데이트룩 추천해줘', '좀 더 편하게 해줘', '편안한 룩 추천해줘', '좀 더 밝게 해줘']
-  const scopes = [null, 'continue', 'new', 'continue']
+  const messages = ['데이트룩 추천해줘', '좀 더 편하게 해줘', '편안한 룩 추천해줘', '편안한 룩 추천해줘', '좀 더 밝게 해줘']
+  const scopes = [null, 'continue', 'continue', null, 'continue']
   const requests: Record<string, unknown>[] = []
   await page.route('**/graphql', async route => {
     const { query, variables } = route.request().postDataJSON()
@@ -385,7 +417,7 @@ test('데이트룩을 조정한 뒤 모델이 새 요청으로 구분하면 그 
     await route.fulfill({ json: { data: { todayOutfitRecommendation: {
       date: variables.input.date, season: variables.input.season, ready: true, combinationCount: 1,
       conversationScope: scopes[index], items: mockApi.wardrobeItems, headline: '셔츠와 팬츠',
-      summary: ['데이트에는 셔츠를 입어 보세요.', '많이 걷는 데이트라면 운동화가 편해요.', '편하게 입을 땐 셔츠를 열어 입어 보세요.', '밝은 상의를 골랐어요.'][index],
+      summary: ['데이트에는 셔츠를 입어 보세요.', '많이 걷는 데이트라면 운동화가 편해요.', '편한 데이트룩으로 골랐어요.', '편하게 입을 땐 셔츠를 열어 입어 보세요.', '밝은 상의를 골랐어요.'][index],
       reasons: [], profileSummary: [], style: null, source: 'ai', model: 'fixture', alternatives: [], colorSchemeApplied: false,
     } } } })
   })
@@ -393,18 +425,23 @@ test('데이트룩을 조정한 뒤 모델이 새 요청으로 구분하면 그 
   await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   for (const [index, message] of messages.entries()) {
+    if (index === 3) await sheet.getByRole('button', { name: '새 요청' }).click()
     const field = sheet.getByRole('textbox', { name: '코디 요청' })
+    if (!await field.count()) await sheet.getByRole('button', { name: '이 코디에 요청 추가' }).click()
     await field.fill(message)
     await field.press('Enter')
     const approve = sheet.getByRole('button', { name: '추천받기', exact: true })
     await expect(approve).toBeVisible()
     expect(requests).toHaveLength(index)
     await approve.click()
-    await expect(sheet.getByText(['추천 코디 1개', '이어서 추천한 코디 1개', '새 코디 1개', '이어서 추천한 코디 1개'][index], { exact: true })).toBeVisible()
+    await expect(sheet.getByText(['추천 코디 1개', '이어서 추천한 코디 1개', '이어서 추천한 코디 1개', '추천 코디 1개', '이어서 추천한 코디 1개'][index], { exact: true })).toBeVisible()
     if (index === 2) await page.screenshot({ path: testInfo.outputPath('fresh.png'), animations: 'disabled' })
   }
   expect(requests[1]).toMatchObject({ occasion: 'date', comfortPreferred: true, conversation: messages.slice(0, 2) })
-  expect(requests[2]).toMatchObject({ occasion: 'casual', comfortPreferred: true, conversation: messages.slice(0, 3) })
-  expect(requests[3]).toMatchObject({ occasion: 'casual', comfortPreferred: true, conversation: messages.slice(2) })
-  await expect(sheet.getByText(messages[0], { exact: true })).toHaveCount(1)
+  expect(requests[2]).toMatchObject({ occasion: 'date', continueConversation: true, comfortPreferred: true, conversation: messages.slice(0, 3) })
+  expect(requests[3]).toMatchObject({ occasion: 'casual', comfortPreferred: true, conversation: [messages[3]] })
+  expect(requests[3].previousItemIds).toBeUndefined()
+  expect(requests[3].continueConversation).toBeUndefined()
+  expect(requests[4]).toMatchObject({ occasion: 'casual', comfortPreferred: true, conversation: messages.slice(3) })
+  await expect(sheet.getByText(messages[0], { exact: true })).toHaveCount(0)
 })

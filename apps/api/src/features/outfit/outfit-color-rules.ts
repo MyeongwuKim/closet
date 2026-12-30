@@ -335,11 +335,11 @@ export function describeOutfitColors(items: ColorRuleItem[], scheme: TodayOutfit
       const lighter = garments.slice(index + 1).reverse().find(right => matchesScheme([darker.color, right.color], tone))
       if (!lighter) continue
       return tone === 'tone-on-tone' ? {
-        summary: '비슷한 색끼리 입어도 밝기를 달리하면 옷의 경계가 또렷해요.',
-        reason: `짙은 ${darker.name}에서 한층 밝은 ${lighter.name}까지, 같은 계열 안에서 밝기 차이를 줬어요.`,
+        summary: '비슷한 색도 밝기가 다르면 같이 입었을 때 밋밋하지 않아요.',
+        reason: `같은 계열이어도 ${darker.name} 쪽이 더 짙어서 ${lighter.name} 색이 한층 밝아 보여요.`,
       } : {
         summary: '한쪽만 튀지 않아 두 가지 색을 함께 입기 좋아요.',
-        reason: `${darker.name}, ${lighter.name}의 서로 다른 색을 비슷한 밝기와 채도로 맞춰 차분하게 이어줬어요.`,
+        reason: `${darker.name}, ${lighter.name} 두 옷은 색이 달라도 밝기와 선명도가 비슷해 잘 어울려요.`,
       }
     }
   }
@@ -347,38 +347,38 @@ export function describeOutfitColors(items: ColorRuleItem[], scheme: TodayOutfit
     const accent = getAccentColor(measured.map(({ color }) => color))
     const point = measured.find(({ color }) => color === accent)
     if (point) return {
-      summary: '한 가지 색에만 시선이 가도록 나머지 색을 차분하게 골랐어요.',
-      reason: `${point.name}의 색이 가장 선명해서 따로 포인트를 더하지 않아도 돼요.`,
+      summary: '한 가지 색만 눈에 띄어서 전체가 깔끔해 보여요.',
+      reason: `다른 옷 색이 차분해서 ${point.name} 쪽에 눈이 먼저 가요.`,
     }
   }
 
   const patterned = main.find(item => item.colorMode === 'patterned')
   const plain = main.find(item => item.colorMode === 'solid')
   if (patterned && plain) return {
-    summary: '무늬가 복잡해 보이지 않도록 단색 옷을 곁들였어요.',
-    reason: `${plain.name} 쪽은 단색이라 ${patterned.name}의 패턴이 더 잘 보여요.`,
+    summary: '무늬가 있는 옷에 단색을 입으면 덜 복잡해 보여요.',
+    reason: `${plain.name} 쪽이 단색이라 ${patterned.name} 무늬가 더 잘 보여요.`,
   }
   if (!first || !second) return null
   const [lighter, darker] = first.color.lightness >= second.color.lightness ? [first, second] : [second, first]
   const neutral = matchesScheme([lighter.color, darker.color], 'achromatic')
   const names = `${first.name}, ${second.name}`
   const separates = first.category === 'top' && second.category === 'bottom'
-  let summary = '밝기를 조금씩 달리해 두 옷이 자연스럽게 구분돼요.'
+  let summary = '두 옷은 밝기가 살짝 달라서 같이 입으면 잘 구분돼요.'
   if (contrast) {
     summary = separates
-      ? '상의와 하의의 밝기 차이로 허리선이 또렷해져요.'
-      : '밝기 차이 덕분에 옷이 겹치는 부분에서도 경계가 뚜렷해요.'
+      ? '위아래 밝기 차이가 커서 허리선이 또렷해 보여요.'
+      : '밝기 차이가 커서 겹쳐 입어도 두 옷이 잘 구분돼요.'
   } else if (difference < rules.similarLightnessDifference) {
-    summary = separates ? '상하의 밝기가 비슷해 허리선에서 색이 뚝 끊기지 않아요.' : '두 옷의 밝기가 비슷해 부드럽게 이어져요.'
+    summary = separates ? '위아래 밝기가 비슷해서 색이 자연스럽게 이어져요.' : '두 옷의 밝기가 비슷해 부드럽게 이어져요.'
   }
   const reason = difference >= rules.toneLightnessDifference
-    ? `더 짙은 ${darker.name} 덕분에 ${lighter.name} 쪽으로 시선이 가요.`
-    : neutral ? `${names} 모두 무채색이라 색보다 옷의 질감과 선이 더 잘 보여요.`
-      : `${names} 두 벌은 밝기가 가까워 함께 입어도 한쪽만 밝게 튀지 않아요.`
+    ? `${darker.name} 쪽이 더 짙어서 ${lighter.name} 색이 한층 밝아 보여요.`
+    : neutral ? `${names} 둘 다 무채색이라 같이 입으면 차분해 보여요.`
+      : `${names} 두 옷은 밝기가 비슷해서 어느 한쪽도 튀지 않아요.`
   const outer = solid.find(item => item.category === 'outer')
   const outerReason = outer && contrast && separates &&
     Math.abs(second.color.lightness - outer.color.lightness) < rules.toneLightnessDifference
-    ? `${outer.name}까지 하의와 비슷한 밝기로 맞춰, 겉옷을 입으면 위아래가 한결 차분하게 이어져요.`
+    ? `${outer.name} 색이 하의와 비슷한 밝기라 전체가 차분해 보여요.`
     : null
   return { summary, reason, outerReason }
 }

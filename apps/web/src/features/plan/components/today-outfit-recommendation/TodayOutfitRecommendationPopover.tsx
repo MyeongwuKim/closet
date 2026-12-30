@@ -246,7 +246,7 @@ export function TodayOutfitRecommendationPopover({
               <button type="button" onClick={startConversation}
                 className="inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-xs font-bold whitespace-nowrap text-accent hover:bg-canvas">
                 <Plus aria-hidden size={15} className="max-[360px]:hidden" />
-                새 대화
+                새 요청
               </button>
             )}
             {mode === 'today' && (

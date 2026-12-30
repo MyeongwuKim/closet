@@ -34,7 +34,7 @@ export function ConversationReply({ status, children, onSend, ...thread }: Threa
 }) {
   return <section className="flex h-full flex-col gap-2 pb-[env(safe-area-inset-bottom)]">
     <ConversationThread {...thread}>
-      <div className="flex items-center gap-2 py-1.5 text-xs font-semibold">
+      <div className="flex items-center gap-2 py-1.5 text-xs font-semibold [@media(max-height:610px)]:py-0">
         <span className="grid size-8 place-items-center rounded-full bg-ink font-serif text-lg text-surface" aria-hidden>w.</span> 웨어룸
       </div>
       {status && <p role="status" className="flex w-fit items-center gap-2 rounded-2xl rounded-tl bg-canvas px-3 py-2.5 text-sm">
@@ -62,7 +62,7 @@ export function ConversationConfirmation({ turn, approval, items }: { turn: Conv
     : turn.previous ? '이번엔 이 조건으로 골라볼까요?'
       : selected.length ? '이 옷을 중심으로 골라볼까요?' : '이 조건으로 코디를 골라볼까요?'
   return <ConversationReply leadIn={turn.leadIn} message={turn.message} history={turn.history} turnId={turn.turnId} onSend={text => turn.onSend(text)}>
-    <p className="mb-3 w-fit rounded-2xl rounded-tl bg-canvas px-3 py-2.5 text-sm">{question}</p>
+    <p className="mb-3 w-fit rounded-2xl rounded-tl bg-canvas px-3 py-2.5 text-sm [@media(max-height:610px)]:mb-1 [@media(max-height:610px)]:py-1.5">{question}</p>
     <div className="outfit-chat-card rounded-2xl border border-line p-3.5 shadow-sm max-[360px]:p-2.5">
       <div className="flex items-center justify-between gap-2">
         <h3 className="break-keep font-semibold wrap-anywhere">{[turn.tomorrow ? '내일' : '오늘', ...labels, seasonLabels[season]].join(' · ')}</h3>
@@ -74,7 +74,7 @@ export function ConversationConfirmation({ turn, approval, items }: { turn: Conv
         : turn.tomorrow && <p className="mt-1 text-xs text-muted">내일 예보 없이 계절 기준으로 추천해요.</p>}
       {turn.request.directItemId && selected[0] ? (
         <div className="mt-2 flex items-center gap-3 rounded-xl bg-canvas p-2">
-          <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface"><ClosetItemVisual item={selected[0]} compact /></span>
+          <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface [@media(max-height:610px)]:size-10"><ClosetItemVisual item={selected[0]} compact /></span>
           <span className="text-sm font-semibold wrap-anywhere">{selected.map(item => item.name).join(', ')}</span>
         </div>
       ) : selected.length > 0 && <p className="mt-1 text-sm leading-5 text-muted">포함할 옷 · {selected.map(item => item.name).join(', ')}</p>}

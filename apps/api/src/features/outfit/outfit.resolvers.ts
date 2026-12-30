@@ -71,6 +71,32 @@ export const outfitResolvers = {
         throw toGraphQLError(error, '완성된 AI 룩북을 불러오지 못했어요.', 'OUTFIT_PREVIEW_LOAD_FAILED')
       }
     },
+    /** 보고 있는 코디에서 한 벌만 바꿀 후보를 로그인한 계정의 옷장으로 계산한다. */
+    outfitReplacements: async (
+      _parent: unknown,
+      { input, itemIds, targetItemId }: { input: TodayOutfitRecommendationInput; itemIds: string[]; targetItemId: string },
+      context: GraphQLContext,
+    ) => {
+      try {
+        const viewer = await context.getViewer()
+        return await todayOutfitRecommendationService.replacements(viewer.id, input, itemIds, targetItemId)
+      } catch (error) {
+        throw toGraphQLError(error, '교체할 옷을 불러오지 못했어요.', 'OUTFIT_REPLACEMENTS_FAILED')
+      }
+    },
+    /** 로그인한 계정의 현재 코디에서 바로 적용할 수 있는 교체만 최대 세 가지 제안한다. */
+    outfitChangeSuggestions: async (
+      _parent: unknown,
+      { input, itemIds }: { input: TodayOutfitRecommendationInput; itemIds: string[] },
+      context: GraphQLContext,
+    ) => {
+      try {
+        const viewer = await context.getViewer()
+        return await todayOutfitRecommendationService.changeSuggestions(viewer.id, input, itemIds)
+      } catch (error) {
+        throw toGraphQLError(error, '코디 변경 제안을 불러오지 못했어요.', 'OUTFIT_CHANGE_SUGGESTIONS_FAILED')
+      }
+    },
     todayOutfitRecommendation: async (
       _parent: unknown,
       { input }: { input: TodayOutfitRecommendationInput },

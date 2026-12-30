@@ -9,6 +9,7 @@ export interface ThreadProps {
   leadIn?: string[]
   turnId?: number
   children?: ReactNode
+  requestAction?: ReactNode
 }
 
 // 같은 팝업에서 대기·확인·결과를 교체할 때 문장 애니메이션을 처음부터 재생하지 않는다.
@@ -20,7 +21,7 @@ function RequestBubble({ message }: { message: string }) {
 }
 
 /** 최신 문장을 위에 맞추고, 이전 코디는 같은 스크롤 안에서 거슬러 읽을 수 있게 한다. */
-export function ConversationThread({ message, history = [], leadIn = [], turnId = 0, children }: ThreadProps) {
+export function ConversationThread({ message, history = [], leadIn = [], turnId = 0, children, requestAction }: ThreadProps) {
   const hasHistory = history.length + leadIn.length > 0
   const body = useRef<HTMLDivElement>(null)
   const earlier = useRef<HTMLElement>(null)
@@ -74,7 +75,10 @@ export function ConversationThread({ message, history = [], leadIn = [], turnId 
           {hasHistory && <button type="button" onClick={showPrevious} className="flex min-h-9 shrink-0 items-center gap-1 text-xs font-semibold text-muted">
             <ChevronUp size={14} aria-hidden />이전 대화
           </button>}
-          <div className="outfit-chat-request ml-auto min-w-0 max-w-[95%]"><RequestBubble message={message} /></div>
+          <div className="outfit-chat-request ml-auto flex min-w-0 max-w-[95%] items-center">
+            {requestAction}
+            <RequestBubble message={message} />
+          </div>
         </div>
         <div className="outfit-chat-answer space-y-1">
           {children}
