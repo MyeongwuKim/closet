@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import test from 'node:test'
+import Fastify from 'fastify'
+import { configurePreviewDispatch } from './preview-dispatch.js'
+import { registerPreviewTaskRoutes } from './preview-task-routes.js'
 import { prisma } from '../../lib/prisma.js'
 import { ensureAiStorage } from '../../lib/ai/ai-storage.js'
 import { aiExecutor, aiInputKey } from '../../lib/ai/ai-execution.js'
@@ -43,6 +46,33 @@ test('MongoDB 이미지 작업 복원 통합 검증', { skip: !process.env.AI_IN
     await prisma.aiPreviewJob.update({ where: { id: one.id }, data: { status: 'failed' } })
   })
 
+  await t.test('중복 전달된 작업은 지정된 ID로 한 번만 확보하며 다른 대기 작업을 가져오지 않는다', async () => {
+    const job = await start()
+    assert.equal(await previewJobRepository.claim('0'.repeat(64)), null)
+    const claims = await Promise.all([previewJobRepository.claim(job.id), previewJobRepository.claim(job.id)])
+    assert.equal(claims.filter(Boolean).length, 1)
+    const claimed = claims.find(Boolean)
+    assert.ok(claimed)
+    await previewJobRepository.fail(claimed, 'failed', 'AI_INTERRUPTED', 'test')
+  })
+
+  await t.test('장시간 전달되지 않은 대기 작업은 만료 전에 한 번만 예약을 반환한다', async () => {
+    const job = await start()
+    const now = new Date()
+    await prisma.aiPreviewJob.update({ where: { id: job.id }, data: {
+      createdAt: new Date(now.getTime() - 120_000), expiresAt: new Date(now.getTime() + 60_000),
+    } })
+    assert.ok((await previewJobRepository.pendingDispatch(now)).some(row => row.id === job.id))
+    const cutoff = new Date(now.getTime() + 3_600_000)
+    await previewJobRepository.cancelUndelivered(job.id, cutoff)
+    const wallet = await prisma.aiCreditWallet.findUniqueOrThrow({ where: { userId } })
+    await previewJobRepository.cancelUndelivered(job.id, cutoff)
+    const result = await prisma.aiPreviewJob.findUniqueOrThrow({ where: { id: job.id } })
+    assert.equal(result.status, 'failed')
+    assert.equal(result.creditState, 'released')
+    assert.deepEqual(await prisma.aiCreditWallet.findUniqueOrThrow({ where: { userId } }), wallet)
+  })
+
   await t.test('이미지 API 전송 전 서버가 끊기면 새 서버가 대기 상태를 복원한다', async () => {
     const job = await start()
     const claimed = await previewJobRepository.claim()
@@ -80,6 +110,44 @@ test('MongoDB 이미지 작업 복원 통합 검증', { skip: !process.env.AI_IN
     assert.match(restored.path, /previewAssetId=/)
     assert.equal(await previewJobService.acknowledge(userId, job.id), true)
     assert.ok((await previewJobService.list(userId)).every((entry) => entry.id !== job.id))
+  })
+
+  await t.test('등록 실패 후 복구한 HTTP 작업이 중복 전달돼도 이미지를 한 번만 생성하고 정산한다', async (t) => {
+    const client = configurePreviewDispatch({
+      JOB_DISPATCH_MODE: 'cloud-tasks',
+      PREVIEW_TASK_QUEUE: 'projects/test/locations/test/queues/test',
+      PREVIEW_TASK_SERVICE_ACCOUNT: 'tasks@test.iam.gserviceaccount.com',
+      PREVIEW_TASK_ORIGIN: 'https://api.example.test',
+    })
+    assert.ok(client)
+    const app = Fastify()
+    t.after(async () => {
+      configurePreviewDispatch({})
+      await app.close()
+    })
+    const send = t.mock.method(client, 'enqueue', async () => {})
+    send.mock.mockImplementationOnce(async () => { throw new Error('unavailable') })
+    t.mock.method(client, 'authorize', async () => true)
+    registerPreviewTaskRoutes(app, client)
+    const job = await start()
+    assert.equal(send.mock.calls[0].arguments[0], job.id)
+    await prisma.aiPreviewJob.update({ where: { id: job.id }, data: { createdAt: new Date(Date.now() - 120_000) } })
+    const recovery = await app.inject({ method: 'POST', url: '/internal/preview/recover' })
+    assert.equal(recovery.statusCode, 204)
+    assert.equal(send.mock.calls[1].arguments[0], job.id)
+    const generate = t.mock.method(outfitPreviewService, 'generate', async (...args: Parameters<typeof outfitPreviewService.generate>) => {
+      await args[3]?.onBeforeRequest?.()
+      return { imageBase64: 'fixture', mimeType: 'image/png' as const, model: 'fixture-model' }
+    })
+    t.mock.method(imageService, 'storeGeneratedImage', async () => ({ id: randomBytes(12).toString('hex') }))
+    const deliver = () => app.inject({ method: 'POST', url: '/internal/preview/run', payload: { jobId: job.id } })
+    const results = await Promise.all([deliver(), deliver()])
+    assert.deepEqual(results.map(result => result.statusCode), [204, 204])
+    assert.equal(generate.mock.callCount(), 1)
+    const saved = await prisma.aiPreviewJob.findUniqueOrThrow({ where: { id: job.id } })
+    assert.equal(saved.status, 'completed')
+    assert.equal(saved.creditState, 'consumed')
+    assert.equal(saved.attempts, 1)
   })
 
   await t.test('작업 처리기는 전송 기록을 남긴 뒤 결과를 영속 저장한다', async (t) => {

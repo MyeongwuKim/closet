@@ -9,7 +9,7 @@ import { previewJobRepository } from './preview-job.repository.js'
 import { getPreviewJobPath } from './preview-job.service.js'
 
 function notifyReady(job: AiPreviewJob, imageAssetId: string) {
-  notifyCompletion(job.userId, 'outfit-preview', { path: getPreviewJobPath({ ...job, status: 'completed', imageAssetId }), previewAssetId: imageAssetId })
+  return notifyCompletion(job.userId, 'outfit-preview', { path: getPreviewJobPath({ ...job, status: 'completed', imageAssetId }), previewAssetId: imageAssetId })
 }
 
 /**
@@ -24,14 +24,14 @@ export async function recoverPreviewJobs() {
       if (typeof metadata?.model === 'string') {
         await imageService.retainGeneratedPreview(job.userId, image.id)
         const completed = await previewJobRepository.complete(job, image.id, metadata.model, true)
-        if (completed.count === 1) notifyReady(job, image.id)
+        if (completed.count === 1) await notifyReady(job, image.id)
         continue
       }
     }
     if (!job.requestStartedAt) await previewJobRepository.requeue(job, true)
     else {
       const failed = await previewJobRepository.fail(job, 'interrupted', 'AI_INTERRUPTED', '서버 연결이 끊겨 이전 생성 결과를 확인하지 못했어요. 자동으로 다시 만들지 않았어요.', true)
-      if (failed.count === 1) notifyFailure(job.userId, 'outfit-preview', { path: getPreviewJobPath({ ...job, status: 'interrupted' }) })
+      if (failed.count === 1) await notifyFailure(job.userId, 'outfit-preview', { path: getPreviewJobPath({ ...job, status: 'interrupted' }) })
     }
   }
 }
@@ -78,11 +78,12 @@ export async function processPreviewJob(job: AiPreviewJob & { leaseToken: string
     })
     stage = 'complete-job'
     const saved = await previewJobRepository.complete(job, image.assetId, image.model)
-    if (saved.count === 1) notifyReady(job, image.assetId)
+    if (saved.count === 1) await notifyReady(job, image.assetId)
   } catch (error) {
     if (error instanceof ServiceError && error.code === 'AI_BUSY') {
       // 실행 자리를 얻기 전에는 유료 요청을 보내지 않았으므로 안전하게 대기한다.
-      await previewJobRepository.requeue(job)
+      const result = await previewJobRepository.requeue(job)
+      if (result?.count === 1) return 'retry'
       return
     }
     const code = error instanceof ServiceError ? error.code : 'AI_FAILED'
@@ -90,7 +91,7 @@ export async function processPreviewJob(job: AiPreviewJob & { leaseToken: string
     // 요청 입력과 오류 원문에는 사용자 정보나 이미지 주소가 있을 수 있어 단계와 분류만 기록한다.
     console.warn('[preview-job] generation failed', { jobId: job.id, stage, code, errorType: error instanceof Error ? error.name : 'unknown' })
     const failed = await previewJobRepository.fail(job, code === 'AI_INTERRUPTED' ? 'interrupted' : 'failed', code, message)
-    if (failed.count === 1) notifyFailure(job.userId, 'outfit-preview', { path: getPreviewJobPath({ ...job, status: 'failed' }) })
+    if (failed.count === 1) await notifyFailure(job.userId, 'outfit-preview', { path: getPreviewJobPath({ ...job, status: 'failed' }) })
   } finally {
     clearInterval(heartbeat)
   }

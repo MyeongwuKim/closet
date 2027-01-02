@@ -183,7 +183,7 @@ export function notifyCompletion(
   kind: CompletionPushKind,
   data?: Record<string, string>,
 ) {
-  void pushService.sendCompletion(userId, kind, data).catch((error: unknown) => {
+  return pushService.sendCompletion(userId, kind, data).catch((error: unknown) => {
     console.warn('[push] AI 작업 완료 알림 전송 실패:', kind, error)
   })
 }
@@ -193,7 +193,7 @@ export function notifyFailure(
   kind: FailurePushKind,
   data?: Record<string, string>,
 ) {
-  void pushService.sendFailure(userId, kind, data).catch((error: unknown) => {
+  return pushService.sendFailure(userId, kind, data).catch((error: unknown) => {
     console.warn('[push] AI 작업 실패 알림 전송 실패:', kind, error)
   })
 }

@@ -4,6 +4,8 @@ import { installRequestLimitStorage } from './lib/requestLimits.js'
 import { ensureAiStorage } from './lib/ai/ai-storage.js'
 import { createSharedAiExecutor } from './lib/ai/shared-ai-executor.js'
 import { installAiExecutor } from './lib/ai/ai-execution.js'
+import { registerPreviewTaskRoutes } from './features/outfit/preview-task-routes.js'
+import { configurePreviewDispatch } from './features/outfit/preview-dispatch.js'
 import { startPreviewWorker } from './features/outfit/preview-job.worker.js'
 import { createServerBanner } from './lib/server-banner.js'
 import { startWearWeatherWorker } from './features/planner/wear-weather.service.js'
@@ -24,7 +26,9 @@ await ensureAiStorage()
 await ensureWearWeatherStorage()
 await ensureAccountImageCleanupStorage()
 installAiExecutor(createSharedAiExecutor())
+const previewTasks = configurePreviewDispatch(process.env)
 const app = await buildApp()
+if (previewTasks) registerPreviewTaskRoutes(app, previewTasks)
 let stopPreviewWorker: (() => Promise<void>) | undefined
 let stopWearWeatherWorker: (() => Promise<void>) | undefined
 let stopRediscoveryPushWorker: (() => Promise<void>) | undefined
@@ -38,7 +42,7 @@ const host = process.env.HOST ?? '0.0.0.0'
 
 try {
   await app.listen({ host, port })
-  stopPreviewWorker = startPreviewWorker()
+  if (!previewTasks) stopPreviewWorker = startPreviewWorker()
   stopWearWeatherWorker = startWearWeatherWorker()
   stopRediscoveryPushWorker = startRediscoveryPushWorker()
   stopAccountImageCleanupWorker = startAccountImageCleanupWorker()

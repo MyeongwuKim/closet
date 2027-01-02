@@ -53,13 +53,39 @@ export const previewJobRepository = {
   acknowledge(userId: string, id: string) {
     return prisma.aiPreviewJob.updateMany({ where: { id, userId, status: { in: ['completed', 'failed', 'interrupted'] } }, data: { acknowledgedAt: new Date() } })
   },
+  /** 전달 실패 또는 장시간 대기 중인 미전송 작업만 복구 대상으로 읽는다. 전체 활성 작업 상한은 100개다. */
+  pendingDispatch(now: Date) {
+    return prisma.aiPreviewJob.findMany({
+      where: { status: 'queued', requestStartedAt: null, expiresAt: { gt: now },
+        createdAt: { lte: new Date(now.getTime() - 60_000) } },
+      select: { id: true, expiresAt: true }, take: 100,
+    })
+  },
+  /** TTL 삭제 전에 아직 확보되지 않은 작업만 닫고 같은 트랜잭션에서 예약을 한 번 반환한다. */
+  cancelUndelivered(id: string, cutoff: Date) {
+    return aiTransaction(async (tx) => {
+      const job = await tx.aiPreviewJob.findUnique({ where: { id } })
+      if (!job) return
+      const result = await tx.aiPreviewJob.updateMany({
+        where: { id, status: 'queued', requestStartedAt: null, expiresAt: { lte: cutoff } },
+        data: { status: 'failed', errorCode: 'AI_INTERRUPTED', errorMessage: '생성 대기 시간이 지나 작업을 시작하지 못했어요.' },
+      })
+      if (result.count === 1) await settlePreviewCredit(tx, job, false)
+    })
+  },
+  /** 재시도가 대기 유예 시간보다 일찍 도착하면 성공 응답으로 작업을 지우지 않는다. */
+  async isQueued(id: string) {
+    return Boolean(await prisma.aiPreviewJob.findFirst({
+      where: { id, status: 'queued', expiresAt: { gt: new Date() } }, select: { id: true },
+    }))
+  },
   /** 대기 중 한 작업을 비교·갱신으로 가져온다. 다른 서버가 먼저 가져갔으면 null이다. */
-  async claim() {
+  async claim(id?: string) {
     const now = new Date()
-    const job = await prisma.aiPreviewJob.findFirst({ where: { status: 'queued', expiresAt: { gt: now }, OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }] }, orderBy: { createdAt: 'asc' } })
+    const job = await prisma.aiPreviewJob.findFirst({ where: { ...(id !== undefined ? { id } : {}), status: 'queued', requestStartedAt: null, expiresAt: { gt: now }, OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }] }, orderBy: { createdAt: 'asc' } })
     if (!job) return null
     const leaseToken = randomUUID()
-    const claimed = await prisma.aiPreviewJob.updateMany({ where: { id: job.id, status: 'queued' }, data: { status: 'processing', leaseToken, leaseUntil: new Date(now.getTime() + PREVIEW_JOB_LEASE_MS), attempts: { increment: 1 } } })
+    const claimed = await prisma.aiPreviewJob.updateMany({ where: { id: job.id, attempts: job.attempts, status: 'queued', requestStartedAt: null, expiresAt: { gt: new Date() } }, data: { status: 'processing', leaseToken, leaseUntil: new Date(now.getTime() + PREVIEW_JOB_LEASE_MS), attempts: { increment: 1 } } })
     return claimed.count === 1 ? { ...job, status: 'processing' as const, leaseToken, attempts: job.attempts + 1 } : null
   },
   /** 처리 임대가 끊긴 작업을 최대 20개 찾는다. 재대기·중단·완료 판정은 복구 처리기가 수행한다. */
