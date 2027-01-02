@@ -49,12 +49,12 @@ import { PlannerOutfitAssignmentDialog } from '../../plan/components/PlannerOutf
 import { trapDialogFocus } from '../../../lib/dialogFocus'
 import type { OutfitWearSummary } from '../utils/outfitWearSummary'
 import { getOutfitPreviewCompositionKey } from '../utils/outfitPreviewCache'
-import { getSavedOutfitItems } from '../utils/savedOutfitItems'
+import { getPreviewItemsById, getSavedOutfitItems } from '../utils/savedOutfitItems'
 
 interface OutfitDetailModalProps {
   outfit: SavedOutfit
   /** 완료 알림이 지정한 자산과 생성 당시 조합. 미리보기를 닫으면 이 링크 정보만 지운다. */
-  completedPreview?: { assetId: string; compositionKey: string; onClose: () => void }
+  completedPreview?: { assetId: string; itemIds: string[]; compositionKey: string; onClose: () => void }
   items: WardrobeItem[]
   onClose: () => void
   onCreatedVariation?: (outfit: SavedOutfit) => void
@@ -645,6 +645,7 @@ export function OutfitDetailModal({
 
       {isPreviewOpen && !completedPreview && outfit.previewImageUrl && (
         <SavedOutfitPreviewDialog
+          items={originalItems}
           imageUrl={outfit.previewImageUrl}
           outfitName={outfit.name}
           onClose={() => setIsPreviewOpen(false)}
@@ -656,7 +657,7 @@ export function OutfitDetailModal({
       )}
       <OutfitPreviewDialogView
         creditSummary={<PreviewCreditSummary />}
-        selectedItems={draftItems}
+        selectedItems={completedPreview ? getPreviewItemsById(completedPreview.itemIds, [...originalItems, ...items]) : draftItems}
         preview={activePreview}
         generatePreview={createDraftPreview}
         closePreview={closeDraftPreview}

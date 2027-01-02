@@ -17,7 +17,7 @@ import type {
   PreferredFit,
 } from '@prisma/client'
 import type { FashionTrimPresence } from '@closet/types'
-import { isBagItem } from '@closet/types/outfit-items'
+import { isBagItem, isLookbookPhotoAccessory } from '@closet/types/outfit-items'
 import { ServiceError } from '../../graphql/errors.js'
 import { userRepository } from '../user/user.repository.js'
 import { wardrobeRepository } from '../wardrobe/wardrobe.repository.js'
@@ -426,7 +426,7 @@ export const outfitPreviewService = {
     style?: string | null,
     options: { mobileOutput?: boolean; varyPreviousShot?: boolean; onBeforeRequest?: () => Promise<void> } = {},
   ) {
-    const [items, profile] = await Promise.all([
+    const [selectedItems, profile] = await Promise.all([
       getOutfitPreviewItems(userId, selectedItemIds),
       userRepository.findViewerById(userId),
     ])
@@ -444,6 +444,8 @@ export const outfitPreviewService = {
       : null
     const lookbookShotIndex = previous ? nextShotIndex(previous.metadata) : null
 
+    // 모든 선택 ID를 검증하고 저장하되 목 아래에 보이지 않는 소품은 사진·도식·프롬프트에서 함께 제외한다.
+    const items = selectedItems.filter(item => !isLookbookPhotoAccessory(item))
     const images = items.map((item, index) => {
       // 새 등록은 원본의 옷 윤곽을 참조하고, 원본이 없는 이전 등록은 표시 사진을 사용한다.
       const imageUrl = getReferenceImageUrl(item.originalImageAsset?.deliveryUrl)

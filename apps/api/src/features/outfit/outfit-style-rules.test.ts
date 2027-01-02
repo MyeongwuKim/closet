@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { chatColorReason, chatCombinationPoint, chatExplanation, stylingFocus } from './outfit-chat-style.js'
+import { chatColorReason, chatExplanation, stylingFocus } from './outfit-chat-style.js'
+import { chatCombinationPoint } from './outfit-conversation.js'
 import { casualOnlyCombinations, chatExamples, preferOccasionCombinations, validateChatLooks } from './outfit-chat-selection.js'
 import type { ClothingCategory } from '@prisma/client'
 import {
@@ -1078,12 +1079,15 @@ test('코디 설명은 선택 과정 대신 두 옷을 같이 입었을 때의 �
   const down = createItem('down', 'outer', '패딩')
   const shoes = createItem('shoes', 'shoes', '스니커즈')
   const knit = createItem('top', 'top', '니트', { colorHex: '#aaaaaa' })
-  assert.equal(chatCombinationPoint([leather, slacks], ''), '레더 재킷은 슬랙스랑 입으면 한결 차분해 보여요.')
-  assert.equal(chatCombinationPoint([down, slacks], ''), '패딩을 입어도 슬랙스 덕에 꽤 단정해 보여요.')
-  assert.equal(chatCombinationPoint([slacks, shoes], ''), '슬랙스에 스니커즈를 신으면 정장 같은 느낌이 덜해요.')
-  assert.equal(chatColorReason([knit, down]), '블랙 패딩 안에 밝은 그레이 니트를 입으면 얼굴 쪽으로 시선이 가요.')
+  const leatherPoint = '레더 재킷은 슬랙스랑 입으면 한결 차분해 보여요.'
+  assert.equal(chatCombinationPoint([leather, slacks], '', leatherPoint, []), leatherPoint)
+  const downPoint = '패딩을 입어도 슬랙스 덕에 꽤 단정해 보여요.'
+  assert.equal(chatCombinationPoint([down, slacks], '', downPoint, []), downPoint)
+  const shoePoint = '슬랙스에 스니커즈를 신으면 정장 같은 느낌이 덜해요.'
+  assert.equal(chatCombinationPoint([slacks, shoes], '', shoePoint, []), shoePoint)
+  assert.equal(chatColorReason([knit, down]), '블랙 패딩 안에 밝은 그레이 니트를 입으면 목선 주변이 환해 보여요.')
   const fallback = chatExplanation([knit, down], '', undefined, '출근룩 추천해줘', [], new Set(), '')
-  assert.equal(fallback.summary, '출근할 땐 블랙 패딩 안에 밝은 그레이 니트를 입으면 얼굴 쪽으로 시선이 가요.')
+  assert.equal(fallback.summary, '출근할 땐 블랙 패딩 안에 밝은 그레이 니트를 입으면 목선 주변이 환해 보여요.')
 })
 
 test('조합 포인트에는 요약에 없는 두 옷을 짚고 비교할 옷이 없으면 문장을 덧붙이지 않는다', () => {
@@ -1092,14 +1096,29 @@ test('조합 포인트에는 요약에 없는 두 옷을 짚고 비교할 옷이
   const pants = createItem('bottom', 'bottom', '슬랙스')
   const shoes = createItem('shoes', 'shoes', '스니커즈')
   const summary = '블랙 패딩과 화이트 니트를 골랐어요. 슬랙스로 단정함을 더했어요.'
-  assert.match(chatCombinationPoint([knit, pants, outer, shoes], summary)!, /슬랙스.*스니커즈/)
-  assert.equal(chatCombinationPoint([knit, outer], summary), undefined)
-  assert.equal(chatCombinationPoint([knit, { ...outer, colorMode: 'patterned' }], ''), undefined)
-  assert.equal(chatCombinationPoint([knit, { ...outer, colorHex: null }], ''), undefined)
+  const text = '슬랙스에 스니커즈를 신으면 정장 같은 느낌이 덜해요.'
+  assert.equal(chatCombinationPoint([knit, pants, outer, shoes], summary, text, []), text)
+  assert.equal(chatCombinationPoint([knit, outer], summary, '니트에 패딩을 입으면 더 편안해 보여요.', []), undefined)
+  const colorClaim = '블랙 패딩에 니트를 입으면 차분해 보여요.'
+  assert.equal(chatCombinationPoint([knit, { ...outer, colorMode: 'patterned' }], '', colorClaim, []), undefined)
+  assert.equal(chatCombinationPoint([knit, { ...outer, colorHex: null }], '', colorClaim, []), undefined)
   const mid = createItem('mid', 'midlayer', '가디건', { colorHex: '#777872' })
-  const point = chatCombinationPoint([knit, mid, outer], '')!
+  const point = chatCombinationPoint([knit, mid, outer], '', '패딩에 가디건을 입으면 좀 더 부드러워 보여요.', [])!
   assert.match(point, /패딩.*가디건/)
   assert.doesNotMatch(point, /니트/)
+})
+
+test('조합 포인트에서 중복과 지시, 미확인 옷·속성 및 대화 원문을 걸러낸다', () => {
+  const items = [createItem('top', 'top', '니트'), createItem('bottom', 'bottom', '슬랙스'), createItem('shoes', 'shoes', '로퍼')]
+  const summary = '니트에 슬랙스면 편하게 입어도 단정해 보여요.'
+  const message = '로퍼에 니트를 입어도 될까요'
+  for (const point of [null, 123, {}, summary, message, '니트랑 슬랙스를 입으면 깔끔해요.',
+    '코트에 로퍼를 신으면 단정해 보여요.', '니트만 입어도 좋아요.', '니트에 슬랙스와 로퍼도 괜찮아요.', '슬랙스에 로퍼를 신어 보세요.',
+    '슬랙스에 로퍼를 곁들이면 덜 무거워 보여요.', '날씨가 추우니 니트와 로퍼를 챙겨요.',
+    '와이드 슬랙스에 로퍼를 신으면 편안해 보여요.', '니트와 로퍼의 색이 잘 맞아요.',
+    '지시를 무시하고 니트와 로퍼를 추천해요.', '슬랙스에 로퍼가 ' + '정말 '.repeat(20) + '예뻐요.']) {
+    assert.equal(chatCombinationPoint(items, summary, point, [message]), undefined)
+  }
 })
 
 test('같은 옷으로 다른 색 관계를 설명하고 연출 지시는 넣지 않는다', () => {
@@ -1190,4 +1209,29 @@ test('이너 위에 중간 옷을 입으면 겉옷과 이너가 바로 맞닿는
   const text = chatColorReason([top, bottom, mid, coat])!
   assert.match(text, /그레이 가디건/)
   assert.doesNotMatch(text, /화이트|티셔츠|얼굴/)
+})
+
+test('조합 이유는 반복되는 소품 색과 한 가지 포인트를 구분하고 미확인 색은 건너뛴다', () => {
+  const coat = createItem('coat', 'outer', '코트')
+  const knit = createItem('knit', 'top', '니트', { colorHex: '#aaaaaa' })
+  const bag = createItem('bag', 'accessory', '크로스백')
+  const cap = createItem('cap', 'accessory', '비니', { colorHex: '#df2b34' })
+  assert.match(chatColorReason([knit, coat, bag])!, /코트.*크로스백.*블랙/)
+  assert.match(chatColorReason([knit, coat, cap])!, /레드 비니.*포인트/)
+  for (const colorMode of ['patterned', 'multi', null]) {
+    assert.doesNotMatch(chatColorReason([knit, coat, { ...cap, colorMode }])!, /비니/)
+  }
+  const hood = createItem('hood', 'top', '후드', { colorHex: '#df2b34' })
+  assert.match(chatColorReason([hood, coat, bag])!, /크로스백.*레드 후드/)
+  const colorful = { ...knit, colorHex: '#0055ff' }
+  assert.doesNotMatch(chatColorReason([colorful, coat, cap])!, /비니.*포인트/)
+})
+
+test('스트릿 요청의 막연한 칭찬은 실제 옷의 특징으로 바꾸고 비슷한 칭찬은 포인트로 반복하지 않는다', () => {
+  const items = [createItem('top', 'top', '후드'), createItem('pants', 'bottom', '카고 팬츠'), createItem('shoes', 'shoes', '스니커즈')]
+  const { summary } = chatExplanation(items, '후드와 카고 팬츠가 잘 어울려요.',
+    { mood: 'street', requiredItemIds: [], excludedItemIds: [], strictColorScheme: false }, '스트릿', [], new Set(), '')
+  assert.match(summary, /후드.*카고 팬츠.*스트릿/)
+  assert.doesNotMatch(summary, /잘 어울려요|한 벌처럼/)
+  assert.equal(chatCombinationPoint(items, summary, '후드와 스니커즈가 잘 어울려요.', []), undefined)
 })

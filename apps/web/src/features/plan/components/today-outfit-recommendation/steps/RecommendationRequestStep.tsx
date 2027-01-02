@@ -18,7 +18,7 @@ interface RequestProps {
   date: string
   viewerId: string
   text: string
-  initialItemId?: string
+  initialItemIds?: string[]
   onMessage: (text: string) => void
   weather: WeatherSnapshot | null
   hasScheduledOutfit: boolean
@@ -45,10 +45,10 @@ type Turn = {
   weatherDate?: string
   history: History
   editing?: boolean
-  awaitingForecast?: { preferredId?: string; draft?: OutfitRequest; directItemId?: string; editReset: boolean; mode?: 'change' }
+  awaitingForecast?: { preferredId?: string; draft?: OutfitRequest; directItemIds?: string[]; editReset: boolean; mode?: 'change' }
 }
 
-/** 헤더에서 시작한 오늘 추천은 이미 허용된 위치만 사용한다. 확인 전에 예보 또는 계절 기준을 확정해 재추천을 막는다. */
+/** 오늘 채팅 추천은 이미 허용된 위치만 사용한다. 확인 전에 예보 또는 계절 기준을 확정해 재추천을 막는다. */
 function useTodayChatWeather(date: string, enabled: boolean) {
   const { weather, actions: { loadWeather } } = useLocationWeather(date, { keepRequestedSnapshot: true })
   const [checkedDate, setCheckedDate] = useState<string>()
@@ -91,16 +91,16 @@ export function RecommendationRequestStep(props: RequestProps) {
 }
 
 /** 화면을 닫으면 원문과 대화 내 선택은 폐기한다. 유료 요청은 조건을 바꿀 때만 새로 만들고 복원에는 받은 응답을 그대로 쓴다. */
-function Conversation({ text, initialItemId, onMessage, date, viewerId, weather, hasScheduledOutfit, onEdit, onOpenCloset, onOpenLookbook, onApplied, items }: RequestProps & { items: WardrobeItem[] }) {
-  function next(message: string, id: number, history: History, preferredId?: string, draft?: OutfitRequest, directItemId?: string, editReset = false, snapshot = weather, mode?: 'change'): Turn {
+function Conversation({ text, initialItemIds, onMessage, date, viewerId, weather, hasScheduledOutfit, onEdit, onOpenCloset, onOpenLookbook, onApplied, items }: RequestProps & { items: WardrobeItem[] }) {
+  function next(message: string, id: number, history: History, preferredId?: string, draft?: OutfitRequest, directItemIds?: string[], editReset = false, snapshot = weather, mode?: 'change'): Turn {
     const last = editReset ? undefined : selections(history).at(-1)
-    const plan = planConversation(message, items, date, snapshot, last, preferredId, draft, id === 0 ? initialItemId : directItemId, mode)
+    const plan = planConversation(message, items, date, snapshot, last, preferredId, draft, id === 0 ? initialItemIds : directItemIds, mode)
     const base = { id, message, history }
     switch (plan.kind) {
       case 'request': return {
         ...base, request: editReset ? { ...plan.request, startsContext: 'reset' } : plan.request,
         awaitingForecast: !plan.request.explicitSeason && plan.request.date === date && snapshot?.date !== date
-          ? { preferredId, draft, directItemId, editReset, mode } : undefined,
+          ? { preferredId, draft, directItemIds, editReset, mode } : undefined,
       }
       case 'choice': {
         if (!last) return { ...base, note: '먼저 추천을 받아주세요.' }
@@ -132,11 +132,11 @@ function Conversation({ text, initialItemId, onMessage, date, viewerId, weather,
     const selected = !turn.selection && turn.request?.candidates.length === 1 ? turn.request.filters.requiredItemIds[0] : undefined
     const draft = !selection && !turn.selection && !turn.editing ? turn.request : undefined
     setTurn(next(message, turn.id + 1, history, preferredId ?? selected, draft,
-      turn.editing ? turn.request?.directItemId : undefined, turn.editing && turn.request?.startsContext === 'reset', conditions,
+      turn.editing ? turn.request?.directItemIds : undefined, turn.editing && turn.request?.startsContext === 'reset', conditions,
       selection || (previous && !turn.request?.startsContext) ? 'change' : undefined))
   }
   const back = () => {
-    if (!previous) return onEdit(turn.request?.directItemId && turn.message === '이 옷으로 코디해 줘' ? '' : turn.message)
+    if (!previous) return onEdit(turn.request?.directItemIds && turn.message === '이 옷으로 코디해 줘' ? '' : turn.message)
     onMessage(previous.request.message)
     setTurn({ id: turn.id + 1, message: previous.request.message, history: turn.history.slice(0, turn.history.lastIndexOf(previous)), request: previous.request, selection: previous })
   }
@@ -149,8 +149,8 @@ function Conversation({ text, initialItemId, onMessage, date, viewerId, weather,
   const conditions = snapshot?.date === targetDate ? snapshot : null
   // 달력 계절에 한 벌만 남아 자동 고정된 옷은 예보 확인 후 전체 옷장에서 다시 찾는다.
   if (turn.awaitingForecast && conditions && turn.request?.season !== conditions.recommendedSeason && !turn.selection && !turn.editing) {
-    const { preferredId, draft, directItemId, editReset, mode } = turn.awaitingForecast
-    setTurn(next(turn.message, turn.id, turn.history, preferredId, draft, directItemId, editReset, conditions, mode))
+    const { preferredId, draft, directItemIds, editReset, mode } = turn.awaitingForecast
+    setTurn(next(turn.message, turn.id, turn.history, preferredId, draft, directItemIds, editReset, conditions, mode))
     return null
   }
   const request = turn.request && conditions && !turn.selection

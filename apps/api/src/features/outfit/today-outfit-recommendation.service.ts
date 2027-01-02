@@ -1,7 +1,7 @@
 import { pickStylingAttributes } from '../classification/fashionStyling.js'
-import { chatCombinationPoint, chatExplanation, chatPairReason, chatStyle, isWearingAdvice } from './outfit-chat-style.js'
+import { accessoryColorReason, chatExplanation, chatPairReason, chatStyle, isWearingAdvice } from './outfit-chat-style.js'
 import { basePair, casualOnlyCombinations, chatExamples, chatLayers, preferOccasionCombinations, chatLooksSchema, chatPoolKey, validateChatLooks, type OutfitSelection } from './outfit-chat-selection.js'
-import { prefersCleanStyle, conversationScopeInstructions, outfitConversationInstructions, readOutfitConversation } from './outfit-conversation.js'
+import { chatCombinationPoint, prefersCleanStyle, conversationScopeInstructions, outfitConversationInstructions, readOutfitConversation } from './outfit-conversation.js'
 import { withRecommendationCredit } from '../preview-credits/recommendation-credit.service.js'
 import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
 import { isRecommendationText } from './recommendation-text.js'
@@ -381,6 +381,9 @@ async function requestOpenAiRecommendation(
                 ? ['선택한 코디를 수정하는 요청입니다. 마지막 말이 새 문장이어도 기존 목적과 조건을 유지하고, 직접 변경한 조건만 갱신하세요. 예를 들어 데이트룩 다음에 편안한 룩을 요청하면 편안한 데이트룩을 고르세요.']
                 : []),
               ...(chat ? outfitConversationInstructions : []),
+              ...(request?.mood === 'street'
+                ? ['스트릿 스타일은 옷장에 있는 스트리트 계열 옷, 후드와 카고 팬츠, 와이드 데님, 스니커즈 등을 우선 비교하세요. 선택한 옷에서 확인되는 조합의 특징을 설명하세요.']
+                : []),
               ...(request?.mood === 'masculine'
                 ? ['매니시한 분위기는 직선적인 실루엣, 테일러링, 워크웨어 디테일을 기준으로 비교하세요. 착용자의 성별은 추정하지 마세요.']
                 : []),
@@ -554,7 +557,6 @@ function describeSelectedCombination(
   baseItem?: WardrobeItemWithImages,
   colorScheme: TodayOutfitColorScheme = 'auto',
   comfortPreferred = false,
-  hasChatPalette = false,
 ) {
   const label = (item: WardrobeItemWithImages) => {
     const name = item.name.trim().replace(/\s+/gu, ' ')
@@ -567,7 +569,9 @@ function describeSelectedCombination(
   const inner = top ?? items.find((item) => item.category === 'dress') ?? items[0]!
   const lead = baseItem ?? outer ?? inner
   const colors = describeOutfitColors(items.map(item => ({ ...item, name: label(item) })), colorScheme)
-  if (colors && !hasChatPalette) reasons.push(colors.reason)
+  const accessory = accessoryColorReason(items)
+  if (accessory) reasons.push(accessory.text)
+  if (colors && !accessory?.accent) reasons.push(colors.reason)
   const topAttributes = top && getObservedRecommendationAttributes(top)
   const bottomAttributes = bottom && getObservedRecommendationAttributes(bottom)
   if (topAttributes && bottomAttributes) {
@@ -577,7 +581,7 @@ function describeSelectedCombination(
       reasons.push('넉넉한 상의에 슬림한 하의를 맞춰 전체가 부해 보이지 않아요.')
     }
   }
-  if (colors?.outerReason && !hasChatPalette) reasons.push(colors.outerReason)
+  if (colors?.outerReason) reasons.push(colors.outerReason)
   // 순위 계산에서 이름으로 추정한 질감이나 다른 단색 옷을 상하의 조합의 근거로 쓰지 않는다.
   const stored = bottom?.fashionAttributes
   if (top?.colorMode === 'solid' && (!topAttributes || topAttributes.pattern === 'solid') &&
@@ -678,7 +682,7 @@ function parseRequestPreferences(
   if (invalidIds(required, 5) || invalidIds(excluded, 10) ||
       (candidates && (!candidates.length || invalidIds(candidates, 200))) ||
       (preferred && (!preferred.length || invalidIds(preferred, 200))) ||
-      (mood !== undefined && mood !== 'masculine') ||
+      (mood !== undefined && mood !== 'masculine' && mood !== 'street') ||
       new Set([...required, ...(input.baseItemId ? [input.baseItemId] : [])]).size > 5 ||
       excluded.some(id => required.includes(id) || id === input.baseItemId) ||
       (occasion !== undefined && occasion !== 'work' && occasion !== 'weekend' && occasion !== 'casual' && occasion !== 'date') ||
@@ -787,9 +791,11 @@ async function prepareRecommendation(userId: string, input: TodayOutfitRecommend
   })
   const repeats = { footwearRanks, coreUsage, recentPalettes }
   const thermalReason = describeThermalContext(thermalContext)
-  const describe = (items: WardrobeItemWithImages[], hasChatPalette = false) => {
+  const describe = (items: WardrobeItemWithImages[], chatPoint?: string | null) => {
     const colorSchemeApplied = getColorSchemeFitScore(items, colorScheme) > 0
-    const description = describeSelectedCombination(items, baseItem, colorScheme, request?.comfortPreferred, hasChatPalette)
+    const description = describeSelectedCombination(items, baseItem, colorScheme, request?.comfortPreferred)
+    // 채팅의 null은 따로 설명할 근거가 없는 경우다. 일반 추천·무료 교체에만 규칙 기반 설명을 쓴다.
+    if (chatPoint !== undefined) description.reasons = chatPoint ? [chatPoint] : []
     if (!colorSchemeApplied) description.reasons.push('선택한 색감 조건을 충족하지 못해 기본 조합을 골랐어요.')
     const headline = colorScheme === 'auto' ? description.headline
       : `${colorSchemeApplied ? colorSchemeLabels[colorScheme] : '기본 추천'} · ${description.headline}`
@@ -1005,13 +1011,13 @@ export const todayOutfitRecommendationService = {
     const aiModel = aiCombination ? result?.model : null
     const combinationCount = new Set(combinations.map(({ items }) => getCoreCombinationKey(items))).size
     // 각 코디의 설명은 해당 조합의 옷으로 계산하고 AI가 고른 조합에만 모델명을 표시한다.
-    const describeChoice = ({ items }: TodayOutfitCombination, model?: string | null, hasChatPalette = false) => {
+    const describeChoice = ({ items }: TodayOutfitCombination, model?: string | null, chatPoint?: string | null) => {
       return {
         date: input.date,
         season,
         ready: true,
         combinationCount,
-        ...describe(items, hasChatPalette),
+        ...describe(items, chatPoint),
         style: null,
         items,
         thermalContext,
@@ -1030,23 +1036,22 @@ export const todayOutfitRecommendationService = {
         baseItemId, ...(request?.requiredItemIds ?? []), ...(request?.candidateItemIds ?? []),
         ...(request?.preferredColorItemIds ?? []),
       ].filter((id): id is string => Boolean(id))
-      const choices = result.looks.map(({ candidateId, tip }) => {
+      const usedPoints = new Set<string>()
+      const choices = result.looks.map(({ candidateId, tip, point }) => {
         const outfit = candidates.find(entry => entry.id === candidateId)!
         // 같은 코디에 이어지는 착용 질문은 요청한 연출법을 보존한다.
         if (tip && isWearingAdvice(tip) && (keepPrevious || result.conversationScope === 'continue')) {
-          const choice = describeChoice(outfit, aiModel)
+          const choice = describeChoice(outfit, aiModel, null)
           return { ...choice, summary: request?.occasion ? tip : tip + ' ' + choice.summary }
         }
         const explanation = chatExplanation(outfit.items, tip, request, chat.messages.at(-1)!, anchors, usedColors,
           request?.comfortPreferred ? describeComfort(outfit.items) ?? '' : '')
-        const choice = describeChoice(outfit, aiModel, Boolean(explanation.palette))
-        const summary = explanation.summary || choice.summary
-        const reasons = choice.reasons.filter(reason => !summary.includes(reason))
-        if (reasons.length < 3 && (explanation.palette || !reasons.length)) {
-          const point = chatCombinationPoint(outfit.items, summary)
-          if (point && !reasons.includes(point)) reasons.push(point)
-        }
-        return { ...choice, summary, reasons }
+        // 저장된 결과를 다시 열 때도 최종 요약과 겹치는 설명은 한 번만 보여 준다.
+        const detail = chatCombinationPoint(outfit.items, explanation.summary || tip, point, chat.messages)
+        const unique = detail && !usedPoints.has(detail) ? detail : null
+        if (unique) usedPoints.add(unique)
+        const choice = describeChoice(outfit, aiModel, unique)
+        return { ...choice, summary: explanation.summary || choice.summary }
       })
       const [first, ...alternatives] = choices
       const selected = {

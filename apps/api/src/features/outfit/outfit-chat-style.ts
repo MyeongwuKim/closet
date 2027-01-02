@@ -1,3 +1,4 @@
+import { getAccessoryRole } from '@closet/types/outfit-items'
 import { getChatColor, getColorMatchEvidence } from './outfit-color-rules.js'
 import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
 import type { OutfitRequestPreferences, StyleRuleItem } from './outfit-style-rules.js'
@@ -87,6 +88,14 @@ export function frontOpeningStyle(item: StyleRuleItem) {
 /** 연출 동작만으로 고른 이유가 드러나지 않을 때, 선택한 옷에서 목적과 연결되는 근거를 하나만 짚는다. */
 export function chatPairReason(items: StyleRuleItem[], request: OutfitRequestPreferences) {
   const [top, pants, layer] = items
+  if (request.mood === 'street' && top?.category === 'top' && pants?.category === 'bottom') {
+    if (top.subcategory === '후드' && pants.subcategory === '카고 팬츠') {
+      return '후드에 카고 팬츠를 입으면 운동복 느낌은 덜하고 스트릿 룩에 더 가까워져요.'
+    }
+    if (pants.subcategory === '와이드 데님' && items.some(item => item.category === 'shoes' && item.subcategory === '스니커즈')) {
+      return '와이드 데님의 넉넉한 바지통과 스니커즈의 스포티한 느낌이 스트릿 룩에 잘 맞아요.'
+    }
+  }
   if (top.category !== 'top' || pants?.category !== 'bottom' || layer?.category !== 'outer') return
   const footwear = items.find(item => item.category === 'shoes')
   const shoes = footwear?.subcategory
@@ -144,8 +153,8 @@ export function chatPairReason(items: StyleRuleItem[], request: OutfitRequestPre
 // 등록 상품명과 자유 입력을 문장에 그대로 옮기지 않는다.
 const garmentLabels = {
   top: ['상의', '니트', '셔츠', '맨투맨', '후드', '가디건', '티셔츠', '블라우스', '풀오버'],
-  bottom: ['하의', '슬랙스', '데님', '치노 팬츠', '팬츠', '와이드 팬츠', '스커트', '조거 팬츠'],
-  outer: ['겉옷', '코트', '재킷', '점퍼', '패딩', '가디건', '블레이저', '바람막이'],
+  bottom: ['하의', '슬랙스', '데님', '치노 팬츠', '팬츠', '와이드 팬츠', '스커트', '조거 팬츠', '카고 팬츠', '와이드 데님', '청바지', '치노', '반바지'],
+  outer: ['겉옷', '코트', '재킷', '점퍼', '패딩', '가디건', '블레이저', '바람막이', '파카', '더플코트', '트렌치코트', '피코트'],
   dress: ['원피스'],
   midlayer: ['중간 옷', '니트', '셔츠', '가디건', '조끼'],
   shoes: ['신발', '스니커즈', '운동화', '로퍼', '부츠', '구두', '모카신', '샌들'],
@@ -157,7 +166,7 @@ function coloredGarment(item: StyleRuleItem) {
   const names = garmentLabels[item.category]
   const type = item.subcategory?.replace('자켓', '재킷') ?? ''
   const name = names.includes(type) ? type : names[0]
-  return { ...color, item, label: color.name + ' ' + name, final: (name.charCodeAt(name.length - 1) - 44032) % 28 !== 0 }
+  return { ...color, item, kind: name, label: color.name + ' ' + name, final: (name.charCodeAt(name.length - 1) - 44032) % 28 !== 0 }
 }
 
 function middleLayer(items: StyleRuleItem[]) {
@@ -165,8 +174,43 @@ function middleLayer(items: StyleRuleItem[]) {
     (item.additionalCategories?.includes('midlayer') && item !== items[0] && item.category !== 'outer'))
 }
 
+/** 소품 색이 실제 옷에서 반복되거나 전체 구성의 유일한 포인트일 때만 설명한다. */
+export function accessoryColorReason(items: StyleRuleItem[], anchors: readonly string[] = []) {
+  const accessory = items.find(item => item.category === 'accessory' || item.category === 'other')
+  if (!accessory) return
+  const color = getChatColor(accessory)
+  if (!color) return
+  const role = getAccessoryRole(accessory)
+  if (!role) return
+  const type = accessory.subcategory?.trim() ?? ''
+  const kind = /^(?:비니|볼캡|모자|버킷햇|안경|선글라스|가방|크로스백|백팩|숄더백|토트백|벨트|머플러|목도리|스카프|장갑)$/.test(type)
+    ? type : role === 'bag' ? '가방' : '소품'
+  const others = items.filter(item => item !== accessory)
+  const visible = others.filter(item => item !== items[0] || item.category !== 'top' || !middleLayer(items))
+    .flatMap(item => coloredGarment(item) ?? [])
+  if (!visible.length) return
+  const base = visible.find(piece => anchors.includes(piece.item.id)) ?? visible.find(piece => piece.item.category === 'outer') ?? visible[0]
+  if (getColorMatchEvidence(others, accessory).relation === 'accent') {
+    return { accent: true, text: `${base.label}${base.final ? '이' : '가'} 차분해서 ${color.name} ${kind} 하나로도 포인트가 돼요.` }
+  }
+  const match = visible.find(piece => piece.name === color.name && Math.abs(piece.lightness - color.lightness) < 0.08 &&
+    (!anchors.length || anchors.includes(accessory.id) || anchors.includes(piece.item.id)))
+  if (match) {
+    const pair = `${match.kind}${match.final ? '과' : '와'} ${kind}`
+    const accent = visible.find(piece => getColorMatchEvidence(items.filter(item => item !== piece.item), piece.item).relation === 'accent')
+    return { accent: false, text: accent
+      ? `${pair} 모두 ${color.name} 계열이라 ${accent.label}${accent.final ? '이' : '가'} 더 또렷하게 보여요.`
+      : `${pair} 모두 ${color.name} 계열이라 함께 입었을 때 색이 자연스럽게 이어져요.` }
+  }
+}
+
 /** 고정 옷이나 겉옷을 중심으로 실제로 비교할 수 있는 두 색과 그 효과를 고른다. */
 export function chatColorReason(items: StyleRuleItem[], anchors: readonly string[] = [], used = new Set<string>()) {
+  const accessory = accessoryColorReason(items, anchors)?.text
+  if (accessory && !used.has(accessory)) {
+    used.add(accessory)
+    return accessory
+  }
   const hidden = items[0]?.category === 'top' && middleLayer(items) ? items[0] : undefined
   const clothes = items.filter(item => item !== hidden).flatMap(item => coloredGarment(item) ?? [])
   if (clothes.length < 2) return
@@ -176,7 +220,7 @@ export function chatColorReason(items: StyleRuleItem[], anchors: readonly string
   const shoes = clothes.find(x => x.item.subcategory === '스니커즈')
   if (base.item.subcategory === '코트' && jeans && shoes &&
       shoes.lightness - jeans.lightness >= 0.15 && jeans.lightness - base.lightness >= 0.15) {
-    return `${base.label}와 ${shoes.label} 사이에 중간 톤의 ${jeans.label}을 넣어 신발만 튀지 않게 했어요.`
+    return `${base.label}와 ${shoes.label} 사이에서 중간 톤의 ${jeans.label}이 두 색의 대비를 부드럽게 줄여줘요.`
   }
   const options = clothes.filter(x => x !== base).map(other => {
     const [light, dark] = other.lightness > base.lightness ? [other, base] : [base, other]
@@ -188,13 +232,13 @@ export function chatColorReason(items: StyleRuleItem[], anchors: readonly string
     const priority = Number(other.item.category !== 'shoes') + Number(other.name !== base.name) + Number(other.item.category === 'midlayer')
     if (accent) {
       const support = accent === other ? base : other
-      return { key: 'accent', priority: priority + 2, text: `${support.label} 덕분에 ${accent.label}의 선명한 색이 더 또렷하게 보여요.` }
+      return { key: 'accent', priority: priority + 2, text: `${support.label} 옆에서는 ${accent.label}의 색이 더 또렷해 보여요.` }
     }
-    if (other.item.category === 'shoes' && base.name === other.name) {
-      return { key: 'shoes', priority, text: `${base.label}부터 ${other.label}까지 색이 맞아서 위아래가 자연스럽게 이어져요.` }
+    if (other.item.category === 'shoes' && base.name === other.name && gap < 0.08) {
+      return { key: 'shoes', priority, text: `${pair}에 같은 색이 반복돼 발끝까지 자연스럽게 이어져요.` }
     }
     if (relation === 'tone-on-tone' || (base.name === other.name && gap >= 0.08)) {
-      return { key: 'tone', priority, text: `${pair}${other.final ? '은' : '는'} 같은 계열인데도 밝기가 달라서 밋밋하지 않아요.` }
+      return { key: 'tone', priority, text: `${dark.label}${dark.final ? '과' : '와'} ${light.label}${light.final ? '은' : '는'} 비슷한 색이라도 밝기가 달라 밋밋하지 않아요.` }
     }
     if (gap >= 0.2) {
       const inner = light.item.category === 'top' && dark.item.category === 'outer'
@@ -205,12 +249,12 @@ export function chatColorReason(items: StyleRuleItem[], anchors: readonly string
       return {
         key: inner ? 'inner' : 'contrast', priority: priority + 1,
         text: inner
-          ? `${dark.label} 안에 밝은 ${object} 입으면 얼굴 쪽으로 시선이 가요.`
-          : `${dark.label}에 ${object} 곁들이면 전체가 덜 무거워 보여요.`,
+          ? `${dark.label} 안에 밝은 ${object} 입으면 목선 주변이 환해 보여요.`
+          : `${dark.label}${dark.final ? '과' : '와'} 대비돼서 ${light.label}${light.final ? '이' : '가'} 더 밝아 보여요.`,
       }
     }
     if (base.name === other.name) {
-      return { key: 'same', priority, text: `${pair}${other.final ? '은' : '는'} 색이 비슷해서 한 벌처럼 이어져 보여요.` }
+      return { key: 'same', priority, text: `${pair}${other.final ? '은' : '는'} 색이 비슷해 경계가 부드럽게 이어져요.` }
     }
     if (gap < 0.14) {
       return { key: 'soft', priority, text: `${pair}${other.final ? '은' : '는'} 밝기가 비슷해서 어느 한쪽도 튀지 않아요.` }
@@ -224,43 +268,15 @@ export function chatColorReason(items: StyleRuleItem[], anchors: readonly string
   return choice.text
 }
 
-/** 요약에서 이미 설명한 두 옷은 건너뛰고 다른 조합에서 확인되는 효과를 한 가지 고른다. */
-export function chatCombinationPoint(items: StyleRuleItem[], summary: string) {
-  const outer = items.find(item => item.category === 'outer')
-  const bottom = items.find(item => item.category === 'bottom')
-  const shoes = items.find(item => item.category === 'shoes')
-  const inner = middleLayer(items) ?? items.find(item => item.category === 'top')
-  const mentioned = (item: StyleRuleItem) => Boolean(item.subcategory && summary.includes(item.subcategory.replace('자켓', '재킷')))
-
-  if (outer && bottom && !(mentioned(outer) && mentioned(bottom))) {
-    if (outer.subcategory === '패딩' && bottom.subcategory === '슬랙스') {
-      return '패딩을 입어도 슬랙스 덕에 꽤 단정해 보여요.'
-    }
-    const style = chatStyle([outer, bottom])
-    if (style && !summary.includes(style.reason)) return style.reason
-  }
-  if (bottom && shoes && !(mentioned(bottom) && mentioned(shoes))) {
-    const style = chatStyle([bottom, shoes])
-    if (style && !summary.includes(style.reason)) return style.reason
-  }
-  // 요약과 다른 두 벌의 색을 모두 비교할 수 있을 때만 배색을 덧붙인다.
-  for (const [first, second] of [[bottom, shoes], [outer, inner], [outer, bottom]]) {
-    if (!first || !second || (mentioned(first) && mentioned(second))) continue
-    const left = coloredGarment(first)
-    const right = coloredGarment(second)
-    if (!left || !right || (summary.includes(left.label) && summary.includes(right.label))) continue
-    if (first === bottom && second === shoes && /팬츠|바지|데님|슬랙스/.test(first.subcategory ?? '') &&
-      Math.abs(left.lightness - right.lightness) < 0.12) {
-      return `${left.label}${left.final ? '과' : '와'} ${right.label}의 밝기가 비슷해 바짓단부터 발끝까지 색이 자연스럽게 이어져요.`
-    }
-    const point = chatColorReason([first, second])
-    if (point && !summary.includes(point)) return point
-  }
-}
-
 /** 소매나 밑단을 다루는 조언과 옷을 고른 근거를 구분한다. */
 export function isWearingAdvice(tip: string) {
   return /보세요|주세요|하세요|봐요|두세요|입으세요|앞자락|(?:소매|밑단|바짓단|목선).{0,14}(?:접|걷|넣|맞추|정리|꺼내|보이|드러)|(?:앞|겉옷|코트|재킷)을?\s*(?:열|잠|여미)/.test(tip)
+}
+
+/** 옷 이름을 나열한 뒤 칭찬만 붙인 문장은 설명 근거로 쓰지 않는다. */
+export function isVaguePair(text: string) {
+  return /(?:잘\s*어울려요|잘\s*맞아요|좋은\s*조합이에요|조화로워요|멋스러워요|예뻐요)[.!]?$/.test(text.trim()) &&
+    !/덕에|덕분에|해서|라서|니까|어도|아도|반면|지만|면서|대비/.test(text)
 }
 
 /** 새 조합에서는 스타일의 이유와 배색 효과를 묶고, 직접 물어본 착용법은 그대로 답한다. */
@@ -272,8 +288,7 @@ export function chatExplanation(
   const question = /어때|어떻|어울릴까|보여[?？]?$|괜찮|어울려[?？]?$|왜|입는\s*법|연출법|소매|밑단|넣어|넣지|그대로/.test(message)
   const wantsReason = /왜|이유|근거|배색|컬러|색|추천|만들|골라|짜줘/.test(message)
   if (tip && question && (!wantsReason || /넣지|지 마|소매|밑단|연출법/.test(message))) return { summary: tip }
-  const weak = !tip || advice || /단정한 인상을 줘요|매치했어요|조합이에요|어우러져요|조합해.{0,20}골랐어요/.test(tip)
-  const occasion = request?.occasion
+  const weak = !tip || advice || isVaguePair(tip) || /단정한 인상을 줘요|매치했어요|조합이에요|어우러져요|조합해.{0,20}골랐어요/.test(tip)
   // 편안함을 요청했는데 격식만 설명한 경우에는 관찰된 핏 등 구체적인 선택 근거를 우선한다.
   const missingComfort = request?.comfortPreferred && !/편안|편하|편한|활동|가볍|가벼|넉넉|여유\s*있/.test(tip)
   const evidence = request && (weak || missingComfort) ? chatPairReason(items, request) : undefined
@@ -281,10 +296,11 @@ export function chatExplanation(
   const palette = chatColorReason(items, anchors, used)
   const lead = why || fallback
   if (!lead && palette) {
+    const occasion = request?.occasion
     const when = occasion === 'date' ? '데이트할 땐 ' : occasion === 'work' || /출근/.test(message) ? '출근할 땐 '
       : occasion === 'weekend' ? '주말엔 ' : ''
     return { summary: when + palette, palette }
   }
   if (lead && palette) return { summary: lead + (/[.?]$/.test(lead) ? ' ' : '. ') + palette, palette }
-  return { summary: lead || palette || fallback, palette }
+  return { summary: lead, palette }
 }

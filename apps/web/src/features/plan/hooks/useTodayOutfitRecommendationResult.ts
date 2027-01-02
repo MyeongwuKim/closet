@@ -31,7 +31,7 @@ import { formatDateOnly, getCurrentWeekStart } from '../data/weeklyPlan'
 import { usePlanStore } from '../stores/usePlanStore'
 import type { ColorScheme } from '../data/colorSchemes'
 import { useThermalRecommendationContextQuery } from '../api/thermalRecommendationQueries'
-import { recommendationDayLabels, type RecommendationMode } from '../components/today-outfit-recommendation/recommendationFlow'
+import { recommendationDayLabel, type RecommendationMode } from '../components/today-outfit-recommendation/recommendationFlow'
 import type { ConversationChoice } from '../utils/conversationOutfit'
 import { getThermalRecommendationMean } from '../utils/thermalRecommendationContext'
 import { MAX_SEEN_RECOMMENDATIONS } from '../utils/todayRecommendationHistory'
@@ -221,7 +221,7 @@ export function useTodayOutfitRecommendationResult({
   )
   const recommendation = isBaseItemMissing || !queriedRecommendation
     ? undefined
-    : mode === 'tomorrow' && formatRecommendationHeadline(queriedRecommendation.headline) === '오늘은 이 조합으로 입어보세요'
+    : mode !== 'today' && formatRecommendationHeadline(queriedRecommendation.headline) === '오늘은 이 조합으로 입어보세요'
       ? { ...queriedRecommendation, headline: '이 조합으로 입어보세요' }
       : queriedRecommendation
   const errorMessage =
@@ -280,7 +280,7 @@ export function useTodayOutfitRecommendationResult({
       const savedEntry = nextEntries.find((entry) => entry.date === date)
       if (!savedEntry?.outfitId) throw new Error('저장한 날짜의 코디를 찾지 못했어요.')
       hydrateEntries(nextEntries)
-      const dayLabel = recommendationDayLabels[mode]
+      const dayLabel = recommendationDayLabel(mode, date)
       return {
         previewImageAssetId: savedEntry.previewImageAssetId,
         successMessage: hasScheduledOutfit

@@ -13,6 +13,7 @@ import { LookbookPageHeader } from '../../features/lookbook/components/LookbookP
 import { ClosetFilterSelection } from '../../features/closet/components/ClosetFilterSelection'
 import { ClosetCategoryFilter } from '../../features/closet/components/ClosetCategoryFilter'
 import { readWardrobeFilterSelection } from '../../features/closet/utils/wardrobeFilters'
+import { MobileOutfitRecommendation } from '../../features/plan/components/OutfitRecommendationActions'
 import { PlanPeriodSkeleton } from '../../features/plan/components/PlanPeriodSkeleton'
 import { PlanWeekBoardHeader } from '../../features/plan/components/PlanWeekBoardHeader'
 import '../../features/settings/components/SettingsDrawerList.css'
@@ -33,6 +34,7 @@ export function PlanRouteSkeleton() {
       className={`plan-page mx-auto w-full max-w-3xl ${viewMode === 'today' ? 'plan-today-page' : 'plan-overview-page'}`}
       aria-busy="true"
     >
+      <MobileOutfitRecommendation disabledReason="플래너를 불러오고 있어요." />
       <div className="planner-toolbar">
         <CollectionHeading title="플래너"
           titleAccessory={<span className="block h-11 w-14 motion-safe:animate-pulse rounded-full bg-line/40" aria-hidden="true" />} />
@@ -87,6 +89,7 @@ function CatalogRouteSkeleton({ variant }: { variant: 'wardrobe' | 'outfit' }) {
     <section className={isWardrobe ? 'closet-page' : 'lookbook-page'} aria-busy="true">
       {isWardrobe ? (
         <>
+          <MobileOutfitRecommendation disabledReason="옷장을 불러오고 있어요." />
           <div className="contents" inert><SeasonFilter presentation="closet" className="mt-1" value={activeSeason} onChange={ignoreChange} /></div>
           <div className="closet-catalog">
             <div className="closet-filter-row mt-2 flex min-h-10 items-center gap-2" aria-hidden="true">

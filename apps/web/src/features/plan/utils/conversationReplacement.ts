@@ -69,7 +69,7 @@ export function parseConversationReplacement(
   if (request.pinned.some(id => id === targetItemId || !current.has(id))) {
     return { kind: 'notice', note: '고정한 옷을 유지할 수 없어요. 고정을 풀고 다시 요청해 주세요.' }
   }
-  if (request.directItemId === targetItemId) return { kind: 'notice', note: '직접 선택한 옷이에요. 다른 옷을 입으려면 새 요청을 시작해 주세요.' }
+  if (request.directItemIds?.includes(targetItemId)) return { kind: 'notice', note: '직접 선택한 옷이에요. 다른 옷을 입으려면 새 요청을 시작해 주세요.' }
 
   // ‘바지를 슬랙스로’의 마지막 종류와 ‘이너만 흰색으로’의 별도 색 조건을 같은 후보에 적용한다.
   const garment = garments.findLast(group => group.category === category)

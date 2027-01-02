@@ -166,7 +166,8 @@ test('옷을 지정하지 않아도 대화 안에서 검정색과 남성적인 �
   try {
     await expect(sheet.getByText(text)).toBeVisible()
     await expect(input).toBeDisabled()
-    expect((await input.boundingBox())!.y).toBeCloseTo(inputY, 0)
+    // 전송 직후 입력창이 대기 화면으로 교체되므로 새 요소의 위치를 확인한다.
+    await expect.poll(async () => (await input.boundingBox())?.y).toBeCloseTo(inputY, 0)
     await page.screenshot({ path: testInfo.outputPath('pending.png') })
   } finally {
     release()
@@ -444,4 +445,52 @@ test('이 코디에 요청 추가는 데이트 목적을 유지하고 새 요청
   expect(requests[3].continueConversation).toBeUndefined()
   expect(requests[4]).toMatchObject({ occasion: 'casual', comfortPreferred: true, conversation: messages.slice(3) })
   await expect(sheet.getByText(messages[0], { exact: true })).toHaveCount(0)
+})
+
+test('스트리드 한 단어도 스트릿으로 확인하고 원문과 분위기를 함께 보낸다', async ({ page, mockApi }, testInfo) => {
+  const lead = '후드에 카고 팬츠를 입으면 운동복 느낌은 덜하고 스트릿 룩에 더 가까워져요.'
+  const palette = '블랙 패딩이 차분해서 레드 비니 하나로도 포인트가 돼요.'
+  const seasons = ['spring', 'summer', 'autumn', 'winter']
+  mockApi.wardrobeItems = [
+    ...['후드', '카고 팬츠', '패딩', '스니커즈', '비니'].map((name, i) => createWardrobeItem({
+      id: 'street-' + i, name, subcategory: name, seasons,
+      category: ['top', 'bottom', 'outer', 'shoes', 'accessory'][i],
+      colorHex: i === 4 ? '#df2b34' : '#242424', colorName: i === 4 ? '레드' : '블랙',
+    })),
+    createWardrobeItem({ id: 'tee', name: '맨투맨', seasons }),
+  ]
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#/plan')
+  await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+  const input = sheet.getByRole('textbox', { name: '코디 요청' })
+  await input.fill('스트리드')
+  await input.press('Enter')
+  await expect(sheet.getByRole('heading', { name: /오늘 · 스트릿 ·/ })).toBeVisible()
+  await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('street.png') })
+  await page.route('**/graphql', async route => {
+    const { query, variables } = route.request().postDataJSON()
+    if (!query.includes('query TodayOutfitRecommendation')) return route.fallback()
+    const { date, season } = variables.input
+    const look = {
+      date, season, ready: true, combinationCount: 2, headline: '후드 코디', summary: lead + ' ' + palette,
+      items: mockApi.wardrobeItems.slice(0, 5), reasons: [], profileSummary: [], style: null,
+      source: 'ai', model: 'fixture', colorSchemeApplied: true,
+    }
+    await route.fulfill({ json: { data: { todayOutfitRecommendation: { ...look, alternatives: [{
+      ...look, headline: '맨투맨 코디', items: [mockApi.wardrobeItems[5], ...look.items.slice(1)],
+      summary: '맨투맨에 카고 팬츠를 입으면 한결 가벼워 보여요.',
+    }] } } } })
+  })
+  const sent = page.waitForRequest(req => req.url().endsWith('/graphql') &&
+    req.postDataJSON()?.query?.includes('query TodayOutfitRecommendation'))
+  await sheet.getByRole('button', { name: '추천받기', exact: true }).click()
+  expect((await sent).postDataJSON().variables.input).toMatchObject({ mood: 'street', conversation: ['스트리드'] })
+  await expect(sheet.getByRole('heading', { name: '후드 코디' })).toBeVisible()
+  await expect(sheet.getByText(lead, { exact: true })).toBeVisible()
+  await sheet.getByRole('button', { name: '설명 전체 보기' }).click()
+  const details = page.getByRole('dialog', { name: '이 조합을 추천한 이유' })
+  await expect(details.getByRole('listitem')).toHaveCount(1)
+  await expect(details.getByRole('listitem').getByText(palette, { exact: true })).toBeVisible()
+  await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('street-reason.png') })
 })

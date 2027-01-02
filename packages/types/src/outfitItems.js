@@ -25,3 +25,28 @@ export function isBagItem(item) {
   if (bagPattern.test(subcategory)) return true
   return genericSubcategories.has(subcategory) && bagPattern.test(item.name.normalize('NFKC'))
 }
+
+/**
+ * 추천과 룩북에서 같은 착용 위치를 사용한다. 구체적인 분류가 있으면 상품명의 다른 소품명은 무시한다.
+ * @param {import('./outfitItems.js').WardrobeItemKindInput} item
+ * @returns {import('./outfitItems.js').AccessoryRole | undefined}
+ */
+export function getAccessoryRole(item) {
+  if (item.category !== 'accessory' && item.category !== 'other') return
+  if (isBagItem(item)) return 'bag'
+  const subcategory = (item.subcategory ?? '').normalize('NFKC').trim().toLocaleLowerCase()
+  const text = genericSubcategories.has(subcategory) ? item.name.normalize('NFKC') : subcategory
+  if (/안경|선글라스|썬글라스|고글|\b(?:glasses|eyeglasses|sunglasses|eyewear|goggles)\b/iu.test(text)) return 'eyewear'
+  if (/모자|비니|볼\s*캡|야구캡|캡모자|^캡$|베이스볼\s*캡|버킷\s*햇|베레모|스냅백|페도라|헤어밴드|귀마개|\b(?:hat|cap|beanie|beret|fedora|headband|earmuffs)\b/iu.test(text)) return 'head'
+  if (/목도리|머플러|스카프|넥워머|\b(?:scarf|muffler|neckwarmer)\b/iu.test(text)) return 'neck'
+  return item.category === 'accessory' ? 'other' : undefined
+}
+
+/**
+ * 목 아래만 보여 주는 룩북에서 옷장 사진으로 따로 표시할 소품을 판별한다.
+ * @param {import('./outfitItems.js').WardrobeItemKindInput} item
+ */
+export function isLookbookPhotoAccessory(item) {
+  const role = getAccessoryRole(item)
+  return role === 'head' || role === 'eyewear'
+}

@@ -32,7 +32,7 @@ import { RecommendationHistoryDialog } from './RecommendationHistoryDialog'
 import { useRecommendationPlannerOffer } from '../../hooks/useRecommendationPlannerOffer'
 import { RecommendationLookbookSave } from './RecommendationLookbookSave'
 import { WeatherSnapshotSummary } from '../../../weather/components/WeatherSnapshotSummary'
-import { recommendationDayLabels, type RecommendationMode } from './recommendationFlow'
+import { recommendationDayLabel, type RecommendationMode } from './recommendationFlow'
 
 interface TodayOutfitRecommendationResultProps {
   conversation?: ConversationTurn
@@ -127,7 +127,7 @@ export function TodayOutfitRecommendationResult({
 }: TodayOutfitRecommendationResultProps) {
   const { approval, confirm, accepted } = useConversationApproval()
   const replay = conversation?.selection?.choices
-  const dayLabel = recommendationDayLabels[mode]
+  const dayLabel = recommendationDayLabel(mode, date)
   const closetItems = useClosetStore((state) => state.items)
   const [activeOverlay, setActiveOverlay] = useState<
     'explanation' | 'detail-result' | 'detail-explanation' | 'previous-history' | 'current-history' | { slotId: OutfitSlot['id'] } | null

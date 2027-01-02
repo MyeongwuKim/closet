@@ -67,10 +67,15 @@ export function PlanWeatherBadge({ weather, forecastLabel, historyDate }: PlanWe
       <button ref={triggerRef} type="button" onClick={toggleDetails}
         className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-[11px] font-medium text-muted"
         aria-label={`${forecastLabel ?? '오늘'} ${weather.temperatureC}도, ${weather.summary}, 날씨 자세히 보기`}
+        aria-description={forecastLabel ? `최저 ${weather.minTemperatureC}도, 최고 ${weather.maxTemperatureC}도` : undefined}
         aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={isOpen ? popupId : undefined}>
         <WeatherMotionIcon weatherCode={weather.weatherCode} size={16} animateOnChange />
-        <span>{forecastLabel ?? '오늘'}</span>
-        <strong className="text-xs text-ink tabular-nums">{weather.temperatureC}°</strong>
+        {forecastLabel ? <>
+          <span className="max-[360px]:hidden">{forecastLabel}</span>
+          <span className="min-[361px]:hidden">{forecastLabel === '내일 예보' ? '내일' : '예보'}</span>
+        </> : <span>오늘</span>}
+        <strong className={`text-xs text-ink tabular-nums ${forecastLabel ? 'hidden md:inline' : ''}`}>{weather.temperatureC}°</strong>
+        {forecastLabel && <strong className="text-xs text-ink tabular-nums md:hidden">{weather.minTemperatureC}°–{weather.maxTemperatureC}°</strong>}
         <ChevronDown aria-hidden="true" size={13} className={`motion-safe:transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
       {position && createPortal(

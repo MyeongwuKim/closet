@@ -1,6 +1,6 @@
 import { ServiceError } from '../../graphql/errors.js'
 import { aiInputKey } from '../../lib/ai/ai-execution.js'
-import { frontOpeningStyle } from './outfit-chat-style.js'
+import { frontOpeningStyle, isVaguePair, isWearingAdvice } from './outfit-chat-style.js'
 import { getObservedRecommendationAttributes, hasGroundedFitDescription } from './recommendation-evidence.js'
 import { isRecommendationText } from './recommendation-text.js'
 import type { StyleRuleItem } from './outfit-style-rules.js'
@@ -24,7 +24,7 @@ export function readOutfitConversation<T extends StyleRuleItem & { updatedAt: Da
   }
   const messages = conversation.map(line => line.trim())
   previous.sort((a, b) => a.id.localeCompare(b.id))
-  const key = aiInputKey({ version: 12, messages, ...(continueConversation && { continueConversation }), previous: previous.map(({ id, updatedAt }) => [id, updatedAt]) })
+  const key = aiInputKey({ version: 14, messages, ...(continueConversation && { continueConversation }), previous: previous.map(({ id, updatedAt }) => [id, updatedAt]) })
   return { messages, previous, key, continueConversation }
 }
 
@@ -41,6 +41,9 @@ const tipInstructions = [
   'tip은 이 조합을 추천한 이유를 말하는 짧은 한 문장입니다. 옆에서 함께 옷을 고르듯 편한 존댓말을 쓰세요. 사용자가 말한 상황에 맞춰 두 옷을 같이 입으면 어떻게 보이는지 바로 말하세요.',
   '예시 말투는 다음과 같습니다. 코트에 데님을 입으면 데이트할 때 너무 차려입은 티가 안 나요. 출근할 때 스니커즈를 신어도 슬랙스 덕에 단정해 보여요. 예시의 옷이나 표현을 그대로 반복하지 말고 실제 고른 두 옷의 세부종류만 언급하세요.',
   '코디마다 다른 점을 짚고 첫마디와 문장 구조도 바꾸세요. 골랐어요, 매치했어요 같은 선택 과정이나 분위기를 살렸어요, 격식을 더했어요 같은 추상적인 표현은 피하세요. 상품 나열, 막연한 칭찬, 사용자가 말하지 않은 일정과 발화 인용은 빼세요. 소매를 걷거나 앞자락을 넣는 등 입는 방법은 사용자가 직접 물었을 때만 답하세요. 기존 코디의 배색을 물으면 그 배색을 택한 스타일 의도를 설명하세요. 색의 이름과 관계는 서버가 붙입니다.',
+  '두 옷의 이름만 바꿔도 성립하는 문장은 피하세요. 예를 들어 후드와 슬랙스가 잘 어울려요 대신 슬랙스가 단정해서 후드를 입어도 운동복처럼 보이지 않아요처럼 각 옷이 주는 인상을 연결하세요. 같은 효과를 다른 말로 되풀이하거나 착용자에게 시선이 간다고 설명하지 마세요.',
+  'point는 이 코디의 조합 포인트입니다. tip에서 다룬 두 옷과 다른 짝을 골라 실제로 함께 입었을 때 달라지는 점을 편한 존댓말 한 문장으로 쓰세요. 같은 옷 하나는 다시 써도 돼요. 각 칸의 itemNumbers에 포함된 옷 두 벌의 세부종류를 정확히 쓰고, 없으면 종류를 쓰세요.',
+  '예를 들어 tip이 코트와 데님 이야기라면 point는 “셔츠가 단정해서 스니커즈를 신어도 너무 가벼워 보이지 않아요.”처럼 쓰세요. 다른 코디나 tip과 표현만 바꿔 반복하지 마세요. 날씨 안내, 착용 지시, 상품명, 색과 소재, 신체 효과, 가정한 일정은 빼세요. 별도 근거가 없거나 착용법에만 답할 때는 null입니다. 한글, 공백, 쉼표, 마침표로 64자 이내로 쓰세요.',
   '옷은 세부종류에 실제로 적힌 말로만 부르고 불분명하면 상의, 하의, 겉옷, 신발을 쓰세요. 상품명에 들어 있는 색과 소재도 생략하세요. 고르지 않은 옷과 비교하지 마세요.',
   '색, 소재, 핏, 신체 효과, 날씨에 대한 사실은 서버가 확인할 수 있는 내용만 별도로 설명하니 tip에는 쓰지 마세요. 없는 옷이나 장식도 추가하지 마세요. 한글과 공백, 쉼표, 마침표, 물음표만 쓰고 90자 안에서 요체로 마무리하세요.',
 ]
@@ -66,6 +69,7 @@ export const outfitConversationInstructions = [
   '띄어쓰기와 오타를 문맥으로 읽고, 부정과 정정을 먼저 반영하세요. 깔끔한 코트룩은 댄디와 미니멀을 비교하되 다른 취향을 명시했다면 그 맥락을 따르세요.',
   'requiredNumbers의 옷 번호는 매 코디에 전부 포함하고 요청옷후보와 요청색상일치가 있으면 각각 하나 이상 포함하세요. 검정 코트는 코트 자체가 검정이어야 하며 올블랙과 다릅니다. 필수 배색과 날짜의 기온을 지키세요.',
   '상의와 하의 또는 원피스에 해당하는 옷을 고르고, 신발 후보가 있으면 한 켤레를 반드시 포함하세요. layers가 있다면 첫 번호가 상의 또는 원피스이고 나머지가 중간 옷과 겉옷인 한 줄을 그대로 사용하세요. candidates는 예시입니다. 기온과 배색에 맞춰 직접 조합하세요.',
+  '소품은 선택 사항입니다. 선택 가능한 조합 안에서 옷이나 신발의 색을 반복하거나 차분한 옷에 한 가지 색으로 포인트를 줄 때 우선하세요. 소품을 따로 요청하면 그 조건을 먼저 지키세요.',
   'cleanPreferred라면 장식과 로고가 적은 디자인과 간결한 배색을 먼저 비교하세요. 목적과 취향은 선호입니다. 고정 조건과 대화의 구체적인 요청이 우선입니다.',
   '상의와 하의뿐 아니라 겉옷과 신발까지 격식과 실루엣을 비교하세요. 신발을 지정하지 않았다면 가능한 서로 다른 신발을 한 켤레씩 사용하고 상의 종류도 바꾸세요. 플리스나 조거 하의에는 스니커즈를 우선하고 구두와 부츠는 피하세요.',
   '가장 잘 맞는 조합부터 limit벌까지 비교 후보를 만드세요. 조건과 보온이 맞는 경우에만 수를 채우세요. candidates는 순위가 아닙니다.',
@@ -86,6 +90,7 @@ const categories = [
 // 생성 단계와 서버 검증에 같은 문장 형식을 적용한다.
 export const outfitTipPattern = /^[가-힣][가-힣 ,]+요[.?]?$/u
 export const outfitTipMaxLength = 90
+export const outfitPointMaxLength = 64
 
 /** 구체적인 속성과 배색 설명은 서버 근거에서만 가져온다. 모델 문장은 선택한 옷의 관계나 직접 요청한 착용법을 설명한다. */
 export function isOutfitTip(value: unknown, items: StyleRuleItem[], messages: string[]) {
@@ -120,10 +125,29 @@ export function isOutfitTip(value: unknown, items: StyleRuleItem[], messages: st
     const garment = items.find(item => item.category === role)
     if (!garment || !['relaxed', 'oversized'].includes(getObservedRecommendationAttributes(garment)?.silhouette ?? '')) return false
   }
-  const garments = tip.match(/니트|반팔|긴팔|민소매|코트|트렌치|재킷|패딩|파카|점퍼|바람막이|셔츠|블라우스|스커트|치마|바지|팬츠|슬랙스|레깅스|후드|가디건|조끼|베스트|집업|블레이저|맨투맨|스웨터|모자|구두|부츠|운동화|스니커즈|로퍼|샌들|하이힐|슬리퍼|안경|선글라스|가방|벨트|스카프|머플러|목도리|주얼리|목걸이|귀걸이|시계|넥타이|장갑|양말/g) ?? []
+  const garments = tip.match(/니트|반팔|긴팔|민소매|코트|트렌치|재킷|패딩|파카|점퍼|바람막이|셔츠|블라우스|스커트|치마|바지|팬츠|슬랙스|레깅스|후드|가디건|조끼|베스트|집업|블레이저|맨투맨|스웨터|비니|볼캡|버킷햇|모자|구두|부츠|운동화|스니커즈|로퍼|샌들|하이힐|슬리퍼|안경|선글라스|크로스백|백팩|숄더백|토트백|가방|벨트|스카프|머플러|목도리|주얼리|목걸이|귀걸이|시계|넥타이|장갑|양말/g) ?? []
   if (!mentioned.length && !garments.length && !names.some(name => name.length >= 2 && tip.includes(name))) return false
   // 색은 이름에 들어 있어도 다른 옷에 잘못 붙을 수 있어 서버가 조합 단위로만 설명한다.
   if (/색|블랙|화이트|네이비|레드|빨간|빨강|하얀|검은|파란|검정|흰|블루|그레이|회색|차콜|크림|베이지|브라운|갈색|옐로|노란|올리브|그린|핑크|보라색|아이보리/.test(value)) return false
   const details = value.match(/가죽|데님|린넨|코듀로이|캐시미어|오버핏|와이드|슬림|단추|지퍼|주머니/g) ?? []
   return [...garments, ...details].every(word => names.some(name => name.includes(word)))
+}
+
+/** 추천한 옷 중 서로 다른 두 벌이 문장에 등장하고 요약에 없는 관계일 때만 조합 포인트로 쓴다. */
+export function chatCombinationPoint(items: StyleRuleItem[], summary: string, value: unknown, messages: string[]) {
+  if (!isRecommendationText(value, outfitPointMaxLength) || isWearingAdvice(value) || isVaguePair(value) ||
+      /[?？]|외출|한파|보온|챙겨|곁들|입어야|신어야|선택했|골랐|매치했|추천했|조합이에요|잘 어울려요/.test(value)) return
+  const normalize = (text: string) => text.replace(/[\s,.?!]/gu, '').replaceAll('자켓', '재킷')
+  const text = normalize(value)
+  if (normalize(summary).includes(text)) return
+  const mentions = (item: StyleRuleItem, sentence: string) => {
+    const name = normalize(item.subcategory ?? '')
+    return name ? normalize(sentence).includes(name) : categories.some(([role, word]) => item.category === role && word.test(sentence))
+  }
+  const pair = items.filter(item => mentions(item, value))
+  if (pair.length !== 2 || (pair[0].subcategory && pair[0].subcategory === pair[1].subcategory)) return
+  // 다른 부위의 옷 이름이나 분석을 근거로 끌어오지 않도록 이 두 벌만으로 확인한다.
+  if (!isOutfitTip(value, pair, messages)) return
+  const repeated = summary.split(/[.?!]/u).some(sentence => pair.every(item => mentions(item, sentence)))
+  return repeated ? undefined : value.trim()
 }

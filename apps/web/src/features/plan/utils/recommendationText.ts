@@ -13,6 +13,12 @@ export function cleanRecommendationText(value: string): string {
     .trim()
 }
 
+/** 채팅 요약의 첫 문장과 그 뒤의 설명을 나눈다. 상품명에 들어간 마침표는 유지한다. */
+export function splitRecommendationSummary(summary: string) {
+  const [lead, ...details] = summary.trim().replace(/(요[.?])\s+/gu, '$1\n').split('\n')
+  return { lead, details }
+}
+
 /** 이전 서버와 저장 기록의 기본 추천 문구를 현재 화면 문구로 바꾼다. */
 function formatRecommendationCopy(value: string, hasWeather = false): string {
   const text = cleanRecommendationText(value)

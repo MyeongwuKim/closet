@@ -11,6 +11,7 @@ const seasonIcons = { spring: Flower2, summer: Sun, autumn: Leaf, winter: Snowfl
 
 interface RecommendationSeasonStepProps {
   mode: RecommendationMode
+  hasForecast: boolean
   registeredSeasons?: readonly Season[]
   onBack: () => void
   onSelect: (choice: SeasonChoice) => void
@@ -19,11 +20,13 @@ interface RecommendationSeasonStepProps {
 /** 날짜 추천의 예보·계절 또는 기준 옷에 등록된 계절을 고른다. */
 export function RecommendationSeasonStep({
   mode,
+  hasForecast,
   registeredSeasons,
   onBack,
   onSelect,
 }: RecommendationSeasonStepProps) {
-  const weatherLabel = mode === 'tomorrow' ? '내일 예보' : '현재 날씨'
+  const showWeather = !registeredSeasons && (mode !== 'selected' || hasForecast)
+  const weatherLabel = mode === 'tomorrow' ? '내일 예보' : mode === 'selected' ? '이날 예보' : '현재 날씨'
   const options = registeredSeasons ? seasonOptions.filter(({ value }) => registeredSeasons.includes(value)) : seasonOptions
 
   return (
@@ -36,12 +39,12 @@ export function RecommendationSeasonStep({
           <RecommendationAssistantMessage>
             <p className="font-black">계절 선택</p>
             <p className="mt-0.5 text-muted">
-              {registeredSeasons ? '선택한 옷에 등록된 계절을 골라주세요.' : '날씨나 계절을 선택하세요.'}
+              {registeredSeasons ? '선택한 옷에 등록된 계절을 골라주세요.' : showWeather ? '날씨나 계절을 선택하세요.' : '입을 계절을 골라 주세요.'}
             </p>
           </RecommendationAssistantMessage>
 
           <div className="grid grid-cols-2 gap-3">
-            {!registeredSeasons && (
+            {showWeather && (
               <RecommendationQuickReply option="weather" delayMs={80} onClick={() => onSelect('current-weather')}>
                 <CloudSun size={19} aria-hidden="true" /> {weatherLabel}로 받기
               </RecommendationQuickReply>
@@ -67,7 +70,7 @@ export function RecommendationSeasonStep({
       <div className="flex shrink-0 justify-end">
         <RecommendationQuickReply secondary delayMs={330} onClick={onBack}>
           <span className="inline-flex items-center gap-1">
-            <ChevronLeft size={13} /> {registeredSeasons ? '닫기' : '뒤로가기'}
+            <ChevronLeft size={13} /> {registeredSeasons || mode === 'selected' ? '닫기' : '뒤로가기'}
           </span>
         </RecommendationQuickReply>
       </div>

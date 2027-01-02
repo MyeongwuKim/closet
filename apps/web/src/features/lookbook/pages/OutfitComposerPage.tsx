@@ -61,6 +61,7 @@ import {
   getOutfitPreviewCompositionKey,
   readCachedOutfitPreview,
 } from '../utils/outfitPreviewCache'
+import { getPreviewItemsById } from '../utils/savedOutfitItems'
 import {
   applyOutfitLayerSlot, getOutfitLayerSlot,
 } from '../utils/outfitSelection'
@@ -117,6 +118,10 @@ export function OutfitComposerPage() {
   const routeItemIds = useMemo(
     () => routeItemIdsValue.split(',').filter(Boolean),
     [routeItemIdsValue],
+  )
+  const notificationItems = useMemo(
+    () => shouldRestorePreview || shouldRestorePreviewFailure ? getPreviewItemsById(routeItemIds, items) : undefined,
+    [shouldRestorePreview, shouldRestorePreviewFailure, routeItemIds, items],
   )
   const initialItems = useMemo(
     () =>
@@ -244,11 +249,8 @@ export function OutfitComposerPage() {
     const routeKey = `${previewRouteState}:${previewAssetId ?? ''}:${routeItemIdsValue}:${searchParams.get('baseLayers')}:${searchParams.get('outerItems')}:${searchParams.get('midlayerItems')}`
     if (hydratedNotificationRouteRef.current === routeKey) return
 
-    const resolvedItems = routeItemIds.flatMap((itemId) => {
-      const item = items.find((candidate) => candidate.id === itemId)
-      return item ? [item] : []
-    })
-    if (resolvedItems.length !== routeItemIds.length) return
+    const resolvedItems = notificationItems
+    if (!resolvedItems || resolvedItems.length !== routeItemIds.length) return
 
     previewRequestVersionRef.current += 1
     dispatch({
@@ -268,6 +270,7 @@ export function OutfitComposerPage() {
     return () => window.clearTimeout(syncDetailsTimer)
   }, [
     items,
+    notificationItems,
     outfits.length,
     previewAssetId,
     previewRouteState,
@@ -786,6 +789,7 @@ export function OutfitComposerPage() {
           </footer>
         )}
         {!plannerSave.showCopyPrompt && <OutfitPreviewDialog
+          notificationItems={notificationItems}
           isReadOnly={!planDate && Boolean(duplicateOutfit)}
           primaryLabel={planDate ? plannerAddLabel : undefined}
           isPrimaryPending={plannerSave.isSaving}
@@ -801,6 +805,7 @@ export function OutfitComposerPage() {
           savedLookbookImageUrl &&
           duplicateOutfit && (
           <SavedOutfitPreviewDialog
+            items={selectedItems}
             imageUrl={savedLookbookImageUrl}
             outfitName={duplicateOutfit.name}
             onClose={() => setIsSavedLookbookOpen(false)}

@@ -29,7 +29,7 @@ import { PlannerWearReview } from '../components/PlannerWearReview'
 import { PlanDateWearHistoryAction } from '../components/PlanDateWearHistoryAction'
 import { PlanViewToggle } from '../components/PlanViewToggle'
 import { PlanWeekBoardHeader } from '../components/PlanWeekBoardHeader'
-import { OutfitRecommendationActions } from '../components/OutfitRecommendationActions'
+import { MobileOutfitRecommendation, OutfitRecommendationActions } from '../components/OutfitRecommendationActions'
 import type { PlanViewMode } from '../components/PlanViewToggle'
 import { PlannerOutfitPicker } from '../components/PlannerOutfitPicker'
 import {
@@ -406,6 +406,15 @@ export function PlanPage() {
       className={`plan-page mx-auto w-full max-w-3xl ${viewMode === 'today' ? 'plan-today-page' : 'plan-overview-page'}`}
       {...periodSwipeHandlers}
     >
+      <MobileOutfitRecommendation
+        key={`recommend-${viewMode === 'today' ? selectedDate : today}`}
+        selectedDate={viewMode === 'today' ? selectedDate : today}
+        decisionForecast={forecast.isEnabled ? forecast.weather : null}
+        isChange={viewMode === 'today' && hasSelectedOutfit}
+        disabledReason={viewMode !== 'today' ? undefined
+          : dayStatus !== 'ready' ? '일정을 확인한 뒤 추천받을 수 있어요.'
+          : selectedDayEntry.wornAt ? '이미 착용한 코디예요.' : undefined}
+      />
       <div className="planner-toolbar">
         <PlanPageHeader
           weatherDate={weatherDate}
@@ -443,7 +452,7 @@ export function PlanPage() {
             recommendationAction={(selectedDate === today || isTomorrow) && (
               <OutfitRecommendationActions placement="decision" showHistory={false} showRecommendation={dayStatus === 'ready' && !selectedDayEntry.wornAt} isChange={hasSelectedOutfit}
                 decisionForecast={forecast.isEnabled ? forecast.weather : null}
-                tomorrowDate={isTomorrow ? selectedDate : undefined} initialWeather={isTomorrow && forecast.isEnabled ? forecast.weather ?? undefined : undefined} />
+                selectedDate={selectedDate} />
             )}
           />
         ) : viewMode === 'week' && plannerWeekQuery.isPending ? (

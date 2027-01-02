@@ -9,6 +9,7 @@ import {
 import { seasonLabels } from '../../../../constants/seasons'
 import { getColorSchemeLabel, type ColorScheme } from '../../data/colorSchemes'
 import { ClosetItemVisual } from '../../../closet/components/ClosetItemVisual'
+import { splitRecommendationSummary } from '../../utils/recommendationText'
 import { formatRecommendationHeadline } from '../../utils/todayOutfitRecommendation'
 
 interface RecommendationExplanationDialogProps {
@@ -21,7 +22,7 @@ interface RecommendationExplanationDialogProps {
   /** false이면 요청한 색감 대신 기본 조합으로 추천한 이유를 알린다. */
   colorSchemeApplied?: boolean
   items: WardrobeItem[]
-  dayLabel?: '오늘' | '내일'
+  dayLabel?: string
   closeLabel?: string
   backLabel?: string
   onClose: () => void
@@ -48,7 +49,8 @@ export function RecommendationExplanationDialog({
     colorScheme !== 'auto' && !colorSchemeApplied
   // 개인 체감은 추천 기준으로 별도 표시하고 배색 대체 사유는 아래 안내에서 한 번만 보여 준다.
   const thermal = reasons.find(reason => reason.startsWith('비슷한 평균 기온에서 남긴 체감 기록을 참고해'))
-  const points = reasons.filter(reason => reason !== thermal && !summary.includes(reason) &&
+  const { lead, details } = splitRecommendationSummary(summary)
+  const points = [...new Set([...details, ...reasons])].filter(reason => reason !== thermal && !lead.includes(reason) &&
     reason !== '선택한 색감 조건을 충족하지 못해 기본 조합을 골랐어요.')
   const recommendationLabel = style
     ? getOutfitStyleLabel(style)
@@ -134,7 +136,7 @@ export function RecommendationExplanationDialog({
           <h3 className="mt-3 break-keep text-lg leading-7 font-semibold tracking-[-0.025em] wrap-anywhere">
             {formatRecommendationHeadline(headline)}
           </h3>
-          <p className="mt-1.5 break-keep text-sm leading-6 text-muted wrap-anywhere">{summary}</p>
+          <p className="mt-1.5 break-keep text-sm leading-6 text-muted wrap-anywhere">{lead}</p>
           {isColorSchemeFallback && (
             <div
               className="mt-3 rounded-xl border border-accent/20 bg-accent/5 px-3 py-2.5 text-xs leading-5 text-ink"
@@ -174,8 +176,8 @@ export function RecommendationExplanationDialog({
             onClick={onOpenDetails}
             className="flex w-full items-center gap-3 rounded-2xl bg-ink p-2.5 text-left text-white transition hover:bg-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
           >
-            <span className="grid size-12 shrink-0 grid-cols-2 grid-rows-2 gap-0.5 rounded-xl bg-white/12 p-1">
-              {items.slice(0, 4).map((item) => (
+            <span className={`grid h-12 shrink-0 grid-rows-2 gap-0.5 rounded-xl bg-white/12 p-1 ${items.length > 4 ? 'w-16 grid-cols-3' : 'w-12 grid-cols-2'}`}>
+              {items.map((item) => (
                 <span
                   className="flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded bg-white/90"
                   key={item.id}

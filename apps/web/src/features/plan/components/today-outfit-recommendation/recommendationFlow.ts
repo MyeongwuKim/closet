@@ -2,9 +2,13 @@ import type { Season } from '@closet/types'
 
 export type RecommendationStep = 'intro' | 'request' | 'season' | 'result'
 export type SeasonChoice = 'current-weather' | Season
-export type RecommendationMode = 'today' | 'tomorrow'
+export type RecommendationMode = 'today' | 'tomorrow' | 'selected'
 
-export const recommendationDayLabels = { today: '오늘', tomorrow: '내일' } as const
+export function recommendationDayLabel(mode: RecommendationMode, date: string) {
+  if (mode === 'today') return '오늘'
+  if (mode === 'tomorrow') return '내일'
+  return `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일`
+}
 
 export function getSeasonForDate(date: string): Season {
   const month = Number(date.slice(5, 7))

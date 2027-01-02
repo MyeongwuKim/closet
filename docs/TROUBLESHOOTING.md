@@ -16,10 +16,12 @@
 | 옷 등록 | [사진 분석 도중 서버가 종료됨](#cloud-run-memory) | Cloud Run 메모리 기록·로컬 측정 |
 | 옷 등록 | [사진을 한 번 자르면 손잡이가 사라짐](#crop-handles) | Playwright 터치·마우스, 좌표 단위 검사 |
 | 옷장·코디북 | [목록의 첫 사진이 늦게 표시됨](#catalog-images) | 로컬 HTTPS 재생·Chromium |
+| AI 추천 | [코디를 전환할 때 카드가 들썩임](#chat-choice-motion) | 모의 GraphQL·Chromium |
 | AI 추천 | [교체 취소 후 저장 대상이나 되돌리기 상태가 달라짐](#chat-replacement-state) | 개발 중 모의 GraphQL·Chromium |
 | AI 추천 | [체감 8°C에 중간 옷을 과하게 추천함](#outfit-warmth) | 개발 계정·당시 실제 AI 호출 |
 | AI 추천 | [정상 응답을 모델 전환 검사에서 실패로 판정](#model-contract) | 모의 검사·당시 실제 AI 호출 |
 | AI 룩북 | [생성과 저장 중 어디서 지연됐는지 알 수 없음](#preview-duration) | 구간별 측정·출력 설정별 1회 비교 |
+| AI 룩북 | [완료 알림에 변경 후 코디의 소품이 섞임](#preview-accessory-ids) | 개발 중 모의 GraphQL·Chromium |
 | 공유 사진 | [iPhone 공유 메뉴에 앱이 보이지 않음](#share-menu) | 확장 설정·모의 응답·Swift 타입 검사 |
 | 공유 사진 | [자르기를 닫은 뒤 본문 스크롤이 잠길 위험](#crop-scroll) | 모의 브리지·GraphQL |
 | 공유 사진 | [수집함에서 옷장으로 복귀하지 못함](#inbox-navigation) | Playwright·모의 브리지 |
@@ -885,3 +887,64 @@ Playwright로 설정의 사용권 안내창을 한 번 열었을 때 1440px 화�
 - [교체 확정과 취소](../apps/web/src/features/plan/components/today-outfit-recommendation/ConversationResult.tsx)
 - [코디별 조건](../apps/web/src/features/plan/utils/conversationOutfit.ts)
 - [교체 회귀 검사](../tests/conversation-replacements.spec.ts)
+
+<a name="chat-choice-motion"></a>
+
+## 코디를 전환할 때 카드가 들썩임
+
+### 문제
+
+코디 1~3을 누를 때마다 화면이 들썩인다는 제보를 받고, 길이가 다른 설명을 넣은 모의 추천으로 재현했다.
+
+### 원인
+
+선택 번호를 React 키로 사용해 번호가 바뀔 때마다 카드가 새로 생성됐다. 그때마다 아래에서 올라오는 진입 애니메이션도 다시 시작됐다. 모션을 꺼도 요약이 한 줄 늘어나면 설명 버튼이 아래로 밀렸다.
+
+### 해결
+
+같은 추천 안에서는 카드 요소를 유지하고 선택한 옷과 문구만 교체했다. 여러 코디를 비교할 때는 제목 한 줄과 요약 두 줄의 공간을 확보하고, 나머지 설명은 상세에서 읽도록 했다.
+
+### 개선 결과
+
+수정 전 390px 화면에서 전환 직후 사진 영역이 약 12px, 1440px에서 설명 버튼이 약 22px 움직였다. 수정 후 같은 시나리오에서 탭, 사진, 설명 버튼의 세로 위치가 유지됐다.
+
+### 검증
+
+모의 GraphQL과 Chromium에서 320·390·1440px 화면으로 코디 1→3→2를 전환했다. 390px에서는 애니메이션을 켜고 카드가 다시 움직이지 않는지 확인했다. 실기기와 유료 AI는 사용하지 않았다.
+
+### 관련 코드
+
+- [추천 결과 카드](../apps/web/src/features/plan/components/today-outfit-recommendation/ConversationResult.tsx)
+- [전환 위치 회귀 검사](../tests/conversation-replacements.spec.ts)
+
+<a name="preview-accessory-ids"></a>
+
+## 완료 알림에 변경 후 코디의 소품이 섞임
+
+### 문제
+
+목 아래로만 보이는 AI 룩북에서 모자와 안경을 옷장 사진으로 따로 보여 주는 기능을 개발하면서 재현한 문제다. 비니를 넣고 룩북을 생성한 뒤 코디를 볼캡으로 바꾼 상황에서 이전 완료 알림을 열면 비니 대신 볼캡이 표시됐다.
+
+### 원인
+
+완료 알림의 이미지 ID로 당시 결과를 조회했지만 소품은 현재 편집 중인 코디에서 가져왔다. 생성 당시의 아이템 ID 목록은 코디가 달라졌을 때 저장을 막는 데만 쓰여, 하나의 미리보기에 서로 다른 시점의 조합이 섞였다.
+
+### 해결
+
+코디 상세와 코디 맞춰보기 모두 완료 링크에 담긴 아이템 ID 순서로 소품을 찾는다. 코디 상세에서는 저장된 코디의 옷 정보도 함께 조회해 삭제된 옷의 표시 정보를 활용한다. 찾을 수 없는 ID는 건너뛴다.
+
+### 개선 결과
+
+완료 링크에서 비니 사진이 표시되고 나중에 추가한 볼캡은 보이지 않았다. 현재 코디와 구성이 다를 때 저장을 막는 동작도 유지됐다. 당시의 소품 ID로 현재 조회 가능한 옷장 사진을 표시하므로 같은 아이템의 사진 자체를 교체하면 새 사진이 보인다.
+
+### 검증
+
+모의 GraphQL과 Playwright Chromium에서 현재 코디의 모자를 바꾸고 조회되지 않는 ID를 완료 링크에 포함한 회귀 테스트가 수정 전 실패하고 수정 후 통과했다. 새 생성 요청이 없는지, 기존 구성과 일치할 때는 완료 알림에서 저장할 수 있는지도 확인했다. 실기기 푸시와 유료 이미지 생성은 실행하지 않았다.
+
+### 관련 코드
+
+- [완료 링크 해석](../apps/web/src/features/lookbook/pages/LookbookPage.tsx)
+- [아이템 ID 복원](../apps/web/src/features/lookbook/utils/savedOutfitItems.ts)
+- [코디 상세](../apps/web/src/features/lookbook/components/OutfitDetailModal.tsx)
+- [코디 맞춰보기](../apps/web/src/features/lookbook/pages/OutfitComposerPage.tsx)
+- [완료 알림 회귀 검사](../tests/preview-job-recovery.spec.ts)

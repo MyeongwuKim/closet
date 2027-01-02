@@ -122,12 +122,19 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
     await expect(button('추천받기')).toHaveCount(0)
     expect(suggestions[1].itemIds).toEqual(['knit', 'denim', 'coat', 'sneakers'])
     await page.screenshot({ path: testInfo.outputPath('changed.png'), animations: 'disabled' })
+    const comparePositions = async () => Promise.all([
+      sheet.getByRole('group', { name: '추천 코디 선택' }), sheet.getByRole('group', { name: '옷별 교체' }),
+      button('설명 전체 보기'), button('오늘 일정에 담기'),
+    ].map(async locator => (await locator.boundingBox())!.y))
+    const positions = await comparePositions()
     await button('코디 2').click()
     await expect(button('블루 셔츠 바꾸기')).toBeVisible()
     await expect(choices).toHaveCount(0)
     await expect.poll(() => suggestions.length).toBe(3)
+    expect(await comparePositions()).toEqual(positions)
     await button('코디 1').click()
     await expect(button('스니커즈 바꾸기')).toBeVisible()
+    expect(await comparePositions()).toEqual(positions)
     await button('되돌리기').click()
     await expect(button('스웨이드 로퍼 바꾸기')).toBeVisible()
     await expect(choices.getByRole('button')).toHaveCount(3)

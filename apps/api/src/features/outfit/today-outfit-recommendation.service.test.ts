@@ -974,8 +974,9 @@ for (const [name, subcategory, effect] of [
     process.env.OPENAI_API_KEY = 'test-key'
     t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
       const prompt = JSON.parse(JSON.parse(String(options.body)).input[1].content)
-      const tip = '니트가 주는 부드러운 느낌을 살려 편안한 데이트룩으로 골랐어요.'
-      return Response.json({ output_text: JSON.stringify({ looks: [{ itemNumbers: prompt.candidates[0].itemNumbers, tip }] }) })
+      const tip = '데이트할 때 니트에 슬랙스면 너무 차려입은 티가 안 나요.'
+      const point = subcategory === '패딩' ? '패딩을 입어도 슬랙스 덕에 꽤 단정해 보여요.' : '레더 재킷은 슬랙스랑 입으면 한결 차분해 보여요.'
+      return Response.json({ output_text: JSON.stringify({ looks: [{ itemNumbers: prompt.candidates[0].itemNumbers, tip, point }] }) })
     })
     const result = await todayOutfitRecommendationService.recommend(userId, {
       ...input, occasion: 'date', conversation: ['데이트룩 만들어줘'], baseItemId: 'outer',
@@ -2335,6 +2336,7 @@ test('여섯 후보를 한 번에 받아 색만 다른 니트와 데님 대신 �
   })
   assert.equal(fetch.mock.callCount(), 1)
   const schema = JSON.parse(String(fetch.mock.calls[0].arguments[1]?.body)).text.format.schema.properties.looks
+  assert.deepEqual(schema.items.anyOf[0].required, ['itemNumbers', 'tip', 'point'])
   const tipSchema = schema.items.anyOf[0].properties.tip
   assert.equal(tipSchema.maxLength, 90)
   assert.match('니트가 슬랙스의 격식을 조금 덜어 줘요.', new RegExp(tipSchema.pattern, 'u'))
@@ -2410,7 +2412,7 @@ test('옷 나열과 단정하다는 말만 남은 설명은 실제 겉옷과 이
   assert.doesNotMatch(result.summary, /단정한 인상/)
   assert.match(result.summary, /재킷/)
   assert.match(result.summary, /밝은 그레이 니트/)
-  assert.match(result.summary, /시선/)
+  assert.match(result.summary, /목선 주변이 환해 보여요/)
   assert.doesNotMatch(result.summary, /열어|열면|보세요/)
 })
 
@@ -2471,6 +2473,80 @@ test('모델 원문도 앞여밈이 없는 겉옷을 열어 입으라고 제안�
   assert.ok(isOutfitTip('점퍼 소매 아래로 니트가 보이게 입어 보세요.', items, []))
 })
 
+test('세 벌의 조합 포인트를 옷 번호와 함께 검증하고 잘못된 문장만 저장에서 제외한다', async t => {
+  const tops = ['니트', '셔츠', '맨투맨']
+  setupWardrobe(t, [
+    ...tops.map(subcategory => createItem(subcategory, 'top', { subcategory })),
+    createItem('슬랙스', 'bottom', { subcategory: '슬랙스' }),
+    createItem('로퍼', 'shoes', { subcategory: '로퍼' }),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const points = ['니트에 로퍼를 신으면 좀 더 차분해 보여요.', '니트에 로퍼를 신으면 단정해 보여요.', null]
+  const settle = t.mock.method(recommendationCreditRepository, 'settle', async () => true)
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const prompt = JSON.parse(JSON.parse(String(options.body)).input[1].content)
+    const number = (name: string) => prompt.wardrobe.find((x: { 이름: string }) => x.이름 === name).number
+    const looks = tops.map((kind, i) => ({
+      itemNumbers: [number(kind), number('슬랙스'), number('로퍼')],
+      tip: kind + '에 슬랙스면 출근하기에 충분히 말끔해요.',
+      point: points[i],
+    }))
+    return Response.json({ output_text: JSON.stringify({ looks }) })
+  })
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, occasion: 'work', conversation: ['출근룩 추천해줘'], includeAlternatives: true,
+  })
+  assert.ok('alternatives' in result)
+  const choices = [result, ...result.alternatives]
+  assert.deepEqual(choices.map(choice => choice.items[0].id), tops)
+  assert.deepEqual(choices.map(choice => choice.reasons), [[points[0]], [], []])
+  assert.ok(choices.every(choice => choice.source === 'ai'))
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(settle.mock.callCount(), 1)
+  assert.doesNotMatch(settle.mock.calls[0].arguments[3]!, /니트에 로퍼를 신으면 단정해/)
+})
+
+test('파카 데이트룩의 조합 포인트를 한 번만 받고 검증한 문장까지 재사용한다', async t => {
+  setupWardrobe(t, [
+    createItem('니트', 'top', { subcategory: '니트', colorHex: '#d8d8d8' }),
+    createItem('슬랙스', 'bottom', { subcategory: '슬랙스', colorHex: '#785441' }),
+    createItem('파카', 'outer', { name: '알파인 필드 파카 다크 브라운', subcategory: '패딩',
+      colorName: '브라운', colorDetailName: '다크 브라운', colorHex: '#302A28' }),
+    createItem('로퍼', 'shoes', { subcategory: '로퍼' }),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const tip = '니트에 슬랙스면 데이트할 때 너무 차려입은 티가 안 나요.'
+  const point = '패딩을 입어도 로퍼를 신으면 발끝은 말끔해 보여요.'
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const body = JSON.parse(String(options.body))
+    const prompt = JSON.parse(body.input[1].content)
+    return Response.json({ output_text: JSON.stringify({ looks: [
+      { itemNumbers: prompt.candidates[0].itemNumbers, tip, point },
+    ] }) })
+  })
+  const settle = t.mock.method(recommendationCreditRepository, 'settle', async () => true)
+  const request = { ...input, occasion: 'date', baseItemId: '파카', conversation: ['데이트룩 만들어줘'] }
+  const result = await todayOutfitRecommendationService.recommend(userId, request)
+  assert.equal(result.source, 'ai')
+  assert.ok(result.summary.startsWith(tip))
+  assert.match(result.summary, /다크 브라운 패딩/)
+  assert.doesNotMatch(result.summary, /블랙 패딩|곁들이면/)
+  assert.deepEqual(result.reasons, [point])
+  const sent = JSON.parse(String(fetch.mock.calls[0].arguments[1]?.body))
+  assert.match(sent.input[0].content, /point.*조합 포인트/)
+  const schema = sent.text.format.schema.properties.looks.items
+  assert.deepEqual(schema.required, ['itemNumbers', 'tip', 'point'])
+  assert.equal(schema.properties.point.anyOf[0].maxLength, 64)
+  assert.equal(schema.properties.point.anyOf[1].type, 'null')
+  const saved = settle.mock.calls[0].arguments[3]!
+  assert.equal(JSON.parse(saved).looks[0].point, point)
+  t.mock.method(recommendationCreditRepository, 'reserve', async () => ({ id: 'credit-test', token: 'token', resultText: saved }))
+  const reused = await todayOutfitRecommendationService.recommend(userId, request)
+  assert.deepEqual(reused.reasons, [point])
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(settle.mock.callCount(), 1)
+})
+
 test('첫 추천은 데이트에 어울리는 이유와 실제 옷의 배색 효과를 한 번의 호출로 설명한다', async t => {
   setupWardrobe(t, [
     createItem('상의', 'top', { subcategory: '니트', colorName: '레드', colorHex: '#B3AEAA' }),
@@ -2518,4 +2594,30 @@ test('상의의 여유 있는 핏을 하의에 옮겨 설명하지 않는다', (
   assert.equal(isOutfitTip(tip, [top, bottom], []), false)
   assert.equal(isOutfitTip(tip, [top, { ...bottom, fashionAttributes: roomy }], []), true)
   assert.equal(isOutfitTip(tip, [top, { ...bottom, fashionAttributes: { ...roomy, confidence: 0.3 } }], []), false)
+})
+
+test('스트릿 요청은 기본 추천에서도 후드와 카고 팬츠를 우선한다', async (t) => {
+  setupWardrobe(t, [
+    createItem('shirt', 'top', { name: '옥스퍼드 셔츠' }),
+    createItem('hood', 'top', { name: '후드' }),
+    createItem('slacks', 'bottom', { name: '슬랙스' }),
+    createItem('cargo', 'bottom', { name: '카고 팬츠' }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, mood: 'street', conversation: ['스트리드'],
+  })
+  assert.deepEqual(result.items.map(item => item.id), ['hood', 'cargo'])
+})
+
+test('포인트를 요청하면 검정 비니와 팬츠가 반복돼도 레드 후드의 역할을 설명한다', async t => {
+  setupWardrobe(t, [
+    createItem('hood', 'top', { name: '레드 후드', subcategory: '후드', colorHex: '#df2b34' }),
+    createItem('pants', 'bottom', { name: '블랙 팬츠', subcategory: '팬츠' }),
+    createItem('cap', 'accessory', { name: '블랙 비니', subcategory: '비니' }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    ...input, colorScheme: 'accent', requiredItemIds: ['cap'],
+  })
+  assert.equal(result.colorSchemeApplied, true)
+  assert.match(result.reasons.join(' '), /팬츠와 비니.*레드 후드/)
 })

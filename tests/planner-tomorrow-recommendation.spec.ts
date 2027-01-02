@@ -19,8 +19,8 @@ function forecast(date: string): WeatherSnapshot {
     expiresAt: new Date(now.getTime() + 600_000).toISOString(),
     temperatureC: isThirdDay ? 7.5 : isTomorrow ? 13 : date === today ? 24 : 20,
     meanTemperatureC: isThirdDay ? 7.5 : isTomorrow ? 13 : 20,
-    minTemperatureC: isTomorrow ? 9 : 16,
-    maxTemperatureC: isTomorrow ? 17 : 26,
+    minTemperatureC: isThirdDay ? 4 : isTomorrow ? 9 : 16,
+    maxTemperatureC: isThirdDay ? 11 : isTomorrow ? 17 : 26,
     apparentTemperatureC: isTomorrow ? 12 : 23,
     precipitationProbability: isTomorrow ? 80 : 0,
     weatherCode: isTomorrow ? 63 : 0,
@@ -98,6 +98,7 @@ test('한국 기준 내일의 예보로 다음 주 일정에 코디를 담고 �
   await expect(page.getByText(wornOutfit.name, { exact: true })).toBeVisible()
   await expect(page.getByText('착용 완료', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /오늘 24도, 맑음/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'AI 코디 변경', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: '다음 날짜', exact: true }).click()
 
   await expect(page.getByRole('heading', { name: '2026년 11월 9일 월요일' })).toHaveText('11.09')
@@ -110,7 +111,8 @@ test('한국 기준 내일의 예보로 다음 주 일정에 코디를 담고 �
   await tomorrowForecast.getByRole('button', { name: '착용 코디 목록 닫기' }).click()
   await expect(page.getByRole('button', { name: /오늘 24도, 맑음/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /내일 예보 13도, 비/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: '내일 코디 추천', exact: true })).toContainText('9°–17°')
+  await expect(page.getByRole('button', { name: /내일 예보 13도, 비/ }).getByText('9°–17°')).toBeVisible()
+  await expect(page.getByRole('button', { name: '내일 코디 추천', exact: true })).toBeInViewport()
   expect(requests.weatherDates).toEqual([today, tomorrow])
   expect(requests.recommendationInputs).toEqual([])
   await page.screenshot({ path: testInfo.outputPath('tomorrow-forecast-mobile.png'), animations: 'disabled' })
@@ -174,6 +176,41 @@ test('한국 기준 내일의 예보로 다음 주 일정에 코디를 담고 �
   await expect(page.getByRole('heading', { name: '오늘', exact: true })).toHaveText('오늘')
   await expect(page.getByText(wornOutfit.name, { exact: true })).toBeVisible()
   await expect(page.getByText('착용 완료', { exact: true })).toBeVisible()
+})
+
+test('모바일에서 모레 이후 날짜는 선택한 날의 계절로 추천받는다', async ({ page, mockApi }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const requests = await mockTomorrowWeather(page, mockApi, false)
+  await page.goto('/#/plan?view=today&date=2026-11-11')
+  await page.getByRole('button', { name: '11월 11일 코디 추천', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: '11월 11일의 AI 코디 추천', exact: true })
+  await expect(sheet.getByRole('button', { name: /날씨|예보/ })).toHaveCount(0)
+  await sheet.getByRole('button', { name: '가을', exact: true }).click()
+  expect(requests.recommendationInputs).toEqual([])
+  await confirmCredit(page, 'recommendation')
+  await expect(sheet.getByRole('button', { name: '11월 11일 일정에 담기' })).toBeVisible()
+  expect(requests.recommendationInputs).toEqual([expect.objectContaining({ date: '2026-11-11', season: 'autumn' })])
+  expect(requests.recommendationInputs[0]).not.toHaveProperty('weather')
+})
+
+test('좁은 플래너에서 선택한 날짜의 예보로 추천해도 오늘 날씨를 쓰지 않는다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  const requests = await mockTomorrowWeather(page, mockApi)
+  await page.goto('/#/plan?view=today&date=2026-11-11')
+  const forecast = page.getByRole('button', { name: /이날 예보 7.5도/ })
+  await expect(forecast.getByText('4°–11°')).toBeVisible()
+  expect((await forecast.boundingBox())!.height).toBeLessThanOrEqual(48)
+  await page.screenshot({ path: testInfo.outputPath('selected-forecast.png'), animations: 'disabled' })
+  await page.getByRole('button', { name: '11월 11일 코디 추천', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: '11월 11일의 AI 코디 추천', exact: true })
+  await sheet.getByRole('button', { name: '이날 예보로 받기' }).click()
+  expect(requests.recommendationInputs).toEqual([])
+  await confirmCredit(page, 'recommendation')
+  await expect(sheet.getByRole('button', { name: '11월 11일 일정에 담기' })).toBeVisible()
+  expect(requests.recommendationInputs).toEqual([expect.objectContaining({
+    date: '2026-11-11', weather: expect.objectContaining({ date: '2026-11-11' }),
+  })])
+  expect(requests.weatherDates).toEqual(['2026-11-11'])
 })
 
 test('데스크톱 날짜 상세에는 예보 없이 코디를 보여주고 하루 보기에서 내일 코디를 바꾼다', async ({ page, mockApi }, testInfo) => {
@@ -351,7 +388,7 @@ test('오늘 대화에서 내일 기온은 무료로 보고 내일 출근룩은 
 })
 
 for (const granted of [true, false]) {
-  test(`옷장 헤더 채팅에서 오늘 위치 권한 ${granted ? '허용 시 예보와 체감을' : '거부 시 계절만'} 확인 후 한 번 추천한다`, async ({ page, mockApi }) => {
+  test(`옷장에서 연 채팅에서 오늘 위치 권한 ${granted ? '허용 시 예보와 체감을' : '거부 시 계절만'} 확인 후 한 번 추천한다`, async ({ page, mockApi }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     const requests = await mockTomorrowWeather(page, mockApi, granted)
     await page.goto('/#/closet')

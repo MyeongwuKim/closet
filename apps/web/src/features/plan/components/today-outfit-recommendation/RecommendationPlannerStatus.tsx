@@ -1,7 +1,7 @@
 import { CalendarDays, LoaderCircle, RefreshCw } from 'lucide-react'
 
 interface RecommendationPlannerStatusProps {
-  dayLabel: '오늘' | '내일'
+  dayLabel: string
   isError: boolean
   isRetrying: boolean
   onRetry: () => void

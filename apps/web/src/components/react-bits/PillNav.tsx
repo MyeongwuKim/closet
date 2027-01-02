@@ -25,6 +25,8 @@ export interface PillNavItem {
 }
 
 export interface PillNavProps {
+  /** 탭 선택 표시와 분리된 메뉴 끝의 동작 버튼. */
+  trailingAction?: ReactNode;
   logo?: string | ReactNode;
   logoAlt?: string;
   logoHref?: string;
@@ -227,6 +229,7 @@ const contrastInk = (color?: string): string | null => {
 const readVar = (element: Element, name: string) => parseFloat(getComputedStyle(element).getPropertyValue(name)) || 0;
 
 const PillNav = ({
+  trailingAction,
   logo,
   logoAlt = 'Logo',
   logoHref = '#',
@@ -954,6 +957,7 @@ const PillNav = ({
         </div>
       </div>
 
+      {trailingAction}
       {joined && <span className={ROOT_RIM} />}
     </nav>
   );

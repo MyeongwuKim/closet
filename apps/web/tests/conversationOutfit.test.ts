@@ -55,6 +55,20 @@ test('검정 코트와 흰 이너는 하의나 다른 역할의 흰 옷으로 �
   }
 })
 
+test('옷장에서 고른 옷은 전부 필수로 유지하고, 한 벌이라도 없거나 계절이 다르면 요청하지 않는다', () => {
+  const ids = [knit.id, pants.id]
+  const plan = (items: WardrobeItem[]) => planConversation('이 옷으로 코디해 줘', items, date, null, undefined, undefined, undefined, ids)
+  const first = plan(wardrobe)
+  assert.equal(first.kind, 'request')
+  assert.deepEqual(first.request.filters.requiredItemIds, ids)
+  const edit = planConversation('출근할 때 입을 거야', wardrobe, date, null, undefined, undefined, first.request)
+  assert.equal(edit.kind, 'request')
+  assert.deepEqual(edit.request.filters.requiredItemIds, ids)
+  assert.deepEqual(newConversationRequest(edit.request, wardrobe).filters.requiredItemIds, ids)
+  assert.equal(plan([knit, slacks]).kind, 'notice')
+  assert.equal(plan([knit, { ...pants, seasons: ['summer'] }]).kind, 'notice')
+})
+
 function choice(...items: WardrobeItem[]): TodayOutfitRecommendation {
   return {
     date, items, ready: true, season: 'winter', headline: '겨울 코디', summary: '설명', style: null,
@@ -154,7 +168,7 @@ test('고정된 옷과 없는 번호·부위·후보는 교체 안내로 종료�
   assert.equal(parseConversationReplacement('바지만 바꿔 줘', last, wardrobe)?.kind, 'notice')
   last.request.filters.excludedItemIds = []
   last.request.pinned = [pants.id]
-  last.request.directItemId = coat.id
+  last.request.directItemIds = [coat.id]
   for (const message of ['바지만 바꿔 줘', '두 번째 코디에서 이너만 더 밝게', '코트 말고 패딩']) {
     const notice = parseConversationReplacement(message, last, wardrobe)
     assert.equal(notice?.kind, 'notice', message)
@@ -370,7 +384,7 @@ test('검정 아우터 데이트룩은 조건에 맞는 여러 옷을 모델에 
 })
 
 test('직접 고른 코트에 다른 옷을 추가하면 두 벌 모두 포함하고 처음부터 요청하면 선택을 푼다', () => {
-  const draft = planConversation('출근룩 만들어 줘', wardrobe, date, null, undefined, undefined, undefined, coat.id)
+  const draft = planConversation('출근룩 만들어 줘', wardrobe, date, null, undefined, undefined, undefined, [coat.id])
   assert.equal(draft.kind, 'request')
   const more = planConversation('옥스퍼드 셔츠와 같이', wardrobe, date, null, undefined, undefined, draft.request)
   assert.equal(more.kind, 'request')
@@ -422,14 +436,14 @@ test('결과에서 직접 변경하면 같은 문장도 기존 약속과 날짜,
 })
 
 test('직접 입력에서 새 날짜·목적은 반영하고 직접 선택한 상품은 유지한다', () => {
-  const first = planConversation('내일 데이트룩', wardrobe, date, null, undefined, undefined, undefined, coat.id)
+  const first = planConversation('내일 데이트룩', wardrobe, date, null, undefined, undefined, undefined, [coat.id])
   assert.equal(first.kind, 'request')
   const last = { ...selection(), request: first.request }
   const edit = planConversation('오늘 출근룩으로 추천해줘', wardrobe, date, null, last, undefined, undefined, undefined, 'change')
   assert.equal(edit.kind, 'request')
   assert.equal(edit.request.date, date)
   assert.equal(edit.request.filters.occasion, 'work')
-  assert.equal(edit.request.directItemId, coat.id)
+  assert.deepEqual(edit.request.directItemIds, [coat.id])
   assert.deepEqual(edit.request.filters.requiredItemIds, [coat.id])
   const broader = planConversation('아우터로 편안한 룩 추천해줘', wardrobe, date, null, last, undefined, undefined, undefined, 'change')
   assert.equal(broader.kind, 'request')
@@ -507,4 +521,24 @@ test('출근룩에 편안함을 추가하고 코트를 직접 고른 경우에�
   const clear = planConversation('편한 느낌 말고 포멀하게', wardrobe, date, null, next)
   assert.equal(clear.kind, 'request')
   assert.equal(clear.request.filters.comfortPreferred, undefined)
+})
+
+test('스트릿 표기와 오타를 같은 분위기로 표시하고 정정과 목적을 구분한다', () => {
+  for (const message of ['스트릿', '스트리드', '스트리트', '스트릿룩 추천해줘']) {
+    const plan = planConversation(message, wardrobe, date)
+    assert.equal(plan.kind, 'request')
+    assert.deepEqual(plan.request.labels, ['스트릿'])
+    assert.equal(plan.request.filters.mood, 'street')
+    assert.equal(plan.request.season, 'winter')
+    assert.deepEqual(conversationMessages([], plan.request), [message])
+  }
+  const corrected = planConversation('스트릿 말고 남성적으로', wardrobe, date)
+  assert.equal(corrected.kind, 'request')
+  assert.equal(corrected.request.filters.mood, 'masculine')
+  const work = planConversation('스트리드 출근룩', wardrobe, date)
+  assert.equal(work.kind, 'request')
+  assert.deepEqual(work.request.labels, ['스트릿', '출근룩'])
+  const cancel = planConversation('스트릿은 빼줘', wardrobe, date, null, undefined, undefined, work.request)
+  assert.equal(cancel.kind, 'request')
+  assert.equal(cancel.request.filters.mood, undefined)
 })

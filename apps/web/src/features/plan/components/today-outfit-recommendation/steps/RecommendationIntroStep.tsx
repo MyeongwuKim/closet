@@ -14,7 +14,7 @@ import './RecommendationIntroStep.css'
 
 interface RecommendationIntroStepProps {
   date: string
-  dayLabel: '오늘' | '내일'
+  dayLabel: string
   onRecommendWithWeather: () => void
   onPickItem: (item: WardrobeItem, text: string) => void
   onSend: (text: string) => void

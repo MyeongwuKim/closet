@@ -21,6 +21,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await page.goto('/plan')
       await expect(page.getByRole('radiogroup', { name: '플래너 보기 방식' })).toBeVisible()
       const nav = page.getByRole('navigation', { name: viewport.width < 768 ? '모바일 주요 메뉴' : '주요 메뉴', exact: true })
+      const action = page.locator('.mobile-recommendation-slot button')
+      const original = viewport.width < 768 ? await action.boundingBox() : null
       const committed = await nav.getByRole('link', { name: '옷장' }).evaluate((link) => {
         (link as HTMLAnchorElement).click()
         return {
@@ -34,9 +36,17 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(nav.getByRole('link', { name: '옷장' })).toHaveAttribute('aria-current', 'page')
       await expect(page.getByLabel('옷장 화면 로딩 중', { exact: true })).toBeVisible({ timeout: 1500 })
       await expect(page.getByRole('radiogroup', { name: '플래너 보기 방식' })).toHaveCount(0)
+      if (viewport.width < 768) {
+        await expect(action).toBeDisabled()
+        expect(await action.boundingBox()).toEqual(original)
+      }
       releaseModule()
       await expect(page.getByLabel('옷장 화면 로딩 중', { exact: true })).toHaveCount(0)
       await expect(page.getByRole('status', { name: '옷장을 불러오는 중' })).toBeVisible()
+      if (viewport.width < 768) {
+        await expect(action).toBeEnabled()
+        expect(await action.boundingBox()).toEqual(original)
+      }
       releaseItems()
       await expect(page.getByRole('button', { name: `${mockApi.wardrobeItems[0].name} 옷 상세 보기` })).toBeVisible()
     } finally {
