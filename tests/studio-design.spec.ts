@@ -100,19 +100,29 @@ test('모바일 추천은 탭바 안에서 열리고 고른 옷을 모두 확인
   ]
   await page.goto('/closet')
   const nav = page.getByRole('navigation', { name: '모바일 주요 메뉴' })
-  const recommend = page.getByRole('button', { name: 'AI 코디 추천', exact: true })
+  const recommend = nav.getByRole('button', { name: 'AI 코디 추천', exact: true })
   const selected = page.getByRole('button', { name: '이 옷으로 추천', exact: true })
+  // 옷장 데이터가 로드된 뒤 탭바에 포털로 표시된 버튼의 실제 위치를 비교한다.
+  const knit = page.getByRole('button', { name: '크림 니트 코디로 선택' })
+  await expect(knit).toBeVisible()
   await expect(recommend).toBeInViewport()
   await expect(page.getByRole('button', { name: 'AI 코디 추천 기록 열기' })).toBeVisible()
-  const dock = (await nav.boundingBox())!
-  const button = (await recommend.boundingBox())!
-  const settings = (await nav.getByRole('link', { name: '설정' }).boundingBox())!
+  const layout = () => Promise.all([
+    nav.boundingBox(), recommend.boundingBox(), nav.getByRole('link', { name: '설정' }).boundingBox(),
+  ])
+  let boxes = await layout()
+  await expect(async () => {
+    boxes = await layout()
+    for (const box of boxes) expect(box).not.toBeNull()
+  }).toPass({ timeout: 5000 })
+  const [dock, button, settings] = boxes
+  if (!dock || !button || !settings) throw new Error('모바일 탭바 위치를 확인할 수 없습니다.')
   expect(button.x).toBeGreaterThanOrEqual(settings.x + settings.width)
   expect(button.x + button.width).toBeLessThanOrEqual(dock.x + dock.width)
   expect(button.y + button.height / 2).toBeCloseTo(dock.y + dock.height / 2, 0)
   await expect(recommend).toHaveText('AI 코디')
   await expect(recommend.locator('.recommendation-spark')).toHaveCSS('animation-name', 'none')
-  await page.getByRole('button', { name: '크림 니트 코디로 선택' }).click()
+  await knit.click()
   await expect(recommend).toBeHidden()
   await expect(selected).toBeInViewport()
   expect(await selected.boundingBox()).toEqual(button)
