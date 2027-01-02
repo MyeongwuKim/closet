@@ -148,6 +148,9 @@ test('체감 근거가 중간에 바뀌면 최신 근거를 다시 읽고 이전
     } as unknown as NonNullable<Window['ClosetNative']>
   })
   let revision = 'old-context'
+  // 두 승인 창의 이름이 같아 첫 창이 닫힌 것을 확인한 뒤에만 재승인을 유도한다.
+  let releaseChange!: () => void
+  const firstConfirmed = new Promise<void>(resolve => { releaseChange = resolve })
   const requestedRevisions: string[] = []
   await page.route('**/graphql', async (route) => {
     const { query, variables = {} } = route.request().postDataJSON()
@@ -162,6 +165,7 @@ test('체감 근거가 중간에 바뀌면 최신 근거를 다시 읽고 이전
     } else if (query.includes('query TodayOutfitRecommendation')) {
       requestedRevisions.push(variables.input.thermalContextRevision)
       if (variables.input.thermalContextRevision === 'old-context') {
+        await firstConfirmed
         revision = 'fresh-context'
         await route.fulfill({ json: { errors: [{ message: '체감 기록이 바뀌었습니다.', extensions: { code: 'THERMAL_CONTEXT_CHANGED' } }] } })
       } else await route.fulfill({ json: { data: { todayOutfitRecommendation: {
@@ -176,8 +180,12 @@ test('체감 근거가 중간에 바뀌면 최신 근거를 다시 읽고 이전
   const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
   await sheet.getByRole('button', { name: '계절 선택', exact: true }).click()
   await sheet.getByRole('button', { name: '현재 날씨로 받기', exact: true }).click()
-  await confirmCredit(page, 'recommendation')
-  await expect.poll(() => requestedRevisions).toEqual(['old-context'])
+  try {
+    await confirmCredit(page, 'recommendation')
+    await expect.poll(() => requestedRevisions).toEqual(['old-context'])
+  } finally {
+    releaseChange()
+  }
   await confirmCredit(page, 'recommendation')
   await expect(sheet.getByText('최신 체감으로 고른 코디', { exact: true })).toBeVisible()
   expect(requestedRevisions).toEqual(['old-context', 'fresh-context'])
