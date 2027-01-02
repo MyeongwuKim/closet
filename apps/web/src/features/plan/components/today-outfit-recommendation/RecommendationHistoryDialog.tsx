@@ -62,6 +62,7 @@ export function RecommendationHistoryDialog({
         headline={history.selectedEntry.recommendation.headline}
         summary={history.selectedEntry.recommendation.summary}
         reasons={history.selectedEntry.recommendation.reasons}
+        selectionCriteria={history.selectedEntry.recommendation.selectionCriteria}
         season={history.selectedEntry.season}
         style={history.selectedEntry.style}
         colorScheme={history.selectedEntry.colorScheme ?? 'auto'}

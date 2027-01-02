@@ -1,3 +1,4 @@
+import { recommendationPreview } from './selectionCriteria'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { History, Layers, List, LoaderCircle, RefreshCw, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
@@ -41,6 +42,7 @@ function RecommendationHistoryCard({
   onSelect: (entry: TodayRecommendationHistoryEntry) => void
 }) {
   const recommendation = entry.recommendation
+  const preview = recommendationPreview(recommendation)
   const baseItem = recommendation.items.find(
     (item) => item.id === entry.baseItemId,
   )
@@ -83,9 +85,11 @@ function RecommendationHistoryCard({
             기준 아이템 · {baseItem.name}
           </span>
         )}
-        <span className="mt-1 line-clamp-2 block text-[11px] leading-4 text-muted">
-          {recommendation.summary}
-        </span>
+        {preview && (
+          <span className="mt-1 line-clamp-2 block text-[11px] leading-4 text-muted">
+            {preview}
+          </span>
+        )}
       </span>
     </button>
   )

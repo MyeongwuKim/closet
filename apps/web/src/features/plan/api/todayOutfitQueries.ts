@@ -46,6 +46,7 @@ export {
 
 const recommendationFields = `
   date season ready combinationCount previousDayRepeatOnly seenOutfitsOnly headline summary style reasons colorSchemeApplied
+  selectionCriteria { label value itemIds }
   profileSummary model source
   thermalContext { revision direction strength sampleCount }
   weather {

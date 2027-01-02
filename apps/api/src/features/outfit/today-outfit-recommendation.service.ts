@@ -7,7 +7,7 @@ import { getObservedRecommendationAttributes } from './recommendation-evidence.j
 import { isRecommendationText } from './recommendation-text.js'
 import { chooseOutfitChanges } from './outfit-change-suggestions.js'
 import { garmentWarmth } from './outfit-warmth.js'
-import { COLOR_RULES_VERSION, describeOutfitColors, getItemLightness } from './outfit-color-rules.js'
+import { COLOR_RULES_VERSION, describeOutfitColors, getItemLightness, measuredPairBonus } from './outfit-color-rules.js'
 import { aiExecutor } from '../../lib/ai/ai-execution.js'
 import { getOpenAiRequestConfig } from '../../lib/ai/openai-model.js'
 import { requestAiJson } from '../../lib/ai/ai-http.js'
@@ -26,7 +26,7 @@ import { requestAiJson } from '../../lib/ai/ai-http.js'
  * 완성할 조합이 없으면 ready=false와 부족한 구성 설명을 반환한다.
  */
 import { createHash } from 'node:crypto'
-import type { OutfitChangeSuggestion, OutfitReplacement, TodayOutfitColorScheme, ThermalRecommendationContext } from '@closet/types'
+import type { OutfitChangeSuggestion, OutfitReplacement, OutfitSelectionCriterion, TodayOutfitColorScheme, ThermalRecommendationContext } from '@closet/types'
 import { getThermalRecommendationContext } from './thermal-recommendation.service.js'
 import { isWardrobeRecommendationPaused } from '@closet/types/wardrobe-preferences'
 import type {
@@ -53,6 +53,7 @@ import {
   getComfortFeature,
   getFashionAttributes,
   getOutfitReuseRank,
+  isBulkyTop,
   preferWarmthFits,
   fitsRole,
   resolveReplacementSlot,
@@ -551,6 +552,60 @@ function describeComfort(items: WardrobeItemWithImages[]) {
   if (withShoes) return `${withShoes} 신으면 한결 편해 보여요.`
 }
 
+/** 통과한 조건과 가점만 기록한다. 빈 ID 목록은 코디 전체, 개별 ID는 그 옷에만 해당하는 근거다. */
+function selectionCriteria(
+  items: WardrobeItemWithImages[], season: Season, temperature: number | undefined,
+  scheme: TodayOutfitColorScheme, baseItemId: string | undefined, request: OutfitRequestPreferences | undefined,
+  thermal: ThermalRecommendationContext | null,
+) {
+  const criteria: OutfitSelectionCriterion[] = []
+  const add = (label: string, value: string, item?: WardrobeItemWithImages) =>
+    criteria.push({ label, value, itemIds: item ? [item.id] : [] })
+  if (temperature === undefined) add('계절', seasonLabels[season])
+  else add('날씨', `체감 ${temperature}°C · ${seasonLabels[season]}`)
+  if (thermal?.sampleCount && thermal.strength > 0 && thermal.direction !== 'neutral') {
+    add('개인 체감', thermal.direction === 'warmer' ? '이전 착용 기록 반영 · 보온 우선' : '이전 착용 기록 반영 · 가벼운 차림 우선')
+  }
+
+  const top = items[0]
+  const bottom = items.find(item => hasCategory(item, 'bottom'))
+  const outer = items.find(item => item.category === 'outer')
+  const separates = top.category === 'top' && bottom?.category === 'bottom' && bottom !== top
+  const pair = separates && measuredPairBonus(top, bottom)
+  if (scheme !== 'auto') add('배색', colorSchemeLabels[scheme])
+  else if (pair) add('배색', `상하의 ${pair}`)
+  if (temperature !== undefined && outer && top !== outer) {
+    const layers = items.slice(1).filter(item => fitsRole(item, 'midlayer') || fitsRole(item, 'outer'))
+    if (layers.at(-1) === outer) {
+      const base = top.category === 'dress' ? '원피스' : '상의'
+      add('보온', layers.length > 1 ? `${base} + 중간 옷 + 겉옷` : `${base} + 겉옷`)
+    }
+  }
+  if (separates) {
+    const upper = getObservedRecommendationAttributes(top)?.silhouette
+    const lower = getObservedRecommendationAttributes(bottom)?.silhouette
+    if (upper && lower && upper !== 'unknown' && lower !== 'unknown') {
+      add('실루엣', `상의 ${silhouetteLabels[upper]} · 하의 ${silhouetteLabels[lower]}`)
+    }
+  }
+  for (const item of items) {
+    if (item.id === baseItemId || request?.requiredItemIds.includes(item.id)) {
+      add('기준 옷', '직접 지정한 아이템', item)
+    } else if (item === top && outer && isBulkyTop(item)) {
+      add('레이어링', '중간 옷 없이 바로 겉옷 착용', item)
+    } else if (pair && item === bottom) {
+      if (pair === '명도 대비') {
+        add('배색', getItemLightness(top)! > getItemLightness(item)! ? '상의보다 어두운 색' : '상의보다 밝은 색', item)
+      } else if (pair !== '포인트 색상') add('배색', `상의와 ${pair} 조합`, item)
+    } else if (item === outer && temperature === undefined && ['autumn', 'winter'].includes(season)) {
+      add('보온', `${seasonLabels[season]}에는 겉옷을 포함한 조합 우선`, item)
+    } else if (item.category === 'shoes' && isSeasonSuitable(item, season)) {
+      add('계절', `${seasonLabels[season]}용으로 등록한 신발`, item)
+    }
+  }
+  return criteria
+}
+
 /** 실제로 함께 고른 옷의 배색·핏·질감이 어울리는 이유를 설명한다. */
 function describeSelectedCombination(
   items: WardrobeItemWithImages[],
@@ -802,6 +857,9 @@ async function prepareRecommendation(userId: string, input: TodayOutfitRecommend
 
     return {
       headline,
+      ...(!chat && { selectionCriteria: selectionCriteria(
+        items, season, weather?.apparentTemperatureC, colorSchemeApplied ? colorScheme : 'auto', baseItemId, request, thermalContext,
+      ) }),
       summary: description.summary,
       reasons: (thermalReason ? [thermalReason, ...description.reasons] : description.reasons).slice(0, 3),
       colorSchemeApplied,

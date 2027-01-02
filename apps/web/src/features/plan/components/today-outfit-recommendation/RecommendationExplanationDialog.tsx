@@ -1,5 +1,7 @@
+import { RecommendationCriteria } from './RecommendationCriteria'
+import { getRecommendationCriteria } from './selectionCriteria'
 import { useEffect } from 'react'
-import type { Season, WardrobeItem } from '@closet/types'
+import type { Season, TodayOutfitRecommendation, WardrobeItem } from '@closet/types'
 import { ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import {
@@ -16,6 +18,7 @@ interface RecommendationExplanationDialogProps {
   headline: string
   summary: string
   reasons: string[]
+  selectionCriteria?: TodayOutfitRecommendation['selectionCriteria']
   season: Season
   style: OutfitStyle | null
   colorScheme?: ColorScheme
@@ -42,6 +45,7 @@ export function RecommendationExplanationDialog({
   headline,
   summary,
   reasons,
+  selectionCriteria,
   season,
   style,
   colorScheme = 'auto',
@@ -53,6 +57,7 @@ export function RecommendationExplanationDialog({
   onClose,
   onOpenDetails,
 }: RecommendationExplanationDialogProps) {
+  const criteria = getRecommendationCriteria({ selectionCriteria, items })
   const isColorSchemeFallback =
     colorScheme !== 'auto' && !colorSchemeApplied
   // 개인 체감은 추천 기준으로 별도 표시하고 배색 대체 사유는 아래 안내에서 한 번만 보여 준다.
@@ -140,13 +145,19 @@ export function RecommendationExplanationDialog({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
-          <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1.5 text-[11px] font-black text-accent">
-            <Sparkles size={12} /> {seasonLabels[season]} · {recommendationLabel}
-          </span>
-          <h3 className="mt-3 break-keep text-lg leading-7 font-semibold tracking-[-0.025em] wrap-anywhere">
-            {formatRecommendationHeadline(headline)}
-          </h3>
-          <p className="mt-1.5 break-keep text-sm leading-6 text-muted wrap-anywhere">{lead}</p>
+          {criteria ? (
+            <RecommendationCriteria criteria={criteria} items={items} />
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1.5 text-[11px] font-black text-accent">
+                <Sparkles size={12} /> {seasonLabels[season]} · {recommendationLabel}
+              </span>
+              <h3 className="mt-3 break-keep text-lg leading-7 font-semibold tracking-[-0.025em] wrap-anywhere">
+                {formatRecommendationHeadline(headline)}
+              </h3>
+              <p className="mt-1.5 break-keep text-sm leading-6 text-muted wrap-anywhere">{lead}</p>
+            </>
+          )}
           {isColorSchemeFallback && (
             <div
               className="mt-3 rounded-xl border border-accent/20 bg-accent/5 px-3 py-2.5 text-xs leading-5 text-ink"
@@ -161,8 +172,8 @@ export function RecommendationExplanationDialog({
             </div>
           )}
 
-          {thermal && <p className="mt-3 text-xs leading-5 text-muted">{thermal}</p>}
-          {pair && (
+          {!criteria && thermal && <p className="mt-3 text-xs leading-5 text-muted">{thermal}</p>}
+          {!criteria && pair && (
             <div role="group" aria-label="비교한 옷" className="mt-4 grid grid-cols-2 gap-3">
               {pair.map(item => (
                 <figure className="min-w-0" key={item.id}>
@@ -179,7 +190,7 @@ export function RecommendationExplanationDialog({
               ))}
             </div>
           )}
-          {notes.length > 0 && (
+          {!criteria && notes.length > 0 && (
             <div className="mt-5 border-t border-line pt-4">
               <h3 className="text-sm font-semibold">조합 포인트</h3>
               <ol className="mt-3 space-y-3">

@@ -182,7 +182,7 @@ for (const viewport of [
   { name: 'mobile', width: 390, height: 844 },
   { name: 'desktop', width: 1440, height: 900 },
 ]) {
-  test(`${viewport.name}: 계절을 고르면 색감 단계 없이 추천 결과를 열고 설명을 본다`, async ({ page, mockApi }, testInfo) => {
+  for (const structured of [true, false]) test(`${viewport.name} ${structured ? '선정 기준' : '기존 설명'}: 계절을 고르면 색감 단계 없이 추천 결과를 열고 설명을 본다`, async ({ page, mockApi }, testInfo) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     mockApi.wardrobeItems = [
       createWardrobeItem({ id: 'knit', name: '울리 칼라 니트 아이보리', category: 'top', colorHex: '#F6EEDC', colorMode: 'solid' }),
@@ -199,6 +199,11 @@ for (const viewport of [
       await route.fulfill({ json: { data: { todayOutfitRecommendation: {
         date: input.date, season: input.season, ready: true, combinationCount: 2,
         headline: '니트 중심 코디', summary: '밝은 상의와 짙은 하의의 대비',
+        selectionCriteria: structured ? [
+          { label: '계절', value: '봄', itemIds: [] },
+          { label: '배색', value: '상하의 명도 대비', itemIds: [] },
+          { label: '배색', value: '상의보다 어두운 색', itemIds: ['skirt'] },
+        ] : null,
         style: null, colorSchemeApplied: true, items: mockApi.wardrobeItems,
         reasons: ['울리 칼라 니트 아이보리 × 랩 플리츠 스커트 차콜', '몸에 맞는 상의와 여유 있는 하의'],
         profileSummary: [], model: 'fixture', source: 'fallback', weather: null,
@@ -226,11 +231,21 @@ for (const viewport of [
     await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-recommendation-result.png`), animations: 'disabled' })
     await sheet.getByRole('button', { name: '설명 전체 보기' }).click()
     const explanation = page.getByRole('dialog', { name: '이 조합을 추천한 이유' })
-    const pair = explanation.getByRole('group', { name: '비교한 옷' })
-    await expect(pair.locator('figcaption')).toHaveText(['울리 칼라 니트 아이보리', '랩 플리츠 스커트 차콜'])
-    await expect(pair.locator('figcaption span').first()).toHaveCSS('background-color', 'rgb(246, 238, 220)')
-    await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-color-pair.png`), animations: 'disabled' })
-    await expect(explanation.getByText('몸에 맞는 상의와 여유 있는 하의')).toBeVisible()
+    if (structured) {
+      expect(requests[0].query).toMatch(/selectionCriteria\s*\{\s*label value itemIds/)
+      await expect(explanation.locator('dt')).toHaveText(['계절', '배색'])
+      await expect(explanation.locator('dd')).toHaveText(['봄', '상하의 명도 대비'])
+      await expect(explanation.locator('li strong')).toHaveText(['랩 플리츠 스커트 차콜'])
+      await expect(explanation.locator('li').first()).toContainText('상의보다 어두운 색')
+      await expect(explanation.getByText('몸에 맞는 상의와 여유 있는 하의')).toHaveCount(0)
+      await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-criteria.png`), animations: 'disabled' })
+    } else {
+      const pair = explanation.getByRole('group', { name: '비교한 옷' })
+      await expect(pair.locator('figcaption')).toHaveText(['울리 칼라 니트 아이보리', '랩 플리츠 스커트 차콜'])
+      await expect(pair.locator('figcaption span').first()).toHaveCSS('background-color', 'rgb(246, 238, 220)')
+      await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-color-pair.png`), animations: 'disabled' })
+      await expect(explanation.getByText('몸에 맞는 상의와 여유 있는 하의')).toBeVisible()
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     expect(browserErrors).toEqual([])
   })

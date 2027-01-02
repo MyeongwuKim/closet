@@ -4,6 +4,7 @@ import type { Season, WardrobeItem } from '@closet/types'
 import { OUTFIT_COLOR_RULES_VERSION } from '@closet/types/outfit-colors'
 import { QueryClient } from '@tanstack/react-query'
 import type { OutfitStyle } from '../src/constants/styleOptions'
+import { getRecommendationCriteria, recommendationPreview } from '../src/features/plan/components/today-outfit-recommendation/selectionCriteria'
 import { queryKeys } from '../src/lib/queryKeys'
 import { cleanRecommendationText, normalizeRecommendationText } from '../src/features/plan/utils/recommendationText'
 import {
@@ -710,4 +711,17 @@ test('저장한 코디의 허리선 추정 문구를 배색과 비교한 상품�
   const displayed = normalizeRecommendationText(recommendation)
   assert.equal(displayed.summary, '상의와 하의의 밝기 대비')
   assert.deepEqual(displayed.reasons, ['울리 칼라 니트 아이보리 × 랩 플리츠 스커트 차콜'])
+})
+
+test('추천 기록에서 사라진 옷의 근거와 빈 항목은 숨기고 이전 기록에만 기존 요약을 표시한다', () => {
+  const { recommendation } = createEntry(1, 'winter', null)
+  assert.equal(recommendationPreview(recommendation), recommendation.summary)
+  const season = { label: '계절', value: '겨울', itemIds: [] }
+  recommendation.selectionCriteria = [
+    season,
+    { label: '배색', value: '명도 대비', itemIds: [recommendation.items[0].id, 'removed'] },
+    { label: '보온', value: ' ', itemIds: [] },
+  ]
+  assert.deepEqual(getRecommendationCriteria(recommendation), [season])
+  assert.equal(recommendationPreview(recommendation), null)
 })

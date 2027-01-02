@@ -54,6 +54,7 @@ export function replaceConversationItem(
   if (excludePrevious) removed.unshift(targetItemId)
   return {
     ...choice, items, headline, summary, reasons, colorSchemeApplied,
+    selectionCriteria: replacement.selectionCriteria,
     changes: { previous: choice, picked: [...picked, item.id], removed },
   }
 }

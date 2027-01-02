@@ -262,6 +262,27 @@ export function createRecentPalettePenalty(recent: readonly (readonly ColorRuleI
   }
 }
 
+/** 점수와 선정 근거에서 같은 순서로 배색 유형을 판정한다. */
+function pairBonus(colors: OklchColor[], neutralCount: number) {
+  if (matchesScheme(colors, 'tone-on-tone')) return '톤온톤'
+  if (matchesScheme(colors, 'tone-in-tone')) return '톤인톤'
+  if (matchesScheme(colors, 'accent')) return '포인트 색상'
+  if (neutralCount) return '무채색'
+}
+
+/** 색상명으로 대신 계산한 점수와 다색·패턴은 아이템별 근거로 표시하지 않는다. */
+export function measuredPairBonus(left: ColorRuleItem, right: ColorRuleItem) {
+  const a = toOklch(left.colorHex)
+  const b = toOklch(right.colorHex)
+  if (!a || !b || isComplex(left) || isComplex(right)) return
+  const colors = [a, b]
+  const neutral = colors.filter(color => color.chroma <= rules.neutralChroma).length
+  const bonus = pairBonus(colors, neutral)
+  if (bonus !== '무채색') return bonus
+  if (Math.abs(a.lightness - b.lightness) >= 0.2) return '명도 대비'
+  return neutral === 2 ? '무채색' : undefined
+}
+
 /** 두 옷의 명도·채도·색상 관계를 1~6의 후보 정렬 점수로 바꾼다. 색상명 대체값과 패턴은 확신을 낮춘다. */
 export function getColorHarmonyScore(left: ColorRuleItem, right: ColorRuleItem) {
   const first = resolveColor(left)
@@ -272,7 +293,8 @@ export function getColorHarmonyScore(left: ColorRuleItem, right: ColorRuleItem) 
   const neutralCount = colors.filter((color) => color.chroma <= rules.neutralChroma).length
   let score = 3
   // 성립한 톤과 포인트 조합은 무채색 받침과 동등하게 높은 궁합으로 평가한다.
-  if (matchesScheme(colors, 'tone-on-tone') || matchesScheme(colors, 'tone-in-tone') || matchesScheme(colors, 'accent')) score = 5.7
+  const bonus = pairBonus(colors, neutralCount)
+  if (bonus && bonus !== '무채색') score = 5.7
   else if (neutralCount > 0) score = 5 + Math.min(pair.lightness / 0.24, 1) * 0.65
   else if (pair.hue <= 55) score = 5
   else if (pair.hue >= 145) score = 4.85

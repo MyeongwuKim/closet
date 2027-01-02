@@ -1,3 +1,4 @@
+import { getRecommendationCriteria, recommendationPreview } from './selectionCriteria'
 import { conversationMessages } from '../../utils/conversationOutfit'
 import { useConversationApproval } from '../../hooks/useConversationApproval'
 import { ConversationConfirmation, ConversationReply, type ConversationTurn } from './ConversationConfirmation'
@@ -259,6 +260,8 @@ export function TodayOutfitRecommendationResult({
     return conversation ? <ConversationReply leadIn={conversation.leadIn} history={conversation.history} turnId={conversation.turnId} message={conversation.message} onSend={conversation.onSend}>{unavailable}</ConversationReply> : unavailable
   }
 
+  const criteria = getRecommendationCriteria(recommendation)
+  const preview = recommendationPreview(recommendation, criteria)
   const look = { items: recommendation.items, name: formatRecommendationHeadline(recommendation.headline), season, style: recommendation.style }
   const isColorSchemeFallback =
     colorScheme !== 'auto' && recommendation.colorSchemeApplied === false
@@ -349,9 +352,11 @@ export function TodayOutfitRecommendationResult({
               >
                 {formatRecommendationHeadline(recommendation.headline)}
               </h2>
-              <p className="mt-1 break-keep text-sm leading-5 text-muted wrap-anywhere">
-                {recommendation.summary}
-              </p>
+              {preview && (
+                <p className="mt-1 break-keep text-sm leading-5 text-muted wrap-anywhere">
+                  {preview}
+                </p>
+              )}
               {isColorSchemeFallback && (
                 <div
                   className="mt-2 rounded-xl border border-accent/20 bg-accent/5 px-3 py-2 text-[11px] leading-4 text-ink"
@@ -368,17 +373,19 @@ export function TodayOutfitRecommendationResult({
               {recommendation.weather && (
                 <WeatherSnapshotSummary weather={recommendation.weather} compact />
               )}
-              <button
-                type="button"
-                onClick={() => setActiveOverlay('explanation')}
-                className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-canvas px-3 text-sm font-semibold text-ink"
-                aria-haspopup="dialog"
-                aria-expanded={activeOverlay === 'explanation'}
-                aria-label="설명 전체 보기"
-              >
-                <span>코디 포인트</span>
-                <span className="inline-flex items-center gap-1 text-xs text-accent">설명 전체 보기 <ChevronRight size={14} /></span>
-              </button>
+              {(!criteria || criteria.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => setActiveOverlay('explanation')}
+                  className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-canvas px-3 text-sm font-semibold text-ink"
+                  aria-haspopup="dialog"
+                  aria-expanded={activeOverlay === 'explanation'}
+                  aria-label="설명 전체 보기"
+                >
+                  <span>{criteria ? '코디 선정 기준' : '코디 포인트'}</span>
+                  <span className="inline-flex items-center gap-1 text-xs text-accent">설명 전체 보기 <ChevronRight size={14} /></span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -467,6 +474,7 @@ export function TodayOutfitRecommendationResult({
           headline={recommendation.headline}
           summary={recommendation.summary}
           reasons={recommendation.reasons}
+          selectionCriteria={recommendation.selectionCriteria}
           season={season}
           style={null}
           colorScheme={colorScheme}

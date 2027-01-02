@@ -205,7 +205,7 @@ test('교체 조회는 인증 후 전체 옷장에서 찾고 모델·사용권·
   t.after(() => app.close())
   const query = `query ($input: TodayOutfitRecommendationInput!, $ids: [ID!]!, $target: ID!) {
     outfitReplacements(input: $input, itemIds: $ids, targetItemId: $target) {
-      itemId headline summary reasons brightness warmer colorSchemeApplied
+      itemId headline summary reasons brightness warmer colorSchemeApplied selectionCriteria { label value itemIds }
     }
   }`
   const request = (target = 'old') => app.inject({
@@ -263,7 +263,7 @@ test('바로 바꾸기는 인증 후 옷장을 한 번만 읽고 유효한 교�
   t.after(() => app.close())
   const query = `query ($input: TodayOutfitRecommendationInput!, $ids: [ID!]!) {
     outfitChangeSuggestions(input: $input, itemIds: $ids) {
-      label targetItemId replacement { itemId headline summary reasons brightness warmer colorSchemeApplied }
+      label targetItemId replacement { itemId headline summary reasons brightness warmer colorSchemeApplied selectionCriteria { label value itemIds } }
     }
   }`
   const current = ['bottom', 'top', 'shoes', 'outer']
@@ -502,8 +502,8 @@ test('보류한 옷은 자동 추천에서 제외하고 재개 날짜와 직접 
 test('체감 영하 3.5도에 기준 코트와 칼라 니트가 있으면 카디건을 사이에 추가하지 않는다', async (t) => {
   setupWardrobe(t, [
     createItem('coat', 'outer', { name: '노블 코트 베이지', seasons: ['winter'] }),
-    createItem('knit', 'top', { name: '울리 칼라 니트 아이보리', seasons: ['winter'] }),
-    createItem('skirt', 'bottom', { name: '랩 플리츠 스커트 차콜', seasons: ['winter'] }),
+    createItem('knit', 'top', { name: '울리 칼라 니트 아이보리', seasons: ['winter'], colorHex: '#F6EEDC' }),
+    createItem('skirt', 'bottom', { name: '랩 플리츠 스커트 차콜', seasons: ['winter'], colorHex: '#363636' }),
     createItem('boots', 'shoes', { name: '첼시 부츠', seasons: ['winter'] }),
     createItem('cardigan', 'midlayer', { name: '카디건', seasons: ['winter'] }),
   ])
@@ -517,6 +517,35 @@ test('체감 영하 3.5도에 기준 코트와 칼라 니트가 있으면 카디
   })
   assert.equal(result.ready, true)
   assert.deepEqual(result.items.map(item => item.id).sort(), ['boots', 'coat', 'knit', 'skirt'])
+  assert.ok('selectionCriteria' in result && result.selectionCriteria)
+  assert.deepEqual(result.selectionCriteria.filter(row => !row.itemIds.length).map(row => row.value), [
+    '체감 -3.5°C · 겨울', '상하의 명도 대비', '상의 + 겉옷',
+  ])
+  const details = new Map(result.selectionCriteria.map(row => [row.itemIds[0], row.value]))
+  assert.equal(details.get('coat'), '직접 지정한 아이템')
+  assert.equal(details.get('knit'), '중간 옷 없이 바로 겉옷 착용')
+  assert.equal(details.get('skirt'), '상의보다 어두운 색')
+  assert.equal(details.get('boots'), '겨울용으로 등록한 신발')
+  assert.equal(details.has('cardigan'), false)
+})
+
+test('선정 근거에는 관찰한 핏과 확인된 단색만 반영하고 교체한 옷의 조건으로 다시 계산한다', async t => {
+  const attrs = { layerRole: 'base', silhouette: 'slim', pattern: 'solid', material: 'cotton', warmth: 'medium', formality: 0.5, confidence: 0.9 }
+  setupWardrobe(t, [
+    createItem('shirt', 'top', { fashionAttributes: attrs, colorHex: '#FFFFFF' }),
+    createItem('pants', 'bottom', { fashionAttributes: { ...attrs, silhouette: 'relaxed' } }),
+    createItem('pattern', 'bottom', { colorMode: 'patterned', fashionAttributes: { ...attrs, confidence: 0.4 } }),
+    createItem('missing', 'bottom', { colorHex: null }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, { ...input, requiredItemIds: ['pants'] })
+  assert.ok('selectionCriteria' in result && result.selectionCriteria)
+  assert.ok(result.selectionCriteria.some(row => row.value === '상의 슬림 핏 · 하의 여유로운 핏'))
+  assert.ok(result.selectionCriteria.some(row => row.label === '배색'))
+  const options = await todayOutfitRecommendationService.replacements(userId, input, ['shirt', 'pants'], 'pants')
+  assert.equal(options.length, 2)
+  for (const option of options) {
+    assert.deepEqual(option.selectionCriteria, [{ label: '계절', value: '가을', itemIds: [] }])
+  }
 })
 
 test('코디 편집에서도 두꺼운 집업 니트에 중간 아우터를 추천하지 않는다', async (t) => {
@@ -1536,6 +1565,8 @@ test('여러 코디 요청은 한 번 예약하고 기준 옷과 제외 조건�
   for (const choice of [result, ...result.alternatives]) {
     assert.ok(choice.items.some(({ id }) => id === 'outer'))
     assert.ok(!choice.items.some(({ id }) => id === 'a'))
+    assert.ok(choice.selectionCriteria && choice.selectionCriteria.some(row => row.itemIds.includes('outer') && row.label === '기준 옷'))
+    assert.ok(choice.selectionCriteria.every(row => row.itemIds.every(id => choice.items.some(item => item.id === id))))
     tops.add(choice.items.find(({ category }) => category === 'top')!.id)
     assert.equal(choice.source, 'fallback')
   }
