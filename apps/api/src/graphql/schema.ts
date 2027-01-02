@@ -581,6 +581,7 @@ export const typeDefs = `#graphql
   }
 
   type TodayOutfitRecommendation {
+    stylingPoint: String
     selectionCriteria: [OutfitSelectionCriterion!]
     conversationScope: String
     alternatives: [TodayOutfitRecommendation!]

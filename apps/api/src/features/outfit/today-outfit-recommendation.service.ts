@@ -1,7 +1,7 @@
 import { pickStylingAttributes } from '../classification/fashionStyling.js'
 import { accessoryColorReason, chatExplanation, chatPairReason, chatStyle, isWearingAdvice } from './outfit-chat-style.js'
 import { basePair, casualOnlyCombinations, chatExamples, chatLayers, preferOccasionCombinations, chatLooksSchema, chatPoolKey, validateChatLooks, type OutfitSelection } from './outfit-chat-selection.js'
-import { chatCombinationPoint, prefersCleanStyle, conversationScopeInstructions, outfitConversationInstructions, readOutfitConversation } from './outfit-conversation.js'
+import { chatCombinationPoint, readStylingPoint, prefersCleanStyle, conversationScopeInstructions, outfitConversationInstructions, readOutfitConversation } from './outfit-conversation.js'
 import { withRecommendationCredit } from '../preview-credits/recommendation-credit.service.js'
 import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
 import { isRecommendationText } from './recommendation-text.js'
@@ -21,7 +21,7 @@ import { requestAiJson } from '../../lib/ai/ai-http.js'
  * 전날 플래너·추천 기록의 핵심 조합은 제외하고 조건이 맞는 범위에서 최근 신발의 반복도 줄인다.
  * 대화에서 고정한 옷과 필수 색감은 조합 단계에서 지킨다. 일반 추천은 지정한 색감이 없으면 기본 배색을 허용한다.
  * 한 벌만 바꾸면 나머지 옷을 유지한 채 전체 옷장에서 같은 역할을 찾아 모델 호출과 사용권 처리 없이 설명을 다시 계산한다.
- * 일반 추천은 후보 번호, 채팅은 옷 번호와 추천 이유를 받아 서버가 검증한 조합과 대조한다.
+ * 일반 추천은 후보 번호와 선택한 코디의 스타일링 설명, 채팅은 옷 번호와 추천 이유를 받아 서버가 검증한 조합과 대조한다.
  * AI 선택에 실패하면 서버 순위와 날씨 맥락을 포함한 결과를 반환한다.
  * 완성할 조합이 없으면 ready=false와 부족한 구성 설명을 반환한다.
  */
@@ -98,6 +98,7 @@ type TodayOutfitCombination = OutfitCombination<WardrobeItemWithImages>
 
 const AI_CANDIDATE_LIMIT = 6
 const AI_SELECTION_TIMEOUT_MS = 5_000
+const stylingVersion = 1
 
 const seasonLabels: Record<Season, string> = {
   spring: '봄',
@@ -354,11 +355,15 @@ async function requestOpenAiRecommendation(
   const properties = chat ? {
     ...(needsScope && { conversationScope: { type: 'string', enum: ['new', 'continue'] } }),
     looks: chatLooksSchema(proposalLimit, [...selectable.keys()].map(id => itemNumbers.get(id)!)),
-  } : { candidateId: { type: 'string' } }
+  } : {
+    candidateId: { type: 'string' },
+    stylingPoint: { type: ['string', 'null'], maxLength: 180 },
+  }
   const required = Object.keys(properties)
 
   return aiExecutor.run(userId, 'today-recommendation', {
     version: COLOR_RULES_VERSION, model, reasoning, input, thermalContextRevision,
+    ...(!chat && { stylingVersion }),
     ...(chat && { chatKey: chat.key, poolKey }), ...(request?.candidateItemIds && { candidateItemIds: request.candidateItemIds }),
   }, async () => {
     const payload = await requestAiJson('https://api.openai.com/v1/responses', {
@@ -376,7 +381,12 @@ async function requestOpenAiRecommendation(
           {
             role: 'system',
             content: [
-              ...(chat ? [] : ['후보 중 데일리 코디로 가장 자연스러운 완성 조합 하나를 골라 candidateId를 반환하세요.']),
+              ...(chat ? [] : [
+                '후보 중 데일리 코디로 가장 자연스러운 완성 조합 하나를 골라 candidateId를 반환하세요.',
+                'stylingPoint에는 선택한 조합만 놓고 스타일리스트가 고객에게 설명하듯 자연스러운 한국어 존댓말로 두세 문장, 120~180자를 목표로 씁니다. 각 문장은 합니다체와 마침표로 끝냅니다.',
+                '먼저 어떤 옷을 중심에 두고 어떤 인상을 의도했는지, 이어 다른 옷이 그 인상을 어떻게 살리거나 누그러뜨리는지 구체적으로 설명하세요. 확인된 배색, 핏, 질감, 격식 중 의미 있는 관계만 골라 서로 다른 옷 두 벌 이상을 연결하세요.',
+                '상품명 대신 세부종류나 짧은 품목명을 쓰고 색은 해당 옷 바로 앞에만 붙이세요. 선택하지 않은 옷은 비교 대상으로도 언급하지 마세요. 체형 효과, 실측, 착용감, 확인되지 않은 디테일, 속성 나열, 상투적 칭찬과 반복은 피하세요. 근거가 부족하면 설명만 null로 둡니다.',
+              ]),
               ...(needsScope ? conversationScopeInstructions : []),
               ...(chat?.continueConversation
                 ? ['선택한 코디를 수정하는 요청입니다. 마지막 말이 새 문장이어도 기존 목적과 조건을 유지하고, 직접 변경한 조건만 갱신하세요. 예를 들어 데이트룩 다음에 편안한 룩을 요청하면 편안한 데이트룩을 고르세요.']
@@ -421,7 +431,7 @@ async function requestOpenAiRecommendation(
           },
           { role: 'user', content: JSON.stringify({ ...input, conversation: chat?.messages }) },
         ],
-        max_output_tokens: chat ? (proposalLimit > 3 ? 1280 : 768) : 256,
+        max_output_tokens: chat ? (proposalLimit > 3 ? 1280 : 768) : 512,
         text: {
           format: {
             type: 'json_schema',
@@ -446,15 +456,16 @@ async function requestOpenAiRecommendation(
       // JSON 파싱 오류에는 모델이 인용한 사용자 문장이 포함될 수 있다.
       throw new Error('OpenAI today outfit selection is malformed')
     }
-    if (!parsed || Object.keys(parsed).length !== required.length ||
-        !required.every(key => Object.hasOwn(parsed, key))) {
+    // 설명이 누락되거나 부적합해도 검증된 후보는 그대로 사용한다. 알 수 없는 응답 필드는 거절한다.
+    if (!parsed || Object.keys(parsed).some(key => !required.includes(key)) ||
+        (chat && !required.every(key => Object.hasOwn(parsed, key)))) {
       throw new Error('OpenAI today outfit selection is invalid')
     }
     if (!chat) {
-      if (typeof parsed.candidateId !== 'string' || !candidates.some(choice => choice.id === parsed.candidateId)) {
-        throw new Error('Unknown outfit candidate')
-      }
-      return { model, candidateId: parsed.candidateId }
+      const chosen = candidates.find(choice => choice.id === parsed.candidateId)
+      if (!chosen) throw new Error('Unknown outfit candidate')
+      const stylingPoint = readStylingPoint(parsed.stylingPoint, chosen.items)
+      return { model, candidateId: chosen.id, ...(stylingPoint && { stylingPoint }) }
     }
     if (proposalLimit > 3 && Array.isArray(parsed.looks) && parsed.looks.length === proposalLimit) {
       parsed.looks = parsed.looks.filter((look: unknown) => look !== null)
@@ -1023,6 +1034,7 @@ export const todayOutfitRecommendationService = {
     let noMatch = false
     // 대화는 해시로 구분한다. 재사용 결과에는 원문 대신 선택한 후보와 검증된 답변을 보관한다.
     const result = await withRecommendationCredit(userId, {
+      ...(!chat && { stylingVersion }),
       ...getOpenAiRequestConfig(), colorRulesVersion: COLOR_RULES_VERSION, thermalContextRevision: thermalContext?.revision,
       // 채팅 재추천은 실제 후보 변경으로 구분한다. 순번만 바뀐 동일 응답에 다시 정산하지 않는다.
       date: input.date, season, colorScheme, variation: chat ? 0 : variation, baseItemId, weather,
@@ -1117,7 +1129,10 @@ export const todayOutfitRecommendationService = {
       }
       return input.includeAlternatives ? { ...selected, alternatives } : selected
     }
-    const primary = describeChoice(selectedCombination, aiModel)
+    const primary = {
+      ...describeChoice(selectedCombination, aiModel),
+      ...(!chat && aiModel && result && 'stylingPoint' in result && result.stylingPoint && { stylingPoint: result.stylingPoint }),
+    }
     if (!input.includeAlternatives) return primary
 
     // 한 번의 추천 안에서 신발·액세서리만 바뀐 조합은 건너뛴다.

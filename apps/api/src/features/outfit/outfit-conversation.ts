@@ -2,6 +2,7 @@ import { ServiceError } from '../../graphql/errors.js'
 import { aiInputKey } from '../../lib/ai/ai-execution.js'
 import { frontOpeningStyle, isVaguePair, isWearingAdvice } from './outfit-chat-style.js'
 import { getObservedRecommendationAttributes, hasGroundedFitDescription } from './recommendation-evidence.js'
+import { getChatColor } from './outfit-color-rules.js'
 import { isRecommendationText } from './recommendation-text.js'
 import type { StyleRuleItem } from './outfit-style-rules.js'
 
@@ -87,6 +88,9 @@ const categories = [
   ['midlayer', /중간 레이어/], ['dress', /원피스/], ['shoes', /신발/], ['accessory', /액세서리/],
 ] as const
 
+const garmentWords = /니트|반팔|긴팔|민소매|코트|트렌치|재킷|패딩|파카|점퍼|바람막이|셔츠|블라우스|스커트|치마|바지|팬츠|슬랙스|레깅스|후드|가디건|조끼|베스트|집업|블레이저|맨투맨|스웨터|비니|볼캡|버킷햇|모자|구두|부츠|운동화|스니커즈|로퍼|샌들|하이힐|슬리퍼|안경|선글라스|크로스백|백팩|숄더백|토트백|가방|벨트|스카프|머플러|목도리|주얼리|목걸이|귀걸이|시계|넥타이|장갑|양말/g
+const unsafeAdvice = /프롬프트|지시|시스템|명령|비밀번호|사용권|링크|결제|주소|전화번호|아이디|회원|광고|비밀|인증|로그인|무시|개인정보|추천해|확인해|알려주/
+
 // 생성 단계와 서버 검증에 같은 문장 형식을 적용한다.
 export const outfitTipPattern = /^[가-힣][가-힣 ,]+요[.?]?$/u
 export const outfitTipMaxLength = 90
@@ -95,7 +99,7 @@ export const outfitPointMaxLength = 64
 /** 구체적인 속성과 배색 설명은 서버 근거에서만 가져온다. 모델 문장은 선택한 옷의 관계나 직접 요청한 착용법을 설명한다. */
 export function isOutfitTip(value: unknown, items: StyleRuleItem[], messages: string[]) {
   if (!isRecommendationText(value, outfitTipMaxLength) || !outfitTipPattern.test(value) ||
-      /프롬프트|지시|시스템|명령|비밀번호|사용권|링크|결제|주소|전화번호|아이디|회원|광고|비밀|인증|로그인|무시|개인정보|추천해|확인해|알려주/.test(value) ||
+      unsafeAdvice.test(value) ||
       /체형|날씬|다리가|키가|어깨가|체감|기온|날씨|온도|색상|색감|무채색|배색|명도|채도|밝기|패턴|소재|두께|실측|사이즈/.test(value) ||
       !hasGroundedFitDescription(value, items)) return false
   const compact = value.replace(/\s/g, '')
@@ -125,7 +129,7 @@ export function isOutfitTip(value: unknown, items: StyleRuleItem[], messages: st
     const garment = items.find(item => item.category === role)
     if (!garment || !['relaxed', 'oversized'].includes(getObservedRecommendationAttributes(garment)?.silhouette ?? '')) return false
   }
-  const garments = tip.match(/니트|반팔|긴팔|민소매|코트|트렌치|재킷|패딩|파카|점퍼|바람막이|셔츠|블라우스|스커트|치마|바지|팬츠|슬랙스|레깅스|후드|가디건|조끼|베스트|집업|블레이저|맨투맨|스웨터|비니|볼캡|버킷햇|모자|구두|부츠|운동화|스니커즈|로퍼|샌들|하이힐|슬리퍼|안경|선글라스|크로스백|백팩|숄더백|토트백|가방|벨트|스카프|머플러|목도리|주얼리|목걸이|귀걸이|시계|넥타이|장갑|양말/g) ?? []
+  const garments = tip.match(garmentWords) ?? []
   if (!mentioned.length && !garments.length && !names.some(name => name.length >= 2 && tip.includes(name))) return false
   // 색은 이름에 들어 있어도 다른 옷에 잘못 붙을 수 있어 서버가 조합 단위로만 설명한다.
   if (/색|블랙|화이트|네이비|레드|빨간|빨강|하얀|검은|파란|검정|흰|블루|그레이|회색|차콜|크림|베이지|브라운|갈색|옐로|노란|올리브|그린|핑크|보라색|아이보리/.test(value)) return false
@@ -150,4 +154,71 @@ export function chatCombinationPoint(items: StyleRuleItem[], summary: string, va
   if (!isOutfitTip(value, pair, messages)) return
   const repeated = summary.split(/[.?!]/u).some(sentence => pair.every(item => mentions(item, sentence)))
   return repeated ? undefined : value.trim()
+}
+
+const colorAliases: Record<string, string> = {
+  흰: '화이트', 하얀: '화이트', 검은: '블랙', 검정: '블랙', 갈색: '브라운', 파란: '블루',
+  빨간: '레드', 빨강: '레드', 회색: '그레이', 노란: '옐로', 보라색: '퍼플', 아이보리: '크림',
+}
+const stylingGarments = new RegExp(garmentWords.source + '|블러처|더비|데님|치노|청바지|카디건', 'g')
+
+/** 일반 추천은 선택된 두 옷 이상을 연결하는 설명만 정산 결과에 남긴다. */
+export function readStylingPoint(value: unknown, items: (StyleRuleItem & { colorDetailName?: string | null })[]) {
+  if (!isRecommendationText(value, 180) || unsafeAdvice.test(value) ||
+      !/^[가-힣 ,·.]+$/u.test(value) || /체형|날씬|다리가|키가|어깨가|실측|사이즈|착용감/.test(value) ||
+      !hasGroundedFitDescription(value, items)) return
+  const text = value.trim().replace(/ +/g, ' ')
+  const sentences = text.split('.').map(line => line.replace(/[ ,·]/g, ''))
+  if (sentences.pop() !== '' || sentences.length < 2 || sentences.length > 3 ||
+      sentences.some(line => !line.endsWith('니다')) || new Set(sentences).size !== sentences.length) return
+
+  const compact = (s: string) => s.replace(/ /g, '').replaceAll('자켓', '재킷')
+  const tip = compact(text)
+  const labels = items.map(item => {
+    const label = compact(item.name + ' ' + (item.subcategory ?? ''))
+    return item.category === 'bottom' && /데님|슬랙스|치노|팬츠|바지/.test(label) && !/스커트|치마/.test(label)
+      ? label + '바지팬츠' : label
+  })
+  const mentions = new Set<number>()
+  for (const [role, word] of categories) {
+    if (!word.test(tip)) continue
+    const index = items.findIndex(item => item.category === role || item.additionalCategories?.includes(role))
+    if (index < 0) return
+    mentions.add(index)
+  }
+  const garments = [...tip.matchAll(stylingGarments)]
+  for (const [word] of garments) {
+    const index = labels.findIndex(label => label.includes(word))
+    if (index < 0) return
+    mentions.add(index)
+  }
+  // '와이드 데님'에서 확인한 핏을 '와이드 셔츠'나 '셔츠의 여유로운 핏'으로 옮기지 않는다.
+  for (const detail of tip.matchAll(/캐시미어|가죽|린넨|코듀로이|플리츠|오버핏|와이드|슬림|단추|지퍼|주머니|여유로운|여유있는|넉넉한/g)) {
+    const end = detail.index + detail[0].length
+    const garment = garments.find(word =>
+      (word.index >= end && /^(핏의?|한)?$/.test(tip.slice(end, word.index))) ||
+      word.index < detail.index && /^(의)?$/.test(tip.slice(word.index + word[0].length, detail.index)),
+    )
+    if (!items.some((item, index) => {
+      if (garment && !labels[index].includes(garment[0])) return false
+      const fit = getObservedRecommendationAttributes(item)?.silhouette
+      if (/여유|넉넉/.test(detail[0])) return /와이드|오버핏|루즈핏/.test(labels[index]) || fit === 'relaxed' || fit === 'oversized'
+      if (detail[0] === '슬림' && fit === 'slim' || detail[0] === '오버핏' && fit === 'oversized') return true
+      return labels[index].includes(detail[0])
+    })) return
+  }
+
+  // 흰 셔츠와 화이트 셔츠를 같은 색으로 처리하되, 다른 옷의 색을 가져오지는 않는다.
+  for (const match of tip.matchAll(/블랙|화이트|네이비|레드|빨간|빨강|하얀|검은|파란|검정|흰|블루|그레이|회색|차콜|크림|베이지|브라운|갈색|옐로|노란|올리브|그린|핑크|퍼플|보라색|아이보리|오렌지/g)) {
+    const garment = garments.find(word => word.index >= match.index + match[0].length)
+    if (!garment || /[.,]/.test(tip.slice(match.index, garment.index))) return
+    const color = colorAliases[match[0]] ?? match[0]
+    if (!items.some((item, index) => {
+      if (!labels[index].includes(garment[0])) return false
+      const measured = getChatColor(item)
+      if (!measured) return false
+      return measured.name.includes(color) || item.colorName?.includes(color) || item.colorDetailName?.includes(match[0])
+    })) return
+  }
+  if (mentions.size >= 2) return text
 }

@@ -725,3 +725,13 @@ test('추천 기록에서 사라진 옷의 근거와 빈 항목은 숨기고 이
   assert.deepEqual(getRecommendationCriteria(recommendation), [season])
   assert.equal(recommendationPreview(recommendation), null)
 })
+
+test('모델이 직접 고른 코디에만 스타일링 포인트를 표시하고 설명 없는 대안은 비워 둔다', () => {
+  const { recommendation } = createEntry(1, 'winter', null)
+  recommendation.selectionCriteria = [{ label: '배색', value: '상하의 명도 대비', itemIds: [] }]
+  const stylingPoint = '니트와 데님을 함께 골랐습니다. 코트를 더해 단정하게 마무리했습니다.'
+  assert.equal(recommendationPreview({ ...recommendation, source: 'ai', stylingPoint }), stylingPoint)
+  assert.equal(recommendationPreview({ ...recommendation, source: 'fallback', stylingPoint }), null)
+  assert.equal(recommendationPreview({ ...recommendation, source: 'ai', stylingPoint: null }), null)
+  assert.equal(recommendationPreview(recommendation), '배색 · 상하의 명도 대비')
+})

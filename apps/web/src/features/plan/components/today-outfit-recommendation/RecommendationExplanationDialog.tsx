@@ -15,6 +15,7 @@ import { splitRecommendationSummary } from '../../utils/recommendationText'
 import { formatRecommendationHeadline } from '../../utils/todayOutfitRecommendation'
 
 interface RecommendationExplanationDialogProps {
+  stylingPoint?: string | null
   headline: string
   summary: string
   reasons: string[]
@@ -42,6 +43,7 @@ function comparisonItems(point: string, items: WardrobeItem[]) {
 
 /** 추천 결과·기록에서 연 설명을 공통 높이의 하단 시트에 표시한다. 긴 설명만 내부에서 스크롤하며 구성 편집 버튼과 돌아가기 동작은 유지한다. */
 export function RecommendationExplanationDialog({
+  stylingPoint,
   headline,
   summary,
   reasons,
@@ -128,7 +130,7 @@ export function RecommendationExplanationDialog({
               id="recommendation-explanation-title"
               className="text-base font-semibold"
             >
-              이 조합을 추천한 이유
+              {stylingPoint ? '스타일링 포인트' : '이 조합을 추천한 이유'}
             </h2>
           </div>
           {!backLabel && (
@@ -145,7 +147,18 @@ export function RecommendationExplanationDialog({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
-          {criteria ? (
+          {stylingPoint ? (
+            <>
+              <div className="flex h-36 gap-2 rounded-2xl bg-canvas p-3">
+                {items.map(item => (
+                  <div className="flex min-w-0 flex-1 items-center justify-center" key={item.id}>
+                    <ClosetItemVisual item={item} compact />
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 break-keep text-sm leading-6 text-ink/85 wrap-anywhere">{stylingPoint}</p>
+            </>
+          ) : criteria ? (
             <RecommendationCriteria criteria={criteria} items={items} />
           ) : (
             <>

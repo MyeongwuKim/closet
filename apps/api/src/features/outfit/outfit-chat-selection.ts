@@ -10,6 +10,7 @@ type Look = { candidateId: string; tip: string; point?: string }
 export type OutfitSelection = {
   model: string
   candidateId: string
+  stylingPoint?: string
   looks?: Look[]
   conversationScope?: 'new' | 'continue'
 }

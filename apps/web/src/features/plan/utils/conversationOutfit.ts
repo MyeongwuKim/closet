@@ -55,6 +55,7 @@ export function replaceConversationItem(
   return {
     ...choice, items, headline, summary, reasons, colorSchemeApplied,
     selectionCriteria: replacement.selectionCriteria,
+    stylingPoint: undefined,
     changes: { previous: choice, picked: [...picked, item.id], removed },
   }
 }
