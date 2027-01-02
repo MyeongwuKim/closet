@@ -54,13 +54,18 @@
   border: 1px solid var(--color-line);
   border-radius: 50%;
 }
-.studio-quick-rail { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; }
+.studio-quick-rail {
+  --quick-photo-height: clamp(80px, 13dvh, 128px);
+  /* 후보가 없어도 사진과 두 줄의 설명 높이를 유지한다. */
+  min-height: calc(var(--quick-photo-height) + 5px + 24px * 1.5);
+  line-height: 1.5;
+  display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; }
 .studio-quick-rail > button {
   flex: 0 0 min(calc((100% - 20px) / 3), 142px);
   min-width: 0;
   font-size: 12px;
 }
-.studio-quick-rail .studio-garment-photo { height: clamp(80px, 13dvh, 128px); aspect-ratio: auto; }
+.studio-quick-rail .studio-garment-photo { height: var(--quick-photo-height); aspect-ratio: auto; }
 .studio-quick-rail .studio-wardrobe-empty { flex: 1; min-height: 105px; }
 .studio-wardrobe {
   position: fixed;
@@ -243,7 +248,7 @@
   .studio-grid-heading > div::before { transition: transform 275ms cubic-bezier(.22, 1, .36, 1); }
 }
 @media (max-height: 720px) {
-  .studio-quick-rail .studio-garment-photo { height: 74px; }
+  .studio-quick-rail { --quick-photo-height: 74px; }
   .studio-wardrobe-body { gap: 3px; }
   .studio-wardrobe .outfit-picker-mini-look { display: none; }
   .studio-wardrobe-body > footer ol { max-height: 72px; }

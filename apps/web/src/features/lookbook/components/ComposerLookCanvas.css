@@ -100,7 +100,13 @@
   .composer-look-canvas__extras .composer-look-canvas__slot-caption { font-size: 11px; }
 }
 
+/* 첫 선택 전에도 옷 이름과 착용일 두 줄의 자리를 유지한다. */
+.composer-look-canvas__board:not(:has(.studio-selected-wear)) .composer-look-canvas__paper {
+  margin-bottom: calc(10px + 23px * 1.5);
+}
 .studio-selected-wear {
+  line-height: 1.5;
+  scrollbar-width: none;
   display: flex;
   flex: none;
   gap: 14px;
