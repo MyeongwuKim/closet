@@ -29,6 +29,14 @@ interface RecommendationExplanationDialogProps {
   onOpenDetails: () => void
 }
 
+/** 이름이 일치하는 옷이 두 벌로 확정될 때만 사진을 붙인다. 동명 상품과 이전 기록은 텍스트로 남긴다. */
+function comparisonItems(point: string, items: WardrobeItem[]) {
+  const names = point.split(' × ')
+  if (names.length !== 2 || names[0] === names[1]) return
+  const matches = names.map(name => items.filter(item => item.name.trim().replace(/\s+/gu, ' ') === name))
+  if (matches.every(group => group.length === 1)) return matches.map(group => group[0])
+}
+
 /** 추천 결과·기록에서 연 설명을 공통 높이의 하단 시트에 표시한다. 긴 설명만 내부에서 스크롤하며 구성 편집 버튼과 돌아가기 동작은 유지한다. */
 export function RecommendationExplanationDialog({
   headline,
@@ -52,6 +60,8 @@ export function RecommendationExplanationDialog({
   const { lead, details } = splitRecommendationSummary(summary)
   const points = [...new Set([...details, ...reasons])].filter(reason => reason !== thermal && !lead.includes(reason) &&
     reason !== '선택한 색감 조건을 충족하지 못해 기본 조합을 골랐어요.')
+  const pair = comparisonItems(points[0] ?? '', items)
+  const notes = pair ? points.slice(1) : points
   const recommendationLabel = style
     ? getOutfitStyleLabel(style)
     : isColorSchemeFallback
@@ -152,11 +162,28 @@ export function RecommendationExplanationDialog({
           )}
 
           {thermal && <p className="mt-3 text-xs leading-5 text-muted">{thermal}</p>}
-          {points.length > 0 && (
+          {pair && (
+            <div role="group" aria-label="비교한 옷" className="mt-4 grid grid-cols-2 gap-3">
+              {pair.map(item => (
+                <figure className="min-w-0" key={item.id}>
+                  <div aria-hidden="true" className="flex h-32 items-center justify-center overflow-hidden rounded-2xl bg-canvas">
+                    <ClosetItemVisual item={item} />
+                  </div>
+                  <figcaption className="mt-2 flex items-start gap-1.5 text-sm leading-5 font-semibold break-keep wrap-anywhere">
+                    {item.colorMode === 'solid' && /^#[a-f0-9]{6}$/i.test(item.colorHex) && (
+                      <span aria-hidden="true" className="mt-1 size-3 shrink-0 rounded-full border border-ink/15" style={{ backgroundColor: item.colorHex }} />
+                    )}
+                    {item.name}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          )}
+          {notes.length > 0 && (
             <div className="mt-5 border-t border-line pt-4">
               <h3 className="text-sm font-semibold">조합 포인트</h3>
               <ol className="mt-3 space-y-3">
-                {points.map((reason, index) => (
+                {notes.map((reason, index) => (
                   <li
                     className="flex items-start gap-2.5 text-sm leading-6 text-ink"
                     key={`${reason}-${index}`}

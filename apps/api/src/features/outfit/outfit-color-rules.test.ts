@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getChatColor, getColorHarmonyScore, getColorMatchEvidence, getColorPaletteKey, getColorSchemeFitScore, createRecentPalettePenalty, recommendOutfitColors, type ColorRuleItem } from './outfit-color-rules.js'
+import { describeOutfitColors, getChatColor, getColorHarmonyScore, getColorMatchEvidence, getColorPaletteKey, getColorSchemeFitScore, createRecentPalettePenalty, recommendOutfitColors, type ColorRuleItem } from './outfit-color-rules.js'
 
 function item(hex: string | null, category: ColorRuleItem['category'] = 'top', name = '블루'): ColorRuleItem {
   return { name, category, colorName: name, colorHex: hex, colorMode: 'solid' }
@@ -207,4 +207,14 @@ test('채팅 배색은 실제 단색의 검정·차콜·짙은 갈색을 구별�
   }
   assert.equal(getChatColor(item(null)), undefined)
   assert.equal(getChatColor(item('no-hex')), undefined)
+})
+
+test('니트와 스커트는 실제 밝기 순서와 비교한 옷만 표시하고 허리선을 추정하지 않는다', () => {
+  const top = item('#F6EEDC', 'top', '울리 칼라 니트 아이보리')
+  const bottom = item('#353639', 'bottom', '랩 플리츠 스커트 차콜')
+  const result = describeOutfitColors([top, bottom])
+  assert.equal(result?.summary, '밝은 상의와 짙은 하의의 대비')
+  assert.equal(result?.reason, '울리 칼라 니트 아이보리 × 랩 플리츠 스커트 차콜')
+  assert.equal(describeOutfitColors([{ ...top, colorHex: bottom.colorHex }, { ...bottom, colorHex: top.colorHex }])?.summary,
+    '짙은 상의와 밝은 하의의 대비')
 })

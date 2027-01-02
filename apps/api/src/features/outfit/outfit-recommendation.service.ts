@@ -20,6 +20,7 @@ import {
   wardrobeRepository,
 } from '../wardrobe/wardrobe.repository.js'
 import { getObservedRecommendationAttributes, hasGroundedFitDescription } from './recommendation-evidence.js'
+import { isBulkyTop } from './outfit-style-rules.js'
 import { rankOutfitMatchCandidates } from './outfit-recommendation-matching.js'
 import { withRecommendationCredit } from '../preview-credits/recommendation-credit.service.js'
 
@@ -334,9 +335,20 @@ export const outfitRecommendationService = {
     const selectedItems = selectedItemIds.map(
       (itemId) => selectedItemById.get(itemId)!,
     )
+    // 직접 배치한 옷은 보존하고, 두꺼운 상의와 중간 옷을 겹쳐 입는 추천만 제외한다.
+    if (input.targetCategory === 'midlayer' && selectedItems.some(isBulkyTop)) {
+      return {
+        ...createFallbackRecommendation(selectedItems, [], input.targetCategory),
+        headline: '중간 아우터 없이 입는 코디',
+        summary: '선택한 상의에는 중간 아우터를 따로 추천하지 않습니다.',
+        recommendedColors: [],
+      }
+    }
+    const hasMiddle = input.targetCategory === 'top' && selectedItems.some(item => item.category === 'midlayer')
     const selectedIdSet = new Set(selectedItemIds)
     const candidates = (await wardrobeRepository.findMany(userId, { category: input.targetCategory })).filter(
-      (item) => !selectedIdSet.has(item.id) && item.classificationStatus === 'classified' && !isWardrobeRecommendationPaused(item, getKoreaDate()),
+      (item) => !(hasMiddle && isBulkyTop(item)) &&
+        !selectedIdSet.has(item.id) && item.classificationStatus === 'classified' && !isWardrobeRecommendationPaused(item, getKoreaDate()),
     ) as WardrobeItemWithImages[]
 
     const fallback = createFallbackRecommendation(

@@ -184,6 +184,10 @@ for (const viewport of [
 ]) {
   test(`${viewport.name}: 계절을 고르면 색감 단계 없이 추천 결과를 열고 설명을 본다`, async ({ page, mockApi }, testInfo) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    mockApi.wardrobeItems = [
+      createWardrobeItem({ id: 'knit', name: '울리 칼라 니트 아이보리', category: 'top', colorHex: '#F6EEDC', colorMode: 'solid' }),
+      createWardrobeItem({ id: 'skirt', name: '랩 플리츠 스커트 차콜', category: 'bottom', colorHex: '#353639', colorMode: 'solid' }),
+    ]
     const browserErrors: string[] = []
     page.on('pageerror', (error) => browserErrors.push(error.message))
     const requests: RecommendationRequest[] = []
@@ -194,9 +198,9 @@ for (const viewport of [
       const input = request.variables!.input!
       await route.fulfill({ json: { data: { todayOutfitRecommendation: {
         date: input.date, season: input.season, ready: true, combinationCount: 2,
-        headline: '니트 중심 코디', summary: '옷장에 있는 옷으로 골랐어요.',
+        headline: '니트 중심 코디', summary: '밝은 상의와 짙은 하의의 대비',
         style: null, colorSchemeApplied: true, items: mockApi.wardrobeItems,
-        reasons: ['밝은 상의와 짙은 하의로 밝기 차이를 줬어요.'],
+        reasons: ['울리 칼라 니트 아이보리 × 랩 플리츠 스커트 차콜', '몸에 맞는 상의와 여유 있는 하의'],
         profileSummary: [], model: 'fixture', source: 'fallback', weather: null,
       } } } })
     })
@@ -222,7 +226,11 @@ for (const viewport of [
     await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-recommendation-result.png`), animations: 'disabled' })
     await sheet.getByRole('button', { name: '설명 전체 보기' }).click()
     const explanation = page.getByRole('dialog', { name: '이 조합을 추천한 이유' })
-    await expect(explanation.getByText('밝은 상의와 짙은 하의로 밝기 차이를 줬어요.')).toBeVisible()
+    const pair = explanation.getByRole('group', { name: '비교한 옷' })
+    await expect(pair.locator('figcaption')).toHaveText(['울리 칼라 니트 아이보리', '랩 플리츠 스커트 차콜'])
+    await expect(pair.locator('figcaption span').first()).toHaveCSS('background-color', 'rgb(246, 238, 220)')
+    await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-color-pair.png`), animations: 'disabled' })
+    await expect(explanation.getByText('몸에 맞는 상의와 여유 있는 하의')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     expect(browserErrors).toEqual([])
   })

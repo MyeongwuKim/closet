@@ -22,6 +22,10 @@ export function splitRecommendationSummary(summary: string) {
 /** 이전 서버와 저장 기록의 기본 추천 문구를 현재 화면 문구로 바꾼다. */
 function formatRecommendationCopy(value: string, hasWeather = false): string {
   const text = cleanRecommendationText(value)
+  // 이전 배색 문구에서도 상품명을 문장에 끼워 넣지 않고 비교한 순서만 복원한다.
+  if (text === '위아래 밝기 차이가 커서 허리선이 또렷해 보여요.') return '상의와 하의의 밝기 대비'
+  const pair = /^(?:같은 계열이어도 )?(.+) 쪽이 더 짙어서 (.+) 색이 한층 밝아 보여요\.$/u.exec(text)
+  if (pair) return `${pair[2]} × ${pair[1]}`
   // 저장된 문장 중 이전 서버가 일괄로 붙인 질감·외출 안내만 뺀다. 개인 체감 기록은 보존한다.
   if (/^체감온도가 -?\d+(?:\.\d+)?°C라 (?:외출할 땐 .+까지 챙겨 입으세요|밖에서는 .+ 위에 .+까지 겹쳐 입어 보세요)\.$/u.test(text)) return ''
   if (/^체감 -?\d+(?:\.\d+)?°C(?:라 겉옷을 더해 보온을 챙겼어요|에 맞춰 .+ 위에 겉옷을 겹쳐 입는 구성이에요)\.$/u.test(text)) return ''

@@ -702,3 +702,12 @@ test('같은 옷 조합의 체감 근거가 바뀌어도 이전 결과는 기록
     assert.deepEqual(readTodayRecommendationHistory('viewer', entry.date, entry.season, null, undefined, 'auto', 'unknown'), [])
   })
 })
+
+test('저장한 코디의 허리선 추정 문구를 배색과 비교한 상품명으로 정리한다', () => {
+  const recommendation = createEntry(0, 'winter', null).recommendation
+  recommendation.summary = '위아래 밝기 차이가 커서 허리선이 또렷해 보여요.'
+  recommendation.reasons = ['랩 플리츠 스커트 차콜 쪽이 더 짙어서 울리 칼라 니트 아이보리 색이 한층 밝아 보여요.']
+  const displayed = normalizeRecommendationText(recommendation)
+  assert.equal(displayed.summary, '상의와 하의의 밝기 대비')
+  assert.deepEqual(displayed.reasons, ['울리 칼라 니트 아이보리 × 랩 플리츠 스커트 차콜'])
+})

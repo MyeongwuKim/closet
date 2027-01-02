@@ -499,6 +499,45 @@ test('보류한 옷은 자동 추천에서 제외하고 재개 날짜와 직접 
   assert.ok(explicit.items.some((item) => item.id === 'top'))
 })
 
+test('체감 영하 3.5도에 기준 코트와 칼라 니트가 있으면 카디건을 사이에 추가하지 않는다', async (t) => {
+  setupWardrobe(t, [
+    createItem('coat', 'outer', { name: '노블 코트 베이지', seasons: ['winter'] }),
+    createItem('knit', 'top', { name: '울리 칼라 니트 아이보리', seasons: ['winter'] }),
+    createItem('skirt', 'bottom', { name: '랩 플리츠 스커트 차콜', seasons: ['winter'] }),
+    createItem('boots', 'shoes', { name: '첼시 부츠', seasons: ['winter'] }),
+    createItem('cardigan', 'midlayer', { name: '카디건', seasons: ['winter'] }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    date: '2027-01-02', season: 'winter', baseItemId: 'coat',
+    weather: {
+      date: '2027-01-02', temperatureC: -2, minTemperatureC: -7, maxTemperatureC: 1, apparentTemperatureC: -3.5,
+      precipitationProbability: 0, weatherCode: 0, summary: '맑음', recommendedSeason: 'winter',
+      source: 'open-meteo', attribution: 'Open-Meteo', attributionUrl: 'https://open-meteo.com/',
+    },
+  })
+  assert.equal(result.ready, true)
+  assert.deepEqual(result.items.map(item => item.id).sort(), ['boots', 'coat', 'knit', 'skirt'])
+})
+
+test('코디 편집에서도 두꺼운 집업 니트에 중간 아우터를 추천하지 않는다', async (t) => {
+  const top = createItem('top', 'top', { name: '두꺼운 집업 니트' })
+  setupWardrobe(t, [createItem('cardigan', 'midlayer')])
+  t.mock.method(wardrobeRepository, 'findManyOwnedByIds', async () => [top])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const reserve = t.mock.method(recommendationCreditRepository, 'reserve', async () => { throw new Error('예약 불가') })
+  const result = await outfitRecommendationService.recommend(userId, { selectedItemIds: ['top'], targetCategory: 'midlayer' })
+  assert.deepEqual(result.candidates, [])
+  assert.deepEqual(result.recommendedColors, [])
+  assert.equal(reserve.mock.callCount(), 0)
+})
+
+test('중간 아우터를 먼저 고르면 얇은 니트는 남기고 두꺼운 니트는 상의 후보에서 뺀다', async (t) => {
+  setupWardrobe(t, [createItem('도톰한 니트', 'top'), createItem('얇은 집업 니트', 'top')])
+  t.mock.method(wardrobeRepository, 'findManyOwnedByIds', async () => [createItem('cardigan', 'midlayer')])
+  const result = await outfitRecommendationService.recommend(userId, { selectedItemIds: ['cardigan'], targetCategory: 'top' })
+  assert.deepEqual(result.candidates.map(candidate => candidate.item.name), ['얇은 집업 니트'])
+})
+
 test('선택 옷의 스타일 추천도 보류한 후보를 제외한다', async (t) => {
   const top = createItem('top', 'top')
   setupWardrobe(t, [createItem('paused', 'bottom', { wearAvoidanceReason: 'fit_issue' }), createItem('ready', 'bottom')])
@@ -768,8 +807,8 @@ test('AI 후보에 기준 아이템을 전달하고 응답에도 같은 기준 �
   assert.ok(candidates.every(({ itemNumbers }) => itemNumbers.includes(baseItemNumber)))
   assert.equal(result.source, 'ai')
   assert.equal(result.headline, 'base-outer 중심 코디')
-  assert.match(result.summary, /밝기가 비슷해/)
-  assert.ok(result.reasons.some((reason) => reason.includes('무채색')))
+  assert.equal(result.summary, '무채색으로 맞춘 두 벌')
+  assert.ok(result.reasons.some(reason => reason.includes(' × ')))
   assert.ok(result.items.some((item) => item.id === baseItem.id))
 })
 
@@ -886,8 +925,8 @@ test('추천 카드에서는 실제 옷을 말하고 색 대비 설명에서도 
   ])
   const result = await todayOutfitRecommendationService.recommend(userId, { ...input, baseItemId: 'coat' })
   assert.equal(result.headline, '올리브 코트 중심 코디')
-  assert.match(result.summary, /밝기 차이.*허리선/)
-  assert.ok(result.reasons.some(reason => reason.includes('아이보리 니트') && reason.includes('브라운 팬츠') && reason.includes('짙')))
+  assert.equal(result.summary, '밝은 상의와 짙은 하의의 대비')
+  assert.ok(result.reasons.includes('아이보리 니트 × 브라운 팬츠'))
 })
 
 test('풀오버와 코듀로이 팬츠에 코트를 고른 이유를 상품명 나열 대신 색과 질감으로 설명한다', async (t) => {
@@ -901,9 +940,9 @@ test('풀오버와 코듀로이 팬츠에 코트를 고른 이유를 상품명 �
   ])
   const result = await todayOutfitRecommendationService.recommend(userId, { ...input, baseItemId: 'coat' })
   assert.equal(result.source, 'fallback')
-  assert.match(result.summary, /밝기 차이.*허리선/)
+  assert.equal(result.summary, '밝은 상의와 짙은 하의의 대비')
   assert.ok(result.reasons.some(reason => reason.includes('풀오버') && reason.includes('팬츠')))
-  assert.ok(result.reasons.includes('코듀로이에 단색 상의를 입으면 무늬가 없어도 심심하지 않아요.'))
+  assert.ok(result.reasons.includes('단색 상의와 코듀로이 하의의 골지 질감'))
   assert.ok(result.reasons.some(reason => reason.includes('더플코트')))
   assert.equal(new Set([result.summary, ...result.reasons]).size, 4)
   assert.doesNotMatch([result.summary, ...result.reasons].join(' '), /매치했어요|체형|슬림|단색 옷과 함께 입으면/)
@@ -957,7 +996,7 @@ test('추운 날에도 기온은 예보에 남기고 조합 포인트에는 겉�
   assert.ok(result.items.some(item => item.id === '더플코트'))
   assert.equal(result.weather?.temperatureC, 10)
   assert.equal(result.weather?.apparentTemperatureC, 8)
-  assert.ok(result.reasons.some(reason => /더플코트.*하의.*차분/.test(reason)))
+  assert.ok(result.reasons.some(reason => /하의와 밝기가 비슷한 겉옷.*더플코트/.test(reason)))
   assert.doesNotMatch(result.reasons.join(' '), /체감|외출|챙겨|겹쳐 입어|°C/)
 })
 
@@ -1026,7 +1065,8 @@ test('요청한 톤온톤 설명은 색의 차이를 설명하고 같은 핏과 
 
   const result = await todayOutfitRecommendationService.recommend(userId, { ...input, baseItemId: 'coat', colorScheme: 'tone-on-tone' })
   assert.equal(result.colorSchemeApplied, true)
-  assert.deepEqual(result.reasons, ['같은 계열이어도 네이비 피코트 쪽이 더 짙어서 워시드 블루 데님 색이 한층 밝아 보여요.'])
+  assert.equal(result.summary, '같은 색 계열에서 밝기를 달리한 톤온톤')
+  assert.deepEqual(result.reasons, ['네이비 피코트 × 워시드 블루 데님'])
 })
 
 test('현재 위치 날씨를 추천 결과에 유지한다', async (t) => {

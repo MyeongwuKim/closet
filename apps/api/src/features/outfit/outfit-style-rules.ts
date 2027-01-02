@@ -395,6 +395,21 @@ function isMidLayer(item: StyleRuleItem) {
   )
 }
 
+/** 두꺼운 상의와 집업·칼라 니트는 중간 옷 대신 바로 겉옷을 입도록 한다. 얇은 니트는 겹쳐 입을 수 있다. */
+export function isBulkyTop(item: StyleRuleItem) {
+  if (!fitsRole(item, 'top')) return false
+  const { material, warmth, texture, confidence } = getFashionAttributes(item)
+  const text = (item.name + (item.subcategory ?? '')).toLowerCase().replace(/\s+/g, '')
+  if (/두꺼|두툼|도톰|헤비게이지|청키/.test(text)) return true
+  if (warmth === 'light' || /얇은|썸머|여름용/.test(text)) return false
+  if (warmth === 'heavy') return true
+  if (material !== 'knit' && !/니트|스웨터|knit|sweater/.test(text)) return false
+  if (/집업|지퍼|하프집|반집|카라|칼라|zip|collar/.test(text)) return true
+  const detail = item.fashionAttributes as Partial<FashionItemAttributes> | null
+  return confidence >= 0.6 && (detail?.frontOpeningStyle === 'halfZip' || detail?.frontOpeningStyle === 'zipper' ||
+    detail?.necklineStyle === 'collar' || texture === 'cableKnit' || texture === 'boucle' || texture === 'fuzzy')
+}
+
 function isInsulatingGarment(item: StyleRuleItem) {
   const { material, warmth } = getFashionAttributes(item)
   const text = `${item.name} ${item.subcategory ?? ''}`.toLocaleLowerCase()
@@ -870,10 +885,16 @@ export function buildOutfitCombinations<T extends StyleRuleItem>(
   const requestScores = request && (request.occasion || request.cleanPreferred || request.brightness || request.mood || request.comfortPreferred || colorMatches)
     ? new Map(availableItems.map(item => [item.id, getRequestScore(item, request, apparentTemperatureC) + (colorMatches?.has(item.id) ? 4 : 0)]))
     : undefined
+  const bulkyTops = new Set(availableItems.filter(isBulkyTop))
   const combinations = new Map<string, T[]>()
   let warmestRank = Number.POSITIVE_INFINITY
 
   const push = (selectedItems: T[]) => {
+    // 생성·교체 모두 상의와 하의 다음에 중간 옷, 겉옷 순으로 전달한다. 겸용 겉옷 한 벌은 유지한다.
+    if (bulkyTops.has(selectedItems[0])) {
+      const layer = selectedItems[2]
+      if (layer && isMidLayer(layer) && (layer.category !== 'outer' || selectedItems.slice(3).some(isOuterLayer))) return
+    }
     if (candidateMatches && !selectedItems.some(item => candidateMatches.has(item.id))) return
     if (colorMatches && !selectedItems.some(item => colorMatches.has(item.id))) return
     for (const id of pinned) if (!selectedItems.some((item) => item.id === id)) return

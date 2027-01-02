@@ -570,15 +570,15 @@ function describeSelectedCombination(
   const lead = baseItem ?? outer ?? inner
   const colors = describeOutfitColors(items.map(item => ({ ...item, name: label(item) })), colorScheme)
   const accessory = accessoryColorReason(items)
-  if (accessory) reasons.push(accessory.text)
   if (colors && !accessory?.accent) reasons.push(colors.reason)
+  if (accessory) reasons.push(accessory.text)
   const topAttributes = top && getObservedRecommendationAttributes(top)
   const bottomAttributes = bottom && getObservedRecommendationAttributes(bottom)
   if (topAttributes && bottomAttributes) {
     if (topAttributes.silhouette === 'slim' && ['relaxed', 'oversized'].includes(bottomAttributes.silhouette)) {
-      reasons.push('몸에 맞는 상의 덕분에 하의의 넉넉한 핏이 더 잘 보여요.')
+      reasons.push('몸에 맞는 상의와 여유 있는 하의')
     } else if (bottomAttributes.silhouette === 'slim' && ['relaxed', 'oversized'].includes(topAttributes.silhouette)) {
-      reasons.push('넉넉한 상의에 슬림한 하의를 맞춰 전체가 부해 보이지 않아요.')
+      reasons.push('여유 있는 상의와 슬림한 하의')
     }
   }
   if (colors?.outerReason) reasons.push(colors.outerReason)
@@ -587,12 +587,12 @@ function describeSelectedCombination(
   if (top?.colorMode === 'solid' && (!topAttributes || topAttributes.pattern === 'solid') &&
     bottom?.colorMode === 'solid' && bottomAttributes?.pattern === 'solid' &&
     stored && typeof stored === 'object' && 'texture' in stored && stored.texture === 'corduroy') {
-    reasons.push('코듀로이에 단색 상의를 입으면 무늬가 없어도 심심하지 않아요.')
+    reasons.push('단색 상의와 코듀로이 하의의 골지 질감')
   }
   const comfort = comfortPreferred ? describeComfort(items) : undefined
   const summary = comfort ?? colors?.summary ?? reasons.shift() ?? (bottom
-    ? '상의와 하의를 같은 계절에 입을 수 있는 옷에서 골랐어요.'
-    : '원피스 한 벌로 상하의를 따로 맞출 필요가 없어요.')
+    ? '같은 계절에 입기 좋은 상하의'
+    : '원피스 중심의 코디')
   return { headline: `${label(lead)} 중심 코디`, summary, reasons }
 }
 

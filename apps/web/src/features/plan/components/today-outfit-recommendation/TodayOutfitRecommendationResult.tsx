@@ -376,7 +376,7 @@ export function TodayOutfitRecommendationResult({
                 aria-expanded={activeOverlay === 'explanation'}
                 aria-label="설명 전체 보기"
               >
-                <span>추천 이유{recommendation.reasons.length > 0 && ` ${recommendation.reasons.length}가지`}</span>
+                <span>코디 포인트</span>
                 <span className="inline-flex items-center gap-1 text-xs text-accent">설명 전체 보기 <ChevronRight size={14} /></span>
               </button>
             </div>

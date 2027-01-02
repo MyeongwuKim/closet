@@ -74,7 +74,7 @@ export function OutfitPreviewDialogView({
           <div className="min-w-0 flex-1">
             <h2 id="outfit-preview-title" className="text-base font-semibold">
               {isLoading
-                ? onRetryLoad ? '완성된 AI 룩북을 불러오고 있어요' : 'AI가 룩북을 만들고 있어요'
+                ? onRetryLoad ? '완성된 AI 룩북을 불러오고 있어요' : 'AI 룩북 생성 중'
                 : isSuccess
                   ? 'AI 룩북 미리보기'
                   : onRetryLoad ? '완성된 AI 룩북을 불러오지 못했어요' : '미리보기를 만들지 못했어요'}
@@ -121,9 +121,9 @@ export function OutfitPreviewDialogView({
 
               {!onRetryLoad && (
                 <div className="mt-6 text-center">
-                  <strong className="text-sm font-semibold">창을 닫아도 계속 만들어요.</strong>
+                  <strong className="text-sm font-semibold">이 창은 닫아도 됩니다.</strong>
                   <p className="mt-1 text-xs leading-5 text-muted">
-                    {isNativeWebViewRuntime() ? '알림을 켜면 완성 알림을 받아요.' : '완성되면 화면에 알림이 떠요.'}
+                    {isNativeWebViewRuntime() ? '완료 알림은 설정에서 켤 수 있습니다.' : '룩북이 완성되면 화면에 알림이 표시됩니다.'}
                   </p>
                 </div>
               )}
@@ -163,7 +163,7 @@ export function OutfitPreviewDialogView({
               onClick={closePreview}
               className="min-h-12 w-full rounded-xl bg-accent px-4 py-3 text-sm font-bold text-white"
             >
-              닫고 계속 둘러보기
+              계속 둘러보기
             </button>
           </footer>
         )}
