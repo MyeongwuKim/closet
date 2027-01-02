@@ -364,6 +364,8 @@ test('삭제된 옷 사진의 실제 DB 참조 보호·정리·동시 연결을 
   })
 
   await t.test('생성 입력 검증 뒤 정리가 먼저 시작되면 작업 예약과 사용권 차감도 만들지 않는다', async (st) => {
+    const { mockPreviewTasks } = await import('../outfit/preview-task.fixture.js')
+    mockPreviewTasks(st)
     const owner = await createOwner()
     const upper = await createItem(owner.id, false)
     const bottom = await createItem(owner.id, false, 'bottom')

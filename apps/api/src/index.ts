@@ -6,7 +6,6 @@ import { createSharedAiExecutor } from './lib/ai/shared-ai-executor.js'
 import { installAiExecutor } from './lib/ai/ai-execution.js'
 import { registerPreviewTaskRoutes } from './features/outfit/preview-task-routes.js'
 import { configurePreviewDispatch } from './features/outfit/preview-dispatch.js'
-import { startPreviewWorker } from './features/outfit/preview-job.worker.js'
 import { createServerBanner } from './lib/server-banner.js'
 import { startWearWeatherWorker } from './features/planner/wear-weather.service.js'
 import { ensureWearWeatherStorage } from './features/planner/wear-weather.repository.js'
@@ -29,11 +28,10 @@ installAiExecutor(createSharedAiExecutor())
 const previewTasks = configurePreviewDispatch(process.env)
 const app = await buildApp()
 if (previewTasks) registerPreviewTaskRoutes(app, previewTasks)
-let stopPreviewWorker: (() => Promise<void>) | undefined
 let stopWearWeatherWorker: (() => Promise<void>) | undefined
 let stopRediscoveryPushWorker: (() => Promise<void>) | undefined
 let stopAccountImageCleanupWorker: (() => Promise<void>) | undefined
-app.addHook('onClose', async () => { await Promise.all([stopPreviewWorker?.(), stopWearWeatherWorker?.(), stopRediscoveryPushWorker?.(), stopAccountImageCleanupWorker?.()]) })
+app.addHook('onClose', async () => { await Promise.all([stopWearWeatherWorker?.(), stopRediscoveryPushWorker?.(), stopAccountImageCleanupWorker?.()]) })
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => { void app.close().then(() => process.exit(0)) })
 }
@@ -42,7 +40,6 @@ const host = process.env.HOST ?? '0.0.0.0'
 
 try {
   await app.listen({ host, port })
-  if (!previewTasks) stopPreviewWorker = startPreviewWorker()
   stopWearWeatherWorker = startWearWeatherWorker()
   stopRediscoveryPushWorker = startRediscoveryPushWorker()
   stopAccountImageCleanupWorker = startAccountImageCleanupWorker()

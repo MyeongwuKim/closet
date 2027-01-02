@@ -79,10 +79,10 @@ export const previewJobRepository = {
       where: { id, status: 'queued', expiresAt: { gt: new Date() } }, select: { id: true },
     }))
   },
-  /** 대기 중 한 작업을 비교·갱신으로 가져온다. 다른 서버가 먼저 가져갔으면 null이다. */
-  async claim(id?: string) {
+  /** 전달받은 ID의 대기 작업을 비교·갱신으로 가져온다. 다른 서버가 먼저 가져갔으면 null이다. */
+  async claim(id: string) {
     const now = new Date()
-    const job = await prisma.aiPreviewJob.findFirst({ where: { ...(id !== undefined ? { id } : {}), status: 'queued', requestStartedAt: null, expiresAt: { gt: now }, OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }] }, orderBy: { createdAt: 'asc' } })
+    const job = await prisma.aiPreviewJob.findFirst({ where: { id, status: 'queued', requestStartedAt: null, expiresAt: { gt: now }, OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }] } })
     if (!job) return null
     const leaseToken = randomUUID()
     const claimed = await prisma.aiPreviewJob.updateMany({ where: { id: job.id, attempts: job.attempts, status: 'queued', requestStartedAt: null, expiresAt: { gt: new Date() } }, data: { status: 'processing', leaseToken, leaseUntil: new Date(now.getTime() + PREVIEW_JOB_LEASE_MS), attempts: { increment: 1 } } })
