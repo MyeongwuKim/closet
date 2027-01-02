@@ -94,7 +94,14 @@
   border-radius: 14px;
 }
 .studio-wardrobe .outfit-picker-mini-look__rail { margin-left: auto; }
-.studio-wardrobe .outfit-picker-mini-look__rail > div { background: transparent; }
+.studio-wardrobe .outfit-picker-mini-look__rail > div {
+  background: transparent;
+  grid-template-rows: minmax(0, 1fr) auto;
+  flex-basis: auto;
+  min-width: 62px;
+  white-space: nowrap;
+}
+.studio-wardrobe .outfit-picker-mini-look__rail > div > :first-child { max-width: 48px; max-height: 39px; }
 .studio-wardrobe .outfit-picker-mini-look__heading span { display: none; }
 .studio-wardrobe-search {
   display: flex;
@@ -249,3 +256,12 @@
 @media (max-width: 370px) {
   .studio-quick-heading > button:first-child span { display: none; }
 }
+
+.studio-grid-heading select {
+  min-height: 36px;
+  max-width: 42%;
+  color: var(--color-ink);
+  font-size: 12px;
+}
+small.studio-wear { display: block; font-size: 11px; color: var(--color-muted); }
+small.studio-wear[data-recent="true"] { color: var(--color-accent); font-weight: 600; }

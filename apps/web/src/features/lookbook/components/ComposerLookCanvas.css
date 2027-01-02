@@ -99,3 +99,13 @@
   .composer-look-canvas__extras { column-gap: 5px; }
   .composer-look-canvas__extras .composer-look-canvas__slot-caption { font-size: 11px; }
 }
+
+.studio-selected-wear {
+  display: flex;
+  flex: none;
+  gap: 14px;
+  padding-block: 5px;
+  overflow-x: auto;
+  font-size: 12px;
+}
+.studio-selected-wear li { display: grid; flex: none; max-width: 128px; }

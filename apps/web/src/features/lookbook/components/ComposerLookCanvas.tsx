@@ -1,10 +1,12 @@
+import { getKoreaPlannerToday } from '../../plan/utils/plannerWear'
+import { StudioWearLabel } from './StudioWearLabel'
 import { useRef, type ReactNode } from 'react'
 import type { WardrobeItem } from '@closet/types'
 import { Plus, X } from 'lucide-react'
 import { ClothingCategoryIcon } from '../../../components/ClothingCategoryIcon'
 import { ArchivedWardrobeItemBadge } from '../../closet/components/ArchivedWardrobeItemBadge'
 import { ClosetItemVisual } from '../../closet/components/ClosetItemVisual'
-import type { OutfitSelectionCategory } from '../utils/outfitSelection'
+import { getOutfitSelectionCategory, outfitSelectionLabels, type OutfitSelectionCategory } from '../utils/outfitSelection'
 import type { OutfitWardrobeItem } from '../types'
 import { outfitSlots, type OutfitSlot } from './outfitSlots'
 import './ComposerLookCanvas.css'
@@ -104,6 +106,7 @@ function ComposerLookSlot({
 export function ComposerLookCanvas({
   selectedItems, baseLayerControl, lookName, activeSlot, selectableCategories, className = '', onSlotSelect, onItemRemove,
 }: ComposerLookCanvasProps) {
+  const today = getKoreaPlannerToday()
   const hasDress = selectedItems.some(item => item.category === 'dress' && !item.isBaseLayer)
   const title = lookName?.trim() || '새로운 코디'
   const primary = ['outer', 'top', 'shoes', 'bottom']
@@ -127,6 +130,18 @@ export function ComposerLookCanvas({
             {outfitSlots.filter(slot => primary.includes(slot.id) && !(hasDress && slot.id === 'bottom')).map(renderSlot)}
           </div>
         </div>
+        {selectedItems.length > 0 && (
+          <ul aria-label="담은 옷 착용 기록" className="studio-selected-wear">
+            {selectedItems.map(item => (
+              <li key={item.id}>
+                <span className="truncate">
+                  <b>{item.isBaseLayer ? '이너' : outfitSelectionLabels[getOutfitSelectionCategory(item) ?? 'other']}</b> {item.name}
+                </span>
+                <StudioWearLabel date={item.lastWornAt} today={today} />
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="composer-look-canvas__extras">
           {baseLayerControl}
           {outfitSlots.filter(slot => !primary.includes(slot.id)).map(renderSlot)}
