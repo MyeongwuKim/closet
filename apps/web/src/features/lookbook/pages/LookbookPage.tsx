@@ -63,6 +63,7 @@ export function LookbookPage() {
   const linkedPreviewAssetId = linkedOutfitId && searchParams.get('preview') === 'open'
     ? searchParams.get('previewAssetId')
     : null
+  const linkedPreviewItems = (searchParams.get('previewItems') ?? '').split(',').filter(Boolean)
   const sortOrder = searchParams.get('sort') === 'oldest' ? 'oldest' : 'latest'
   const rawTemperatureRange = searchParams.get('wearTemperature')
   const temperatureFilter = temperatureRanges.find((range) => range.value !== 'all' && range.value === rawTemperatureRange)
@@ -393,10 +394,8 @@ export function LookbookPage() {
           items={items}
           completedPreview={linkedPreviewAssetId ? {
             assetId: linkedPreviewAssetId,
-            compositionKey: getOutfitPreviewCompositionKey(
-              (searchParams.get('previewItems') ?? '').split(',').filter(Boolean),
-              searchParams.get('previewStyle') ?? '',
-            ),
+            itemIds: linkedPreviewItems,
+            compositionKey: getOutfitPreviewCompositionKey(linkedPreviewItems, searchParams.get('previewStyle') ?? ''),
             onClose: closeCompletedPreview,
           } : undefined}
           readDetails={<OutfitWearRecords itemIds={selectedOutfit.layers.map((layer) => layer.wardrobeItemId).sort()} />}

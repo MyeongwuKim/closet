@@ -7,6 +7,7 @@ export interface ColorRuleItem {
   name: string
   category: ClothingCategory | null
   colorName: string | null
+  colorDetailName?: string | null
   colorHex: string | null
   colorMode: string | null
 }
@@ -97,9 +98,11 @@ export function getChatColor(item: ColorRuleItem) {
   const color = !isComplex(item) && toOklch(item.colorHex)
   if (!color) return
   const { lightness, chroma, hue } = color
-  // 짙은 브라운은 절대 채도가 낮아도 검정과 구별된다. 차콜은 중립색 범위에서만 쓴다.
-  if (chroma > rules.neutralChroma && hue >= 35 && hue < 85 && lightness < 0.6) {
-    return { name: '브라운', lightness }
+  // 검정에 가까운 갈색은 단색 표본의 색상각과 등록한 세부 색이 함께 뒷받침할 때만 구분한다.
+  if (hue >= 35 && hue < 85 && lightness < 0.6) {
+    const darkBrown = /^(?:다크\s*브라운|진갈색|짙은 갈색)$/u.test(item.colorDetailName?.trim() ?? '')
+    if (darkBrown && lightness < rules.darkLightness && chroma >= 0.008) return { name: '다크 브라운', lightness }
+    if (chroma > rules.neutralChroma) return { name: '브라운', lightness }
   }
   if (chroma > rules.toneInToneChroma) return { name: getPaletteColorName(color), lightness }
   const name = lightness < 0.33 ? '블랙' : lightness < rules.darkLightness ? '차콜'

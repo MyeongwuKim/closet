@@ -1,4 +1,4 @@
-import type { WardrobeItem } from '@closet/types'
+import { MAX_OUTFIT_ITEMS, type WardrobeItem } from '@closet/types'
 import type { OutfitWardrobeItem, SavedOutfit } from '../types'
 import { applyOutfitLayerSlot } from './outfitSelection'
 
@@ -11,4 +11,9 @@ export function getSavedOutfitItems(outfit: Pick<SavedOutfit, 'layers' | 'outfit
     const positionedItem = applyOutfitLayerSlot(item, layer.slot)
     return [layer.isBaseLayer ? { ...positionedItem, isBaseLayer: true } : positionedItem]
   })
+}
+
+/** 알림을 연 뒤 조합이 달라져도 생성 당시 ID 순서로 복원한다. 조회되지 않는 옷은 다른 옷으로 대체하지 않는다. */
+export function getPreviewItemsById(ids: string[], items: WardrobeItem[]) {
+  return [...new Set(ids)].slice(0, MAX_OUTFIT_ITEMS).flatMap(id => items.find(item => item.id === id) ?? [])
 }

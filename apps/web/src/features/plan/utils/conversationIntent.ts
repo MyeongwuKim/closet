@@ -19,7 +19,7 @@ export interface ConversationIntent {
   colorScheme?: TodayOutfitColorScheme
   preferredColor?: string
   /** null이면 이전 요청의 분위기를 해제한다. */
-  mood?: 'masculine' | null
+  mood?: 'masculine' | 'street' | null
   /** false는 앞서 요청한 편안함을 명시적으로 해제한다. */
   comfortPreferred?: boolean
   occasion?: 'casual' | 'work' | 'weekend' | 'date'
@@ -166,8 +166,9 @@ export function parseConversationIntent(text: string, items: WardrobeItem[]): Co
     intent.preferredColor = colors[0].label
     garments.splice(garments.indexOf(colors[0]), 1)
   }
-  const mood = rest.match(/(?:남성적|남자답|남자다운|매니시|매니쉬|매스큘린|머스큘린|masculine|mannish)(?:인|한|게)?(?:느낌|스타일|분위기|룩)?(?:은|는|을|를)?(말고|빼고|제외|빼줘|없이)?/)
-  if (mood) intent.mood = mood[1] ? null : 'masculine'
+  // 확인 단계에서 이어 쓴 정정까지 읽고 마지막 분위기를 적용한다.
+  const moods = rest.matchAll(/(?:(스트릿|스트리트|스트리드|streetwear|street)|남성적|남자답|남자다운|매니시|매니쉬|매스큘린|머스큘린|masculine|mannish)(?:인|한|게|하게)?(?:느낌|스타일|분위기|룩)?(?:은|는|을|를|이)?(말고|빼고|제외|빼줘|없이|싫|아니|아닌)?/gi)
+  for (const mood of moods) intent.mood = mood[2] ? null : mood[1] ? 'street' : 'masculine'
   if (/무채색|모노톤|흑백/.test(rest)) intent.colorScheme = 'achromatic'
   else if (rest.includes('톤온톤')) intent.colorScheme = 'tone-on-tone'
   else if (rest.includes('톤인톤')) intent.colorScheme = 'tone-in-tone'

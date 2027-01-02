@@ -15,27 +15,34 @@ import { RecommendationIntroStep } from './steps/RecommendationIntroStep'
 import { RecommendationResultStep } from './steps/RecommendationResultStep'
 import { RecommendationSeasonStep } from './steps/RecommendationSeasonStep'
 import { RecommendationReadinessStatus } from './RecommendationReadinessStatus'
-import { recommendationDayLabels, type RecommendationMode } from './recommendationFlow'
+import { recommendationDayLabel, type RecommendationMode } from './recommendationFlow'
 
 interface TodayOutfitRecommendationPopoverProps {
   date: string
   baseItem?: WardrobeItem
+  /** 옷장에서 고른 옷은 채팅과 동일한 사용권 확인 단계로 연다. */
+  initialChatItems?: { owner: string; itemIds: string[] }
   mode?: RecommendationMode
   initialWeather?: WeatherSnapshot
   onClose: () => void
   onApplied?: () => void
 }
 
+const itemRequest = '이 옷으로 코디해 줘'
+
 /** 기준 옷 또는 날짜의 날씨로 코디를 추천하고, 열린 시트에서 해당 날짜의 추천 기록을 확인한다. */
 export function TodayOutfitRecommendationPopover({
   date,
   baseItem: initialItem,
+  initialChatItems,
   mode = 'today',
   initialWeather,
   onClose,
   onApplied,
 }: TodayOutfitRecommendationPopoverProps) {
-  const [draft, setDraft] = useState<{ owner: string; text: string; itemId?: string }>()
+  const [draft, setDraft] = useState<{ owner: string; text: string; itemIds?: string[] } | undefined>(
+    () => initialChatItems && { ...initialChatItems, text: itemRequest },
+  )
 
   const baseItem = initialItem
   const keyboard = useKeyboardViewport()
@@ -54,8 +61,8 @@ export function TodayOutfitRecommendationPopover({
     weather,
     locationWeather,
     actions,
-  } = useTodayOutfitRecommendationFlow({ date, baseItem: initialItem, mode, initialWeather })
-  const dayLabel = recommendationDayLabels[mode]
+  } = useTodayOutfitRecommendationFlow({ date, baseItem: initialItem, mode, initialWeather, startWithRequest: Boolean(initialChatItems) })
+  const dayLabel = recommendationDayLabel(mode, date)
   const owner = meQuery.data?.id
   const request = owner && draft?.owner === owner ? draft.text : ''
   const setRequest = (text: string) => { if (owner) setDraft({ owner, text }) }
@@ -110,14 +117,14 @@ export function TodayOutfitRecommendationPopover({
     actions.showIntro()
     closeButtonRef.current?.focus({ preventScroll: true })
   }
-  const onResultBack = step === 'request' ? actions.showIntro : baseItem
+  const onResultBack = mode === 'selected' ? actions.showSeasons : step === 'request' ? actions.showIntro : baseItem
     ? (baseItem.seasons.length > 1 ? actions.showSeasons : undefined)
     : (usesWeather ? actions.showIntro : actions.showSeasons)
 
   if (step === 'request' && request && meQuery.data && plannerWeekQuery.data) {
     sheetStage = 'result'
     stepContent = (
-      <RecommendationRequestStep key={meQuery.data.id} text={request} initialItemId={draft?.itemId} onMessage={setRequest} date={date} viewerId={meQuery.data.id}
+      <RecommendationRequestStep key={meQuery.data.id} text={request} initialItemIds={draft?.itemIds} onMessage={setRequest} date={date} viewerId={meQuery.data.id}
         weather={weather} onEdit={editRequest} hasScheduledOutfit={hasScheduledOutfit}
         onOpenCloset={openCloset} onOpenLookbook={onClose} onApplied={onApplied ?? onClose} />
     )
@@ -134,10 +141,10 @@ export function TodayOutfitRecommendationPopover({
       <RecommendationIntroStep
         dayLabel={dayLabel}
         date={date}
-        initialText={draft?.itemId ? '' : request}
+        initialText={draft?.itemIds ? '' : request}
         onPickItem={(item, text) => {
           if (!owner) return
-          setDraft({ owner, text: text || '이 옷으로 코디해 줘', itemId: item.id })
+          setDraft({ owner, text: text || itemRequest, itemIds: [item.id] })
           actions.showRequest()
         }}
         onSend={text => { setRequest(text); actions.showRequest() }}
@@ -151,7 +158,8 @@ export function TodayOutfitRecommendationPopover({
       <RecommendationSeasonStep
         mode={mode}
         registeredSeasons={baseItem?.seasons}
-        onBack={baseItem ? onClose : actions.showIntro}
+        hasForecast={weather?.date === date}
+        onBack={baseItem || mode === 'selected' ? onClose : actions.showIntro}
         onSelect={actions.selectSeason}
       />
     )
@@ -236,7 +244,7 @@ export function TodayOutfitRecommendationPopover({
             )}
             <div className="min-w-0">
               <h2 className="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
-                  {mode === 'tomorrow' ? '내일 코디 추천' : 'AI 코디 추천'}
+                  {mode === 'today' ? 'AI 코디 추천' : `${dayLabel} 코디 추천`}
               </h2>
               {baseItem && <p className="truncate text-xs text-muted" title={baseItem.name}>{baseItem.name}</p>}
             </div>

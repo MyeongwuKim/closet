@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { matchPath, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { GlobalUi } from '../GlobalUi'
 import { getAccessToken } from '../../lib/auth'
@@ -16,9 +16,11 @@ import { useWearWeatherLocationSync } from '../../features/plan/hooks/useWearWea
 /** 주요 탭의 공통 UI를 표시하고 허용된 날씨 지역을 동기화한다. 전체 화면으로 열리는 코디·옷 상세와 설정 하위 화면에서는 하단 탭을 숨겨 입력·저장 영역을 가리지 않는다. */
 export function AppLayout() {
   const location = useLocation()
+  // 날짜와 선택한 옷은 각 화면이 관리하고, 공통 하단 탭은 추천 버튼을 놓을 자리만 제공한다.
+  const [recommendationSlot, setRecommendationSlot] = useState<HTMLDivElement | null>(null)
   useWearWeatherLocationSync(location.pathname)
   const hasHeaderRecommendations = ['/plan', '/closet', '/lookbook'].includes(location.pathname)
-  // 플래너에서는 선택 날짜의 작업 영역에서만 추천을 시작한다.
+  // 플래너는 선택 날짜에 맞춰 추천을 열고 상단에는 기록만 남긴다.
   const isPlanner = location.pathname === '/plan'
   const isDetailRoute = [
     '/plan/:date',
@@ -87,10 +89,10 @@ export function AppLayout() {
           </>
         ) : undefined} />
         <main className="app-main mx-auto w-full max-w-6xl px-4 pt-2 pb-6 sm:px-8 sm:pt-4 sm:pb-12">
-          <div className="room-page-enter" key={location.pathname.split('/')[1]}><Outlet /></div>
+          <div className="room-page-enter" key={location.pathname.split('/')[1]}><Outlet context={recommendationSlot} /></div>
         </main>
       </div>
-      {!isDetailRoute && <MobileTabBar />}
+      {!isDetailRoute && <MobileTabBar recommendationRef={setRecommendationSlot} />}
       <ScrollRestoration />
     </div>
   )

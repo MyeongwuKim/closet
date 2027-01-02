@@ -3,7 +3,7 @@ import { createWardrobeItem, expect, test } from './support/fixture'
 for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
   test(`${width}px: 두 번째 코디의 이너만 미리 보고 되돌리거나 그대로 일정과 코디북에 저장한다`, async ({ page, mockApi }, testInfo) => {
     await page.setViewportSize({ width, height })
-    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.emulateMedia({ reducedMotion: width === 390 ? 'no-preference' : 'reduce' })
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     const seasons = ['spring', 'summer', 'autumn', 'winter']
@@ -51,9 +51,22 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
     await field.fill('검정 코트로 데이트룩 추천해줘')
     await field.press('Enter')
     await button('추천받기').click()
+    // 최초 진입 애니메이션만 기다린 뒤 전환 직후와 안정된 위치를 모두 확인한다.
+    const card = sheet.locator('.outfit-chat-card')
+    await expect(button('코디 1')).toBeVisible()
+    await card.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)))
+    const positions = () => sheet.evaluate(node => {
+      const top = (selector: string) => node.querySelector(selector)!.getBoundingClientRect().top
+      return [top('[aria-label="추천 코디 선택"]'), top('[aria-label="옷별 교체"]'), top('[aria-label="설명 전체 보기"]')]
+    })
+    const original = await positions()
     await button('코디 3').click()
     await expect(button('네이비 셔츠 바꾸기')).toBeVisible()
+    expect(await positions()).toEqual(original)
     await button('코디 2').click()
+    await expect(button('그레이 니트 바꾸기')).toBeVisible()
+    expect(await positions()).toEqual(original)
+    expect(await card.evaluate(node => node.getAnimations().length)).toBe(0)
     await expect(field).toHaveCount(0)
     await expect(button('이 코디에 요청 추가')).toBeInViewport({ ratio: 1 })
     await expect(button('설명 전체 보기')).toBeInViewport({ ratio: 1 })

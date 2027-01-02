@@ -3,7 +3,7 @@ import { RecommendationIllustration } from './today-outfit-recommendation/Recomm
 import './TodayOutfitRecommendationLoading.css'
 
 /** 추천 요청이 실제로 시작됐을 때만 준비 단계를 완료로 표시한다. */
-export function TodayOutfitRecommendationLoading({ dayLabel, fetching }: { dayLabel: '오늘' | '내일'; fetching: boolean }) {
+export function TodayOutfitRecommendationLoading({ dayLabel, fetching }: { dayLabel: string; fetching: boolean }) {
   return (
     <section
       className="flex h-full min-h-0 flex-col items-center justify-center gap-4 bg-surface py-2 text-center"

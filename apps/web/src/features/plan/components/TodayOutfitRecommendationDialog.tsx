@@ -26,7 +26,7 @@ import {
   getRecommendationPreviewKey,
   readRecommendationPreview,
 } from '../utils/recommendationPreviewCache'
-import { recommendationDayLabels, type RecommendationMode } from './today-outfit-recommendation/recommendationFlow'
+import { recommendationDayLabel, type RecommendationMode } from './today-outfit-recommendation/recommendationFlow'
 
 interface TodayOutfitRecommendationDialogProps {
   viewerId: string
@@ -94,11 +94,11 @@ export function TodayOutfitRecommendationDialog({
   onApplied,
   onApply,
 }: TodayOutfitRecommendationDialogProps) {
-  const dayLabel = recommendationDayLabels[mode]
+  const dayLabel = recommendationDayLabel(mode, date)
   const dialogTitle = title ?? `${dayLabel}의 추천 코디`
   const applyLabel = hasScheduledOutfit
     ? `${dayLabel} 코디 바꾸기`
-    : mode === 'tomorrow' ? '내일 일정에 담기' : '오늘 일정에 추가'
+    : mode === 'today' ? '오늘 일정에 추가' : `${dayLabel} 일정에 담기`
   const detailDialogRef = useRef<HTMLElement>(null)
   const [selectedItems, setSelectedItems] = useState<OutfitWardrobeItem[]>(initialItems)
   const initialPreviewKey = getRecommendationPreviewKey(

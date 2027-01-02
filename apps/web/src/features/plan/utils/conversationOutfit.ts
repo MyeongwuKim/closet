@@ -23,7 +23,7 @@ export interface OutfitRequest {
   date: string
   explicitSeason?: Season
   preferredColor?: string
-  directItemId?: string
+  directItemIds?: string[]
   /** 다음 요청에도 유지할 명시 조건. 이번 한 벌만 교체하려고 임시 고정한 옷과 구분한다. */
   anchors: string[]
   season: Season
@@ -101,7 +101,7 @@ export function conversationMessages(history: OutfitSelection[], request: Outfit
 // 모델이 새 요청으로 판단하면 다음 발화에 넘길 조건도 마지막 문장만으로 다시 구성한다.
 export function newConversationRequest(request: OutfitRequest, items: WardrobeItem[]) {
   const plan = planConversation(request.message, items, request.date, null, undefined,
-    request.filters.requiredItemIds[0], undefined, request.directItemId)
+    request.filters.requiredItemIds[0], undefined, request.directItemIds)
   const clean = plan.kind === 'request' ? plan.request : {
     ...request, anchors: [], pinned: [], candidates: [], preferredColor: undefined, scheme: 'auto' as const,
     filters: { requiredItemIds: [], excludedItemIds: [], strictColorScheme: false },
@@ -138,7 +138,7 @@ function alternativeIndex(selection: OutfitSelection, replace: WardrobeItem[], w
  */
 export function planConversation(
   message: string, items: WardrobeItem[], date: string, weather?: WeatherSnapshot | null,
-  last?: OutfitSelection, preferredId?: string, draft?: OutfitRequest, directItemId?: string,
+  last?: OutfitSelection, preferredId?: string, draft?: OutfitRequest, directItemIds?: string[],
   mode?: 'change',
 ): Plan {
   const compact = message.replace(/\s+/g, '')
@@ -159,19 +159,20 @@ export function planConversation(
     : day === 'today' || standalone ? date : (extend ? draft.date : undefined) ?? last?.request.date ?? date
   const available = items.filter(item => canSuggestWardrobeItem(item, targetDate))
   const latest = parseConversationIntent(message, available)
-  const append = leadIn.length > 0 && (!latest.garments.length || Boolean(draft?.directItemId)) && !latest.excludedItemIds.length &&
+  const append = leadIn.length > 0 && (!latest.garments.length || Boolean(draft?.directItemIds?.length)) && !latest.excludedItemIds.length &&
     (latest.action === 'unknown' || latest.action === 'recommend')
   const intent = append && !standalone ? parseConversationIntent([...leadIn, message].join(' '), available) : latest
   // 목록에서 직접 선택한 상품은 이름에 포함된 계절·색 단어로 다시 찾아 바꾸지 않는다.
-  const pickedId = reset ? undefined : directItemId ?? draft?.directItemId
-  if (pickedId) {
-    const picked = available.find(item => item.id === pickedId)
-    if (!picked) return { kind: 'notice', note: '선택한 옷을 찾을 수 없어요. 옷장에서 다시 골라 주세요.' }
-    const other = intent.garments.filter(g => !g.itemIds.includes(picked.id))
-    if (other.some(g => g.category === picked.category) || intent.excludedItemIds.includes(picked.id)) {
+  const pickedIds = reset ? undefined : directItemIds ?? draft?.directItemIds
+  if (pickedIds?.length) {
+    const picked = pickedIds.flatMap(id => available.find(item => item.id === id) ?? [])
+    if (picked.length !== pickedIds.length) return { kind: 'notice', note: '선택한 옷을 찾을 수 없어요. 옷장에서 다시 골라 주세요.' }
+    const other = intent.garments.filter(g => !pickedIds.some(id => g.itemIds.includes(id)))
+    if (picked.some(item => other.some(g => g.category === item.category) || intent.excludedItemIds.includes(item.id))) {
       return { kind: 'notice', note: '선택한 옷과 조건이 달라요. 대신 입고 싶은 옷을 알려 주세요.' }
     }
-    intent.garments = [{ label: picked.name, category: picked.category, itemIds: [picked.id], alternativeIds: [] }, ...other]
+    const fixed = picked.map(item => ({ label: item.name, category: item.category, itemIds: [item.id], alternativeIds: [] }))
+    intent.garments = [...fixed, ...other]
   }
   const { action, garments } = intent
   const notice = (note: string): Plan => ({ kind: 'notice', note })
@@ -211,8 +212,11 @@ export function planConversation(
     const item = byId.get(id)
     return item && !excludedItemIds.includes(id) ? [item] : []
   })
-  const direct = changing?.directItemId
-  const candidates = garments.map(g => pool(direct && g.itemIds.includes(direct) ? [direct] : g.itemIds))
+  const direct = changing?.directItemIds
+  const candidates = garments.map(g => {
+    const fixed = direct?.filter(id => g.itemIds.includes(id))
+    return pool(fixed?.length ? fixed : g.itemIds)
+  })
   const missing = candidates.findIndex(list => !list.length)
   if (missing >= 0) {
     const garment = garments[missing]
@@ -235,7 +239,7 @@ export function planConversation(
         note: fixed.map(item => item.name).join(', ') + ' 고정 · 다음 추천에도 포함할게요.' }
     }
   }
-  if (targets.some(item => (pins.includes(item.id) || direct === item.id) &&
+  if (targets.some(item => (pins.includes(item.id) || direct?.includes(item.id)) &&
     (action === 'replace' || !garments.some(g => g.itemIds.includes(item.id))))) return notice('고정한 옷이에요. 고정을 풀고 다시 요청해 주세요.')
   if (last && targetDate === last.request.date && replace.length === 1 && garments.length === 1 && !changedStyle) {
     const index = alternativeIndex(last, replace, garments[0].itemIds)
@@ -277,16 +281,16 @@ export function planConversation(
   const selected = compare ? [] : options.map(group => group.find(item => changing && pins.includes(item.id)) ??
     group.find(item => item.id === preferredId) ??
     (action === 'keep' ? group.find(item => current.some(prev => prev.id === item.id)) : undefined) ?? group[0])
-  const requiredItemIds = [...new Set([...(direct ? [direct] : []), ...selected.map(item => item.id), ...pins, ...fixed])]
+  const requiredItemIds = [...new Set([...(direct ?? []), ...selected.map(item => item.id), ...pins, ...fixed])]
   if (requiredItemIds.length > 5 || excludedItemIds.length > 10 || requiredItemIds.some(id => excludedItemIds.includes(id))) {
     return notice('함께 적용하기 어려운 조건이에요. 꼭 입고 싶은 옷부터 알려주세요.')
   }
   const occasionLabel = occasion && occasionNames[occasion]
   const purpose = comfortPreferred ? (occasionLabel ? '편안한 ' + occasionLabel : '편안하게') : occasionLabel
-  const labels = [...garments.slice(pickedId ? 1 : 0).map(g => g.label), preferredColor, mood && '남성적', scheme !== 'auto' && getColorSchemeLabel(scheme),
+  const labels = [...garments.slice(pickedIds?.length ?? 0).map(g => g.label), preferredColor, mood === 'street' ? '스트릿' : mood && '남성적', scheme !== 'auto' && getColorSchemeLabel(scheme),
     purpose, brightness && (brightness === 'lighter' ? '더 밝게' : '더 어둡게')].filter((s): s is string => Boolean(s))
   return { kind: 'request', request: {
-    date: targetDate, message, startsContext, directItemId: pickedId ?? direct, ...(append && { leadIn }), season, explicitSeason, preferredColor, scheme, candidates: options, labels, pinned: pins,
+    date: targetDate, message, startsContext, directItemIds: pickedIds ?? direct, ...(append && { leadIn }), season, explicitSeason, preferredColor, scheme, candidates: options, labels, pinned: pins,
     anchors: keepOutfit ? anchors : replace.length ? anchors.filter(id => !excludedItemIds.includes(id))
       : [...new Set([...selected.map(item => item.id), ...fixed])],
     filters: { requiredItemIds, excludedItemIds, strictColorScheme: scheme !== 'auto', occasion, brightness, mood,

@@ -187,6 +187,16 @@ test('기존 두 옷의 톤 관계를 무채색 새 후보의 관계로 잘못 �
   }
 })
 
+test('낮은 채도의 다크 브라운은 등록 색과 실제 갈색 계열이 일치할 때만 검정과 구분한다', () => {
+  const parka = { ...item('#302A28', 'outer', '브라운'), name: '알파인 필드 파카 다크 브라운', colorDetailName: '다크 브라운' }
+  assert.equal(getChatColor(parka)?.name, '다크 브라운')
+  assert.equal(getChatColor({ ...parka, colorHex: '#242424' })?.name, '블랙')
+  assert.equal(getChatColor({ ...parka, colorHex: '#282A30' })?.name, '블랙')
+  assert.equal(getChatColor({ ...parka, colorHex: '#B3AEAA' })?.name, '그레이')
+  assert.equal(getChatColor({ ...parka, colorMode: 'patterned' }), undefined)
+  assert.equal(getChatColor({ ...parka, colorHex: null }), undefined)
+})
+
 test('채팅 배색은 실제 단색의 검정·차콜·짙은 갈색을 구별하고 확인되지 않은 색을 생략한다', () => {
   for (const [hex, name] of [['#242424', '블랙'], ['#3A3A3C', '차콜'], ['#2F241F', '브라운'],
     ['#B3AEAA', '그레이'], ['#27394A', '네이비'], ['#E7DDC9', '크림'], ['#FFFFFF', '화이트']]) {

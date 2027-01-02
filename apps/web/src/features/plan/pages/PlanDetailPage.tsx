@@ -583,6 +583,7 @@ export function PlanDetailPage() {
 
       {isLookbookOpen && previewImageUrl && (
         <SavedOutfitPreviewDialog
+          items={outfitItems}
           assetId={entry.previewImageAssetId}
           imageUrl={previewImageUrl}
           outfitName={entryTitle}

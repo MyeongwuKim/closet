@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import type { ClothingCategory } from '@closet/types'
+import { getAccessoryRole, isLookbookPhotoAccessory } from '@closet/types/outfit-items'
 import { imageRepository } from '../image/image.repository.js'
 import { userRepository } from '../user/user.repository.js'
 import { wardrobeRepository } from '../wardrobe/wardrobe.repository.js'
@@ -455,6 +456,33 @@ test('가방의 사진을 AI 룩북 요청에 포함하고 손으로 드는 자�
   assert.match(prompt, /Allow one hand to hold a referenced bag handle/)
   assert.doesNotMatch(prompt, /No bag was selected/)
   assert.doesNotMatch(prompt, /both hands completely outside every pocket and away from the garments/)
+})
+
+test('세부 분류가 없을 때만 이름으로 머리와 눈에 착용하는 소품을 구분한다', () => {
+  const item = { category: 'accessory' as const, name: '검정 비니' }
+  assert.equal(getAccessoryRole(item), 'head')
+  assert.equal(getAccessoryRole({ ...item, name: '울 머플러' }), 'neck')
+  assert.equal(getAccessoryRole({ ...item, name: '레더 백팩' }), 'bag')
+  assert.equal(getAccessoryRole({ ...item, category: 'other', subcategory: '안경·선글라스' }), 'eyewear')
+  assert.equal(isLookbookPhotoAccessory({ ...item, subcategory: '모자' }), true)
+  assert.equal(isLookbookPhotoAccessory({ ...item, name: '볼캡', subcategory: '기타' }), true)
+  assert.equal(isLookbookPhotoAccessory({ ...item, subcategory: '벨트' }), false)
+  assert.equal(isLookbookPhotoAccessory({ ...item, category: 'top', name: '모자 달린 후드' }), false)
+})
+
+test('목 아래 룩북은 비니와 안경을 보내지 않고 가방과 머플러의 참조 순서를 유지한다', async (t) => {
+  const accessory = (id: string, subcategory: string) => ({
+    ...createPreviewItem(id, 'accessory'), name: subcategory, subcategory,
+  })
+  const request = await requestMockPreview(t, undefined, [
+    accessory('beanie', '비니'), accessory('bag', '가방'),
+    accessory('glasses', '안경·선글라스'), accessory('scarf', '목도리'),
+  ])
+  assert.deepEqual(request.images.map(image => image.image_url), ['top', 'bottom', 'bag', 'scarf']
+    .map(id => `https://wardrobe.example.test/${id}.png`))
+  assert.match(request.prompt, /first 4 reference images exactly once/)
+  assert.match(request.prompt, /Reference image 3 is a carried bag/)
+  assert.doesNotMatch(request.prompt, /비니|안경/)
 })
 
 test('룩북에 벨트 참조 두 개를 전달하되 허리에는 하나만 표현하도록 지시한다', async (t) => {

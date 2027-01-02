@@ -1,7 +1,7 @@
 /**
  * 용도:
  * 날짜의 예보 또는 직접 고른 계절로 코디 추천 조건을 준비한다.
- * 기준 옷에 등록된 계절이 여러 개면 원하는 계절을 고른 뒤 추천을 시작한다.
+ * 옷장 선택 바에서 채팅으로 진입하면 요청을 먼저 확인한다. 옷 상세에서는 기존 계절 선택을 유지한다.
  */
 import { useState } from 'react'
 import type { Season, WardrobeItem, WeatherSnapshot } from '@closet/types'
@@ -22,6 +22,7 @@ interface RecommendationFlowOptions {
   baseItem?: WardrobeItem
   mode: RecommendationMode
   initialWeather?: WeatherSnapshot
+  startWithRequest?: boolean
 }
 
 export function useTodayOutfitRecommendationFlow({
@@ -29,16 +30,18 @@ export function useTodayOutfitRecommendationFlow({
   baseItem,
   mode,
   initialWeather,
+  startWithRequest,
 }: RecommendationFlowOptions) {
   const needsSeasonChoice = (baseItem?.seasons.length ?? 0) > 1
   const startsWithWeather = mode === 'tomorrow' && !baseItem
   const currentSeason = getSeasonForDate(date)
-  // 내일 추천을 연 시점의 유효한 예보만 보관한다. 플래너의 갱신으로 실행 중인 추천 조건을 바꾸지 않는다.
+  // 추천을 연 시점의 유효한 예보만 보관한다. 플래너의 갱신으로 실행 중인 추천 조건을 바꾸지 않는다.
   const [initialForecast] = useState(() =>
     initialWeather?.date === date && !hasWeatherExpired(initialWeather, 0) ? initialWeather : null,
   )
   const [step, setStep] = useState<RecommendationStep>(() => {
-    if (needsSeasonChoice) return 'season'
+    if (startWithRequest) return 'request'
+    if (mode === 'selected' || needsSeasonChoice) return 'season'
     return startsWithWeather || baseItem ? 'result' : 'intro'
   })
   // 사용자가 직접 선택한 계절 또는 예보 사용 여부를 보관한다.
@@ -69,7 +72,7 @@ export function useTodayOutfitRecommendationFlow({
 
   /** 직접 고른 계절, 또는 대상 날짜의 예보로 추천을 시작한다. */
   const selectSeason = (choice: SeasonChoice) => {
-    if (choice === 'current-weather') void locationWeather.actions.loadWeather()
+    if (choice === 'current-weather' && !weather) void locationWeather.actions.loadWeather()
     setSeasonChoice(choice)
     setStep('result')
   }

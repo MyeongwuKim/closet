@@ -1,9 +1,12 @@
+import type { WardrobeItem } from '@closet/types'
+import { LookbookPhotoAccessories } from './LookbookPhotoAccessories'
 import { AiCreditActionButton } from './AiCreditActionButton'
 import { RefreshCw, Sparkles, X } from 'lucide-react'
 
 interface SavedOutfitPreviewDialogProps {
   /** 현재 열어 둔 생성 결과 번호. 같은 이미지의 완료 팝업을 겹쳐 띄우지 않을 때 사용한다. */
   assetId?: string | null
+  items: WardrobeItem[]
   imageUrl: string
   outfitName: string
   isSaved?: boolean
@@ -13,6 +16,7 @@ interface SavedOutfitPreviewDialogProps {
 
 export function SavedOutfitPreviewDialog({
   assetId,
+  items,
   imageUrl,
   outfitName,
   isSaved = true,
@@ -56,18 +60,19 @@ export function SavedOutfitPreviewDialog({
           </button>
         </header>
 
-        <div className="scrollbar-hidden min-h-0 flex-1 overflow-y-auto p-4">
-          <div className="relative aspect-[2/3] overflow-hidden rounded-3xl bg-canvas shadow-[inset_0_0_0_1px_#dedad1]">
+        <div className="scrollbar-hidden flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+          <div className="relative aspect-[2/3] min-h-48 w-full overflow-hidden rounded-3xl bg-canvas shadow-[inset_0_0_0_1px_#dedad1]">
             <img
               src={imageUrl}
               alt={`${outfitName} AI 룩북 이미지`}
-              className="size-full object-cover"
+              className="size-full object-contain"
             />
             <span className="absolute bottom-3 left-3 rounded-full bg-black/65 px-3 py-1.5 text-[10px] font-bold text-white backdrop-blur">
               {isSaved ? '저장된 AI 예시 이미지' : 'AI 예시 이미지'}
             </span>
           </div>
-          <p className="mt-3 px-1 text-center text-[11px] text-muted">
+          <LookbookPhotoAccessories items={items} />
+          <p className="mt-3 shrink-0 px-1 text-center text-[11px] text-muted">
             AI 참고 이미지로 실제 착용 모습과 다를 수 있어요.
           </p>
         </div>

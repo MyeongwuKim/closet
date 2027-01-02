@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto'
 import { pickStylingAttributes } from '../classification/fashionStyling.js'
 import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
 import { canVaryAdvice, chatStyle, stylingFocus } from './outfit-chat-style.js'
-import { isOutfitTip, outfitTipMaxLength, outfitTipPattern, prefersCasualStyle } from './outfit-conversation.js'
+import { chatCombinationPoint, isOutfitTip, outfitPointMaxLength, outfitTipMaxLength, outfitTipPattern, prefersCasualStyle } from './outfit-conversation.js'
 import type { OutfitCombination, OutfitRequestPreferences, StyleRuleItem } from './outfit-style-rules.js'
 
 type Combination = OutfitCombination<StyleRuleItem>
-type Look = { candidateId: string; tip: string }
+type Look = { candidateId: string; tip: string; point?: string }
 export type OutfitSelection = {
   model: string
   candidateId: string
@@ -80,10 +80,10 @@ function exampleDirections(combinations: Combination[]) {
 
 /** 출근·데이트에서 캐주얼한 옷만 겹친 구성을 표시한다. 사용자가 편한 차림을 원하면 그대로 둔다. */
 export function casualOnlyCombinations(
-  combinations: Combination[], request?: Pick<OutfitRequestPreferences, 'occasion' | 'comfortPreferred'>, message?: string,
+  combinations: Combination[], request?: Pick<OutfitRequestPreferences, 'occasion' | 'comfortPreferred' | 'mood'>, message?: string,
 ) {
   const casual = new Set<Combination>()
-  if (request?.comfortPreferred || (request?.occasion !== 'work' && request?.occasion !== 'date') ||
+  if (request?.mood === 'street' || request?.comfortPreferred || (request?.occasion !== 'work' && request?.occasion !== 'date') ||
       prefersCasualStyle(message)) return casual
 
   // 수천 개 조합에서 같은 옷을 반복해서 읽지 않는다. 분석 근거가 적거나 단정한 옷을 섞었으면 감점하지 않는다.
@@ -156,10 +156,14 @@ export function chatExamples(
 export function chatLooksSchema(limit: number, numbers: number[]) {
   const look = {
     type: 'object', additionalProperties: false,
-    required: ['itemNumbers', 'tip'],
+    required: ['itemNumbers', 'tip', 'point'],
     properties: {
       itemNumbers: { type: 'array', minItems: 1, maxItems: 5, items: { type: 'integer', enum: numbers } },
       tip: { type: 'string', pattern: outfitTipPattern.source, maxLength: outfitTipMaxLength },
+      point: { anyOf: [
+        { type: 'string', pattern: outfitTipPattern.source, maxLength: outfitPointMaxLength },
+        { type: 'null' },
+      ] },
     },
   }
   // 후보가 충분할 때만 비교 개수를 지정한다. 조건을 못 맞추는 자리는 옷을 지어내지 않고 비워 둔다.
@@ -202,7 +206,7 @@ export function chatLayers(candidates: Combination[], numbers: Map<string, numbe
   return [...layers.values()]
 }
 
-type Proposal = { outfit: Combination; tip: string; index: number; casualOnly: boolean; focus?: string }
+type Proposal = { outfit: Combination; tip: string; point?: string; index: number; casualOnly: boolean; focus?: string }
 
 /** 색만 다른 같은 종류도 반복으로 본다. 고정 아이템과 액세서리는 비교 대상에서 뺀다. */
 function overlap(a: Combination, b: Combination, fixed: string[]) {
@@ -263,7 +267,8 @@ export function validateChatLooks(
   const proposals: Proposal[] = []
   const rejected = { format: 0, numbers: 0, combination: 0, tip: 0, duplicate: 0 }
   for (const [index, choice] of value.entries()) {
-    if (!choice || typeof choice !== 'object' || Object.keys(choice).length !== 2) { rejected.format++; continue }
+    if (!choice || typeof choice !== 'object' || Array.isArray(choice) ||
+        Object.keys(choice).some(key => !['itemNumbers', 'tip', 'point'].includes(key))) { rejected.format++; continue }
     const ids = choice.itemNumbers
     if (!Array.isArray(ids) || !ids.length || ids.length > 5 ||
         !ids.every(Number.isInteger) || new Set(ids).size !== ids.length) { rejected.numbers++; continue }
@@ -274,7 +279,9 @@ export function validateChatLooks(
     const tip = isOutfitTip(choice.tip, outfit.items, messages) ? choice.tip : ''
     if (!tip) rejected.tip++
     const focus = varyAdvice && tip ? stylingFocus(tip) ?? tip : undefined
-    proposals.push({ outfit, tip, index, focus, casualOnly: casual?.has(outfit) ?? false })
+    // 부가 설명이 틀려도 검증한 코디와 추천 이유는 유지하고 재호출하지 않는다.
+    const point = chatCombinationPoint(outfit.items, tip, choice.point, messages)
+    proposals.push({ outfit, tip, point, index, focus, casualOnly: casual?.has(outfit) ?? false })
   }
   // 설명이 유효한 코디부터 중복을 검사하고, 화면에는 모델이 제안한 순서대로 돌려준다.
   proposals.sort((a, b) => Number(Boolean(b.tip)) - Number(Boolean(a.tip)))
@@ -282,7 +289,7 @@ export function validateChatLooks(
   const selected = selectLooks(proposals, displayLimit, candidates, fixed, shoeRequested)
   rejected.duplicate = Math.min(proposals.length, displayLimit) - selected.length
   const looks = selected.sort((a, b) => a.index - b.index)
-    .map(({ outfit, tip }) => ({ candidateId: outfit.id, tip }))
+    .map(({ outfit, tip, point }) => ({ candidateId: outfit.id, tip, ...(point && { point }) }))
   console.info('[outfit-chat]', { returned: value.length, accepted: looks.length, rejected })
   // 일부 문장만 잘못되면 그 문장만 서버 설명으로 대체한다. 유효한 응답이 전혀 없으면 정산하지 않는다.
   if (!looks.some(look => look.tip)) throw new Error('No valid conversation looks')

@@ -7,6 +7,7 @@ import type { OutfitWearSummary } from '../hooks/useOutfitWearSummaries'
 import { useLookbookEditorialMotion } from '../hooks/useLookbookEditorialMotion'
 import type { LookbookViewMode, SavedOutfit } from '../types'
 import { getSavedOutfitItems } from '../utils/savedOutfitItems'
+import { LookbookPhotoAccessories } from './LookbookPhotoAccessories'
 import { OutfitCardVisual } from './OutfitCardVisual'
 import { OutfitWearStatus } from './OutfitWearStatus'
 import './LookbookEditorialGallery.css'
@@ -65,6 +66,7 @@ function EditorialSlide({ outfit, items, viewMode, wearSummary, index, offset }:
       </div>
       <div className="lookbook-editorial-art" data-ai-preview={hasPreview || undefined}>
         <OutfitCardVisual outfit={outfit} items={items} viewMode={viewMode} className="lookbook-editorial-visual size-full" />
+        {hasPreview && <LookbookPhotoAccessories items={outfitItems} compact />}
         {hasPreview && <span className="lookbook-editorial-ai"><Sparkles size={12} aria-hidden="true" /> AI 룩북</span>}
       </div>
       <div className="lookbook-editorial-art-footer">

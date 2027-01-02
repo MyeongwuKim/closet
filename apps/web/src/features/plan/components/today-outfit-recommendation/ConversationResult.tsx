@@ -5,6 +5,7 @@ import { ClosetItemVisual } from '../../../closet/components/ClosetItemVisual'
 import { useOutfitChangeSuggestions, type ReplacementContext } from '../../api/outfitReplacements'
 import { canSuggestWardrobeItem, replaceConversationItem, requestForChoice, type ConversationChoice } from '../../utils/conversationOutfit'
 import { parseConversationReplacement } from '../../utils/conversationReplacement'
+import { splitRecommendationSummary } from '../../utils/recommendationText'
 import { formatRecommendationHeadline } from '../../utils/todayOutfitRecommendation'
 import { OutfitPalette, type ConversationTurn } from './ConversationConfirmation'
 import { ConversationReplacementPicker, type Swap } from './ConversationReplacementPicker'
@@ -46,7 +47,7 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
     focus?.focus({ preventScroll: true })
   }, [swap, selection])
   const active = { request, choices, index }
-  const lockedItem = (id: string) => request.pinned.includes(id) || request.directItemId === id || request.filters.requiredItemIds.includes(id)
+  const lockedItem = (id: string) => request.pinned.includes(id) || request.directItemIds?.includes(id) || request.filters.requiredItemIds.includes(id)
   const currentRequest = requestForChoice(request, selection)
   const itemIds = selection.items.map(item => item.id)
   const suggestions = useOutfitChangeSuggestions(context, currentRequest.filters, itemIds, itemIds.filter(lockedItem))
@@ -82,6 +83,9 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
   }
 
   const undo = selection.changes?.previous
+  // 선택지를 비교하는 동안 카드와 제목, 요약의 높이를 유지한다. 한 코디에 대한 답변은 그대로 읽을 수 있다.
+  const comparing = choices.length > 1
+  const summary = comparing ? splitRecommendationSummary(selection.summary).lead : selection.summary
   return <>
     <ConversationThread leadIn={turn.leadIn} message={turn.message} turnId={turn.turnId} history={turn.history}
       requestAction={<button ref={opener} type="button" aria-label="이 코디에 요청 추가" title="이 코디에 요청 추가"
@@ -92,7 +96,7 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
       <div className="flex min-h-8 items-center justify-between gap-1 text-xs [@media(max-height:610px)]:min-h-6">
         <span className="font-bold">{scope === 'new' ? '새 코디' : scope === 'continue' ? '이어서 추천한 코디' : '추천 코디'} {choices.length}개</span>
         <div className="flex items-center gap-2">
-          {undo && <button type="button" onClick={() => changeChoice(undo)} disabled={disabled} className="flex min-h-10 items-center gap-1 font-bold text-accent"><Undo2 size={15} />되돌리기</button>}
+          {undo && <button type="button" onClick={() => changeChoice(undo)} disabled={disabled} className="-my-1 flex min-h-10 items-center gap-1 font-bold text-accent [@media(max-height:610px)]:-my-2"><Undo2 size={15} />되돌리기</button>}
           <OutfitPalette items={selection.items} />
         </div>
       </div>
@@ -115,8 +119,8 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
         const dx = point.clientX - from.x
         if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(point.clientY - from.y) * 2) choose(index - Math.sign(dx))
       }}>
-        <div key={index} className="outfit-chat-card mt-2 rounded-2xl border border-line px-3 pt-3 [@media(max-height:610px)]:mt-1 [@media(max-height:610px)]:pt-1.5">
-          <h2 aria-live="polite" className="text-[15px] font-bold break-keep wrap-anywhere">{formatRecommendationHeadline(selection.headline)}</h2>
+        <div className="outfit-chat-card mt-2 rounded-2xl border border-line px-3 pt-3 [@media(max-height:610px)]:mt-1 [@media(max-height:610px)]:pt-1.5">
+          <h2 aria-live="polite" className={`text-[15px] font-bold ${comparing ? 'truncate' : 'break-keep wrap-anywhere'}`}>{formatRecommendationHeadline(selection.headline)}</h2>
           <div ref={photos} className="mt-3 flex gap-1.5 [@media(max-height:610px)]:mt-1.5" role="group" aria-label="옷별 교체">
             {selection.items.map(item => {
               const locked = lockedItem(item.id)
@@ -133,7 +137,7 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
               </button>
             })}
           </div>
-          <p className="my-2 text-sm leading-[1.55] break-keep wrap-anywhere [@media(max-height:610px)]:my-1 [@media(max-height:610px)]:line-clamp-2 [@media(max-height:610px)]:leading-5">{selection.summary}</p>
+          <p className={`my-2 text-sm leading-[1.55] break-keep wrap-anywhere [@media(max-height:610px)]:my-1 [@media(max-height:610px)]:line-clamp-2 [@media(max-height:610px)]:leading-5 ${comparing ? 'h-[3.1em] line-clamp-2 [@media(max-height:610px)]:h-10' : ''}`}>{summary}</p>
           <div className="flex items-center justify-between border-t border-line text-xs font-bold text-accent">
             <button type="button" onClick={onDetails} className="flex min-h-11 items-center gap-1" aria-label="설명 전체 보기">조합 이유 더 보기 <ChevronRight size={14} /></button>
             <button type="button" className="min-h-11" aria-label="추천 코디 구성 변경하기" onClick={() => onEdit()}>코디 편집</button>
@@ -141,7 +145,7 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
         </div>
       </div>
     </ConversationThread>
-    <div className="shrink-0 pt-1">
+    <div className={`shrink-0 pt-1 ${comparing && !writing ? 'min-h-[3.25rem]' : ''}`}>
       {writing ? <div className="flex items-center gap-1 [&>div]:min-w-0 [&>div]:flex-1">
         <ConversationComposer autoFocus onSend={send} disabled={disabled} placeholder="예) 이너만 더 밝게" />
         <button type="button" aria-label="입력 접기" className="grid size-11 shrink-0 place-items-center" onClick={() => {

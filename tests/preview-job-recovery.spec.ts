@@ -593,3 +593,66 @@ for (const regenerate of [false, true]) {
     expect(starts).toBe(1)
   })
 }
+
+for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test(`${viewport.width}px: 완료 및 저장 룩북에서 모자와 안경은 옷장 사진으로 따로 표시한다`, async ({ page, mockApi }, testInfo) => {
+    await page.setViewportSize(viewport)
+    const photo = (shape: string) => 'data:image/svg+xml;base64,' +
+      Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">${shape}</svg>`).toString('base64')
+    const hat = photo('<path d="M7 34V24a17 17 0 0 1 34 0v10" fill="#514851"/><rect x="4" y="29" width="40" height="11" rx="3" fill="#38303a"/>')
+    const glasses = photo('<path d="M2 18h16q5 15-8 15Q3 33 2 18M30 18h16q-1 15-8 15-13 0-8-15M18 22h12" fill="#2a2829" stroke="#2a2829" stroke-width="2"/>')
+    mockApi.wardrobeItems.push(
+      createWardrobeItem({ id: 'hat', category: 'accessory', name: '니트 비니', subcategory: '모자', colorName: '차콜', displayImageAsset: { deliveryUrl: hat } }),
+      createWardrobeItem({ id: 'glasses', category: 'accessory', name: '선글라스', subcategory: '안경·선글라스', colorName: '블랙', displayImageAsset: { deliveryUrl: glasses } }),
+      createWardrobeItem({ id: 'bag', category: 'accessory', name: '토트백', subcategory: '가방', displayImageAsset: { deliveryUrl: imageUrl } }),
+    )
+    const ids = mockApi.wardrobeItems.map(item => item.id)
+    mockApi.previewImages['lookbook-preview'] = imageUrl
+    mockApi.outfits = []
+    await page.goto(`/lookbook/new?items=${ids.join(',')}&preview=open&previewAssetId=lookbook-preview`)
+    const checkPhotos = async (title: string) => {
+      const dialog = page.getByRole('dialog', { name: title, exact: true })
+      const accessories = dialog.getByRole('region', { name: '함께 착용할 소품' })
+      await expect(accessories.getByRole('img')).toHaveCount(2)
+      await expect(accessories.getByAltText('니트 비니')).toHaveAttribute('src', hat)
+      await expect(accessories.getByAltText('선글라스')).toHaveAttribute('src', glasses)
+      await expect(accessories).toBeInViewport({ ratio: 1 })
+      await expect(dialog.getByRole('button').last()).toBeInViewport({ ratio: 1 })
+      await page.screenshot({ path: testInfo.outputPath(`${viewport.width}-${title}.png`), animations: 'disabled' })
+    }
+    await checkPhotos('AI 룩북 미리보기')
+    mockApi.outfits = [createOutfit({
+      items: ids.map((wardrobeItemId, layerOrder) => ({ wardrobeItemId, layerOrder })),
+      generations: [{ status: 'completed', imageAsset: { id: 'lookbook-preview', deliveryUrl: imageUrl } }],
+    })]
+    await page.goto('/lookbook?outfit=outfit-1')
+    await page.getByRole('button', { name: 'AI 룩북 보기', exact: true }).click()
+    await checkPhotos('AI 룩북')
+    await page.goto('/lookbook')
+    await expect(page.getByRole('button', { name: '기본 코디 코디 상세 보기' })).toBeVisible()
+    await expect(page.getByAltText('니트 비니')).toHaveCount(0)
+    await page.getByRole('button', { name: '화보 보기', exact: true }).click()
+    const gallery = page.getByRole('region', { name: '코디북 화보' })
+    await expect(gallery.getByAltText('니트 비니')).toHaveAttribute('src', hat)
+    await expect(gallery.getByAltText('선글라스')).toHaveAttribute('src', glasses)
+    await page.screenshot({ path: testInfo.outputPath(`${viewport.width}-gallery.png`), animations: 'disabled' })
+    expect(mockApi.operations).not.toContain('StartOutfitPreview')
+  })
+}
+
+test('생성 후 코디를 바꿔도 완료 알림은 생성 당시의 소품만 표시한다', async ({ page, mockApi }) => {
+  mockApi.wardrobeItems.push(
+    createWardrobeItem({ id: 'before', category: 'accessory', subcategory: '모자', name: '원래 비니', displayImageAsset: { deliveryUrl: imageUrl } }),
+    createWardrobeItem({ id: 'after', category: 'accessory', subcategory: '모자', name: '새 볼캡', displayImageAsset: { deliveryUrl: imageUrl } }),
+  )
+  mockApi.outfits = [createOutfit({
+    items: [...createOutfit().items, { wardrobeItemId: 'after', layerOrder: 2 }],
+  })]
+  mockApi.previewImages['preview-asset-one'] = imageUrl
+  await page.goto(savedPreviewPath.replace('item-2', 'item-2%2Cbefore%2Cmissing'))
+  const preview = page.getByRole('dialog', { name: 'AI 룩북 미리보기', exact: true })
+  await expect(preview.getByAltText('원래 비니')).toBeVisible()
+  await expect(preview.getByAltText('새 볼캡')).toHaveCount(0)
+  await expect(preview.getByRole('button', { name: '새 AI 룩북으로 저장' })).toHaveCount(0)
+  expect(mockApi.operations).not.toContain('StartOutfitPreview')
+})

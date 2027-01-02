@@ -46,7 +46,7 @@ export interface OutfitRequestPreferences {
   requiredItemIds: string[]
   preferredColorItemIds?: string[]
   candidateItemIds?: string[]
-  mood?: 'masculine'
+  mood?: 'masculine' | 'street'
   excludedItemIds: string[]
   strictColorScheme: boolean
   comfortPreferred?: boolean
@@ -149,6 +149,17 @@ export function getComfortFeature(item: StyleRuleItem) {
       (/경량|가벼운|얇은|점퍼|바람막이|블루종|트러커|재킷|자켓/.test(text) || observed?.warmth === 'light')) return 'outer'
 }
 
+/** 분석된 스트리트 스타일을 우선하고 분석이 없는 옷도 등록된 종류로 비교한다. */
+function getStreetStyleScore(item: StyleRuleItem) {
+  if (getFashionAttributes(item).confidence >= 0.6) {
+    const { primaryStyle, secondaryStyles } = pickStylingAttributes(item.fashionAttributes)
+    if (primaryStyle === 'street') return 1.5
+    if (secondaryStyles?.includes('street')) return 1
+  }
+  const text = item.name + ' ' + (item.subcategory ?? '')
+  return /후드|맨투맨|카고|조거|배기|와이드\s*(?:데님|진|청바지)|스니커즈|봄버|바시티/.test(text) ? 0.8 : 0
+}
+
 /** 격식·명도·스타일을 개별 의류 점수에 반영한다. */
 function getRequestScore(item: StyleRuleItem, request: OutfitRequestPreferences, temperature?: number) {
   const { brightness } = request
@@ -156,7 +167,8 @@ function getRequestScore(item: StyleRuleItem, request: OutfitRequestPreferences,
   const lightness = brightness && item.category !== 'shoes' && item.category !== 'accessory'
     ? getItemLightness(item) : undefined
   const shade = lightness === undefined ? 0 : brightness === 'lighter' ? lightness : 1 - lightness
-  const style = request.mood === 'masculine' ? getMannishStyleScore(item) : 0
+  const style = request.mood === 'masculine' ? getMannishStyleScore(item)
+    : request.mood === 'street' ? getStreetStyleScore(item) : 0
   // 출근 등 기존 목적 점수를 유지한다. 추운 날에는 얇은 겉옷이 보온성 있는 후보를 밀어내지 않게 한다.
   const feature = request.comfortPreferred && getComfortFeature(item)
   const comfort = !feature || (feature === 'outer' && temperature !== undefined && temperature < 5)

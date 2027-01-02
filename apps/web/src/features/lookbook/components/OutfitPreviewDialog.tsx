@@ -2,6 +2,7 @@ import { AiCreditActionButton } from './AiCreditActionButton'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { WardrobeItem } from '@closet/types'
 import { BookPlus, RefreshCw, Sparkles, X } from 'lucide-react'
+import { LookbookPhotoAccessories } from './LookbookPhotoAccessories'
 import { OutfitPreviewFailureIllustration } from './OutfitPreviewFailureIllustration'
 import { ClosetItemVisual } from '../../closet/components/ClosetItemVisual'
 import { isNativeWebViewRuntime } from '../../../native-bridge'
@@ -129,7 +130,7 @@ export function OutfitPreviewDialogView({
             </div>
           ) : isSuccess ? (
             <div className="flex min-h-0 flex-1 flex-col">
-              <div className="relative flex-1 min-h-0 overflow-hidden rounded-3xl bg-canvas shadow-[inset_0_0_0_1px_#dedad1]">
+              <div className="relative flex-1 min-h-48 overflow-hidden rounded-3xl bg-canvas shadow-[inset_0_0_0_1px_#dedad1]">
                 <img
                   src={preview.imageUrl!}
                   alt="선택한 옷으로 생성한 AI 룩북 미리보기"
@@ -139,6 +140,7 @@ export function OutfitPreviewDialogView({
                   AI 예시 이미지
                 </span>
               </div>
+              <LookbookPhotoAccessories items={selectedItems} />
               <p className="mt-3 shrink-0 px-1 text-center text-[11px] leading-5 whitespace-nowrap text-muted">
                 실제 핏과 디테일은 다를 수 있어요.
               </p>
@@ -207,6 +209,7 @@ export function OutfitPreviewDialogView({
 }
 
 interface OutfitPreviewDialogProps {
+  notificationItems?: WardrobeItem[]
   isReadOnly?: boolean
   primaryLabel?: string
   isPrimaryPending?: boolean
@@ -215,6 +218,7 @@ interface OutfitPreviewDialogProps {
 }
 
 export function OutfitPreviewDialog({
+  notificationItems,
   isReadOnly = false,
   primaryLabel,
   isPrimaryPending,
@@ -233,7 +237,7 @@ export function OutfitPreviewDialog({
     <OutfitPreviewDialogView
       creditSummary={creditSummary}
       onRetryLoad={onRetryLoad}
-      selectedItems={selectedItems}
+      selectedItems={notificationItems ?? selectedItems}
       preview={preview}
       generatePreview={generatePreview}
       closePreview={closePreview}

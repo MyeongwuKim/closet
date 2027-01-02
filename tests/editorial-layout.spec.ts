@@ -61,9 +61,16 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const viewOutfit = focusedDate.getByRole('link', { name: '코디 보기', exact: true })
     await expect(viewOutfit).toHaveAttribute('href', /plan\/2026-12-02/)
     const viewBounds = (await viewOutfit.boundingBox())!
-    const changeBounds = (await focusedDate.getByRole('button', { name: 'AI 코디 변경' }).boundingBox())!
-    expect(viewBounds.y).toBeCloseTo(changeBounds.y, 0)
-    expect(viewBounds.x + viewBounds.width).toBeLessThan(changeBounds.x)
+    const mobile = viewport.width < 768
+    const actionArea = mobile ? page.locator('.mobile-recommendation-slot') : focusedDate
+    const changeBounds = (await actionArea.getByRole('button', { name: 'AI 코디 변경' }).boundingBox())!
+    if (mobile) {
+      await expect(focusedDate.getByRole('button', { name: 'AI 코디 변경' })).toHaveCount(0)
+      expect(viewBounds.y + viewBounds.height).toBeLessThan(changeBounds.y)
+    } else {
+      expect(viewBounds.y).toBeCloseTo(changeBounds.y, 0)
+      expect(viewBounds.x + viewBounds.width).toBeLessThan(changeBounds.x)
+    }
     await screenshot('daily')
     // 한 장 안에 날짜와 그 날짜에 저장된 착장이 있고, 스와이프는 사진이 아닌 날짜를 바꾼다.
     const track = (await gallery.locator('.plan-gallery-track').boundingBox())!
@@ -81,9 +88,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(gallery.getByRole('button', { name: '다음 날짜', exact: true })).toHaveAttribute('aria-description', '2026-12-04 일간 플래너 보기')
     const choices = await focusedDate.locator('.decision-option').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
     expect(choices[0].y).toBeCloseTo(choices[1].y, 0)
-    const suggest = (await focusedDate.getByRole('button', { name: '내일 코디 추천' }).boundingBox())!
+    const suggest = (await actionArea.getByRole('button', { name: '내일 코디 추천' }).boundingBox())!
     expect(suggest.y).toBeGreaterThan(choices[0].bottom)
-    expect(suggest.width).toBeCloseTo(choices[1].right - choices[0].left, 0)
+    if (mobile) expect(suggest).toEqual(changeBounds)
+    else expect(suggest.width).toBeCloseTo(choices[1].right - choices[0].left, 0)
     await screenshot('daily-empty')
     await focusedDate.getByRole('button', { name: '코디북에서 고르기' }).click()
     const outfitPicker = page.getByRole('dialog', { name: '코디 고르기', exact: true })

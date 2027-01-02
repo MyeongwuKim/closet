@@ -77,7 +77,7 @@ export interface ConversationFilters {
   /** 같은 조건의 여러 옷 중 하나를 조합에 반드시 포함한다. */
   candidateItemIds?: string[]
   brightness?: 'lighter' | 'darker'
-  mood?: 'masculine'
+  mood?: 'masculine' | 'street'
   comfortPreferred?: boolean
   /** 색상만 지정했을 때 추천마다 적어도 한 벌 포함해야 하는 의류 후보. */
   preferredColorItemIds?: string[]

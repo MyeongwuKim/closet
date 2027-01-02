@@ -60,7 +60,7 @@ export function ConversationConfirmation({ turn, approval, items }: { turn: Conv
   const question = count
     ? `${count}벌 중 코디에 어울리는 옷을 고를게요.`
     : turn.previous ? '이번엔 이 조건으로 골라볼까요?'
-      : selected.length ? '이 옷을 중심으로 골라볼까요?' : '이 조건으로 코디를 골라볼까요?'
+      : selected.length > 1 ? '고른 옷을 함께 입는 코디로 찾아볼까요?' : selected.length ? '이 옷을 중심으로 골라볼까요?' : '이 조건으로 코디를 골라볼까요?'
   return <ConversationReply leadIn={turn.leadIn} message={turn.message} history={turn.history} turnId={turn.turnId} onSend={text => turn.onSend(text)}>
     <p className="mb-3 w-fit rounded-2xl rounded-tl bg-canvas px-3 py-2.5 text-sm [@media(max-height:610px)]:mb-1 [@media(max-height:610px)]:py-1.5">{question}</p>
     <div className="outfit-chat-card rounded-2xl border border-line p-3.5 shadow-sm max-[360px]:p-2.5">
@@ -72,7 +72,7 @@ export function ConversationConfirmation({ turn, approval, items }: { turn: Conv
       {filters.mood === 'masculine' && <p className="mt-1 break-keep text-xs leading-5 text-muted">직선적인 핏이나 재킷처럼 각이 잡힌 옷을 우선해요.</p>}
       {turn.forecast ? <p className="mt-1 text-xs text-muted">{turn.forecast.summary} · 체감 {turn.forecast.apparentTemperatureC}°C</p>
         : turn.tomorrow && <p className="mt-1 text-xs text-muted">내일 예보 없이 계절 기준으로 추천해요.</p>}
-      {turn.request.directItemId && selected[0] ? (
+      {turn.request.directItemIds?.length && selected[0] ? (
         <div className="mt-2 flex items-center gap-3 rounded-xl bg-canvas p-2">
           <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface [@media(max-height:610px)]:size-10"><ClosetItemVisual item={selected[0]} compact /></span>
           <span className="text-sm font-semibold wrap-anywhere">{selected.map(item => item.name).join(', ')}</span>

@@ -28,6 +28,7 @@ import { ClosetFilterSelection } from '../components/ClosetFilterSelection'
 import { ClosetItemCard } from '../components/ClosetItemCard'
 import { ClosetItemFocus } from '../components/ClosetItemFocus'
 import { ClosetMasonryGrid } from '../components/ClosetMasonryGrid'
+import { MobileOutfitRecommendation } from '../../plan/components/OutfitRecommendationActions'
 import { ClosetMultiSelectBar } from '../components/ClosetMultiSelectBar'
 import { ClosetPageHeader } from '../components/ClosetPageHeader'
 import { WardrobeRediscoveryButton } from '../components/WardrobeRediscoveryButton'
@@ -556,7 +557,8 @@ export function ClosetPage() {
         onClose={closeItemFocus}
       />}
 
-      {selectedIds.length > 0 && (
+      {isWardrobeList && selectedIds.length === 0 && <MobileOutfitRecommendation />}
+      {isWardrobeList && selectedIds.length > 0 && (
         <ClosetMultiSelectBar
           selectedItems={selectedItems}
           isReady={canCreateOutfit}

@@ -63,6 +63,133 @@ test('모바일 주요 화면의 선택 상태와 키보드 탐색, 동작 줄�
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 })
 
+test('모든 메인 탭에서 AI 코디 위치와 탭 너비가 같고 하위 화면에는 표시하지 않는다', async ({ page, mockApi }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  mockApi.plannerEntries = []
+  await page.goto('/plan')
+  const nav = page.getByRole('navigation', { name: '모바일 주요 메뉴' })
+  const ai = page.getByRole('button', { name: 'AI 코디 추천', exact: true })
+  await expect(ai).toBeEnabled()
+  const original = await ai.boundingBox()
+  const tabs = await nav.boundingBox()
+  for (const label of ['옷장', '코디북', '설정']) {
+    await nav.getByRole('link', { name: label }).click()
+    await expect(ai).toBeEnabled()
+    expect(await ai.boundingBox()).toEqual(original)
+    expect(await nav.boundingBox()).toEqual(tabs)
+  }
+  await ai.click()
+  await expect(page.getByRole('textbox', { name: '코디 요청' })).toBeVisible()
+  await expect(page.locator('.color-lab-dock')).toBeHidden()
+  await page.getByRole('button', { name: 'AI 코디 추천 닫기' }).click()
+  await expect(page.locator('.color-lab-dock')).toBeVisible()
+  await page.goto('/settings/app-info')
+  await expect(ai).toHaveCount(0)
+  await page.goto('/lookbook/new')
+  await expect(ai).toHaveCount(0)
+})
+
+test('모바일 추천은 탭바 안에서 열리고 고른 옷을 모두 확인한 뒤에만 요청한다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.setFixedTime(new Date('2026-12-02T03:00:00Z'))
+  mockApi.wardrobeItems = [
+    createWardrobeItem({ id: 'knit', name: '크림 니트', subcategory: '니트', seasons: ['spring', 'winter'] }),
+    createWardrobeItem({ id: 'pants', name: '울 팬츠', category: 'bottom', subcategory: '팬츠', seasons: ['winter'] }),
+  ]
+  await page.goto('/closet')
+  const nav = page.getByRole('navigation', { name: '모바일 주요 메뉴' })
+  const recommend = nav.getByRole('button', { name: 'AI 코디 추천', exact: true })
+  const selected = page.getByRole('button', { name: '이 옷으로 추천', exact: true })
+  // 옷장 데이터가 로드된 뒤 탭바에 포털로 표시된 버튼의 실제 위치를 비교한다.
+  const knit = page.getByRole('button', { name: '크림 니트 코디로 선택' })
+  await expect(knit).toBeVisible()
+  await expect(recommend).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'AI 코디 추천 기록 열기' })).toBeVisible()
+  const layout = () => Promise.all([
+    nav.boundingBox(), recommend.boundingBox(), nav.getByRole('link', { name: '설정' }).boundingBox(),
+  ])
+  let boxes = await layout()
+  await expect(async () => {
+    boxes = await layout()
+    for (const box of boxes) expect(box).not.toBeNull()
+  }).toPass({ timeout: 5000 })
+  const [dock, button, settings] = boxes
+  if (!dock || !button || !settings) throw new Error('모바일 탭바 위치를 확인할 수 없습니다.')
+  expect(button.x).toBeGreaterThanOrEqual(settings.x + settings.width)
+  expect(button.x + button.width).toBeLessThanOrEqual(dock.x + dock.width)
+  expect(button.y + button.height / 2).toBeCloseTo(dock.y + dock.height / 2, 0)
+  await expect(recommend).toHaveText('AI 코디')
+  await expect(recommend.locator('.recommendation-spark')).toHaveCSS('animation-name', 'none')
+  await knit.click()
+  await expect(recommend).toBeHidden()
+  await expect(selected).toBeInViewport()
+  expect(await selected.boundingBox()).toEqual(button)
+  expect(await nav.boundingBox()).toEqual(dock)
+  await page.screenshot({ path: testInfo.outputPath('closet-selected.png'), animations: 'disabled' })
+  await selected.click()
+  const dialog = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+  await expect(dialog.getByText('크림 니트', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '추천받기', exact: true })).toBeVisible()
+  expect(mockApi.operations).not.toContain('TodayOutfitRecommendation')
+  await dialog.getByRole('button', { name: 'AI 코디 추천 닫기' }).click()
+  await expect(selected).toBeFocused()
+  await page.getByRole('button', { name: '울 팬츠 코디로 선택' }).click()
+  await expect(page.getByRole('button', { name: '코디 만들기', exact: true })).toBeVisible()
+  await expect(selected).toHaveCount(0)
+  const multiple = page.getByRole('button', { name: '선택한 옷으로 추천', exact: true })
+  expect(await multiple.boundingBox()).toEqual(button)
+  const requests: unknown[] = []
+  await page.route('**/graphql', async route => {
+    const { query, variables } = route.request().postDataJSON()
+    if (!query.includes('query TodayOutfitRecommendation')) return route.fallback()
+    requests.push(variables.input)
+    await route.fulfill({ json: { data: { todayOutfitRecommendation: {
+      date: variables.input.date, season: 'winter', ready: true, combinationCount: 1,
+      headline: '니트와 팬츠', summary: '크림 니트에 울 팬츠를 맞췄어요.', items: mockApi.wardrobeItems,
+      style: null, reasons: [], profileSummary: [], model: 'fixture', source: 'ai', colorSchemeApplied: false,
+    } } } })
+  })
+  await multiple.click()
+  await expect(dialog.getByText(/크림 니트.*울 팬츠|울 팬츠.*크림 니트/)).toBeVisible()
+  expect(requests).toEqual([])
+  await dialog.getByRole('button', { name: '추천받기', exact: true }).click()
+  await expect(dialog.getByText('니트와 팬츠', { exact: true })).toBeVisible()
+  expect(requests).toEqual([expect.objectContaining({ requiredItemIds: expect.arrayContaining(['knit', 'pants']) })])
+  await dialog.getByRole('button', { name: 'AI 코디 추천 닫기' }).click()
+  await page.getByRole('button', { name: '선택한 옷 모두 해제' }).click()
+  await expect(recommend).toBeVisible()
+  await nav.getByRole('link', { name: '코디북' }).click()
+  await expect(page.getByRole('button', { name: '새 코디 만들기' })).toBeVisible()
+  await recommend.click()
+  await expect(dialog.getByRole('textbox', { name: '코디 요청' })).toBeVisible()
+  expect(mockApi.operations).not.toContain('TodayOutfitRecommendation')
+})
+
+test('좁은 옷장에서도 네 탭을 유지하고 추천을 쉬는 옷은 직접 만들기만 허용한다', async ({ page, mockApi }) => {
+  await page.setViewportSize({ width: 320, height: 680 })
+  await page.clock.setFixedTime(new Date('2026-12-02T03:00:00Z'))
+  mockApi.wardrobeItems = [
+    createWardrobeItem({ id: 'paused', name: '보류 셔츠', wearAvoidanceReason: 'temporarily_unused', recommendationResumeOn: '2026-12-03' }),
+    createWardrobeItem({ id: 'bottom', name: '슬랙스', category: 'bottom', subcategory: '슬랙스' }),
+  ]
+  await page.goto('/closet')
+  const tabs = page.getByRole('navigation', { name: '모바일 주요 메뉴' }).getByRole('link')
+  await expect(tabs).toHaveCount(4)
+  for (const tab of await tabs.all()) {
+    await expect(tab).toBeInViewport({ ratio: 1 })
+    expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(44)
+  }
+  await expect(page.getByRole('button', { name: 'AI 코디 추천', exact: true })).toBeInViewport({ ratio: 1 })
+  await page.getByRole('button', { name: '보류 셔츠 코디로 선택' }).click()
+  await expect(page.getByRole('button', { name: '옷 더 고르기' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '이 옷으로 추천' })).toHaveCount(0)
+  await page.getByRole('button', { name: '슬랙스 코디로 선택' }).click()
+  await expect(page.getByRole('button', { name: '코디 만들기', exact: true })).toBeEnabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
 test('넓은 화면에서도 주요 메뉴와 카탈로그 필터가 겹치지 않는다', async ({ page, mockApi }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -90,6 +217,7 @@ test('React Bits 하단 메뉴는 모션이 켜진 상태에서도 경로와 선
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/plan')
   const nav = page.getByRole('navigation', { name: '모바일 주요 메뉴' })
+  await expect(nav.locator('.recommendation-spark')).toHaveCSS('animation-name', 'recommendation-twinkle')
   const ink = nav.locator('[data-tab-indicator]')
   await expect(ink).toHaveCount(1)
   await nav.getByRole('link', { name: '옷장' }).click()
@@ -141,8 +269,8 @@ test('일간 보기의 선택 표시와 AI 추천, 기온별 기록 탐색을 �
 
   const recommendation = page.getByRole('button', { name: 'AI 코디 추천', exact: true })
   await expect(recommendation).toHaveCSS('background-image', 'none')
-  await expect(recommendation).toHaveCSS('background-color', 'rgb(164, 84, 62)')
-  await expect(recommendation).toHaveCSS('color', 'rgb(255, 250, 243)')
+  await expect(recommendation).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(recommendation).toHaveCSS('color', 'rgb(141, 67, 51)')
   const history = page.getByRole('button', { name: '기온별 착용 코디 보기', exact: true })
   await expect(history).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(history.locator('.plan-date-history-cta')).toHaveCSS('border-radius', '50%')
