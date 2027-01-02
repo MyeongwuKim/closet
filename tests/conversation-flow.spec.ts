@@ -494,3 +494,55 @@ test('스트리드 한 단어도 스트릿으로 확인하고 원문과 분위�
   await expect(details.getByRole('listitem').getByText(palette, { exact: true })).toBeVisible()
   await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('street-reason.png') })
 })
+
+test('비니를 직접 고른 추천에서는 각 코디의 스타일링 포인트를 사진 아래와 기록에 표시한다', async ({ page, mockApi }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const seasons = ['spring', 'summer', 'autumn', 'winter']
+  const beanie = createWardrobeItem({ id: 'beanie', name: '울 비니 멀티그린', category: 'accessory', subcategory: '비니', seasons })
+  const knit = createWardrobeItem({ id: 'knit', name: '버터 니트', seasons })
+  const denim = createWardrobeItem({ id: 'denim', name: '데님', category: 'bottom', seasons })
+  const hoodie = createWardrobeItem({ id: 'hoodie', name: '후드', seasons })
+  mockApi.wardrobeItems = [beanie, knit, denim, hoodie]
+  const coat = createWardrobeItem({ id: 'coat', name: '코트', category: 'outer', seasons })
+  mockApi.wardrobeItems.push(coat)
+  const point = '비니의 캐주얼한 느낌을 살리기 위해 데님을 골랐습니다. 상의는 부드러운 니트를 매치해 비니와 질감을 맞췄습니다.'
+  const other = '비니에 후드를 매치해 편안한 분위기를 살렸습니다. 데님으로 가볍게 마무리했습니다.'
+  const requests: string[] = []
+  await page.route('**/graphql', async route => {
+    const { query, variables } = route.request().postDataJSON()
+    if (!query.includes('query TodayOutfitRecommendation')) return route.fallback()
+    const { date, season, baseItemId } = variables.input
+    requests.push(baseItemId)
+    const look = {
+      date, season, ready: true, combinationCount: 2, headline: '울 비니 멀티그린 중심 코디',
+      items: [knit, denim, beanie], summary: '이전 요약', reasons: [], selectionCriteria: null,
+      stylingPoint: point, profileSummary: [], style: null, source: 'ai', model: 'fixture', colorSchemeApplied: true,
+    }
+    await route.fulfill({ json: { data: { todayOutfitRecommendation: { ...look, alternatives: [
+      { ...look, items: [hoodie, denim, beanie], stylingPoint: other },
+      { ...look, items: [knit, denim, coat, beanie], stylingPoint: null },
+    ] } } } })
+  })
+  await page.goto('/#/plan')
+  await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+  const button = (name: string) => sheet.getByRole('button', { name, exact: true })
+  await button('옷 선택').click()
+  await button(beanie.name).click()
+  await button('추천받기').click()
+  await expect(button(beanie.name + ' 고정')).toBeDisabled()
+  await expect(sheet.getByText(point)).toBeVisible()
+  await expect(button('설명 전체 보기')).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('beanie.png'), animations: 'disabled' })
+  await button('코디 2').click()
+  await expect(sheet.getByText(other)).toBeVisible()
+  await expect(sheet.getByText(point)).toHaveCount(0)
+  await button('코디 3').click()
+  await expect(button('코트 바꾸기')).toBeVisible()
+  await expect(button('설명 전체 보기')).toHaveCount(0)
+  await expect(sheet.getByText(/스타일링 포인트|이전 요약/)).toHaveCount(0)
+  await button('추천 기록 보기').click()
+  await page.getByRole('button', { name: /비니 멀티그린 중심 코디 추천 설명 열기/ }).first().click()
+  await expect(page.getByRole('dialog', { name: '스타일링 포인트' })).toBeVisible()
+  expect(requests).toEqual([beanie.id])
+})

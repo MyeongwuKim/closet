@@ -9,6 +9,7 @@ import { splitRecommendationSummary } from '../../utils/recommendationText'
 import { formatRecommendationHeadline } from '../../utils/todayOutfitRecommendation'
 import { OutfitPalette, type ConversationTurn } from './ConversationConfirmation'
 import { ConversationReplacementPicker, type Swap } from './ConversationReplacementPicker'
+import { getStylingPoint } from './selectionCriteria'
 import { ConversationThread } from './ConversationThread'
 import { ConversationComposer } from './steps/ConversationComposer'
 
@@ -85,6 +86,7 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
   const undo = selection.changes?.previous
   // 선택지를 비교하는 동안 카드와 제목, 요약의 높이를 유지한다. 한 코디에 대한 답변은 그대로 읽을 수 있다.
   const comparing = choices.length > 1
+  const styling = getStylingPoint(selection, Boolean(request.directItemIds?.length && !previous))
   const summary = comparing ? splitRecommendationSummary(selection.summary).lead : selection.summary
   return <>
     <ConversationThread leadIn={turn.leadIn} message={turn.message} turnId={turn.turnId} history={turn.history}
@@ -137,10 +139,17 @@ export function ConversationResult({ turn, selection, choices, wardrobe, context
               </button>
             })}
           </div>
-          <p className={`my-2 text-sm leading-[1.55] break-keep wrap-anywhere [@media(max-height:610px)]:my-1 [@media(max-height:610px)]:line-clamp-2 [@media(max-height:610px)]:leading-5 ${comparing ? 'h-[3.1em] line-clamp-2 [@media(max-height:610px)]:h-10' : ''}`}>{summary}</p>
+          {styling ? (
+            <section className="my-3">
+              <h3 className="text-sm font-bold">스타일링 포인트</h3>
+              <p className="mt-1.5 break-keep text-sm leading-6 text-ink/85 wrap-anywhere">{styling}</p>
+            </section>
+          ) : styling === undefined && (
+            <p className={`my-2 text-sm leading-[1.55] break-keep wrap-anywhere [@media(max-height:610px)]:my-1 [@media(max-height:610px)]:line-clamp-2 [@media(max-height:610px)]:leading-5 ${comparing ? 'h-[3.1em] line-clamp-2 [@media(max-height:610px)]:h-10' : ''}`}>{summary}</p>
+          )}
           <div className="flex items-center justify-between border-t border-line text-xs font-bold text-accent">
-            <button type="button" onClick={onDetails} className="flex min-h-11 items-center gap-1" aria-label="설명 전체 보기">조합 이유 더 보기 <ChevronRight size={14} /></button>
-            <button type="button" className="min-h-11" aria-label="추천 코디 구성 변경하기" onClick={() => onEdit()}>코디 편집</button>
+            {styling === undefined && <button type="button" onClick={onDetails} className="flex min-h-11 items-center gap-1" aria-label="설명 전체 보기">조합 이유 더 보기 <ChevronRight size={14} /></button>}
+            <button type="button" className="ml-auto min-h-11" aria-label="추천 코디 구성 변경하기" onClick={() => onEdit()}>코디 편집</button>
           </div>
         </div>
       </div>

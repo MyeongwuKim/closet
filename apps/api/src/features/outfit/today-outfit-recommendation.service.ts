@@ -1,6 +1,6 @@
 import { pickStylingAttributes } from '../classification/fashionStyling.js'
 import { accessoryColorReason, chatExplanation, chatPairReason, chatStyle, isWearingAdvice } from './outfit-chat-style.js'
-import { basePair, casualOnlyCombinations, chatExamples, chatLayers, preferOccasionCombinations, chatLooksSchema, chatPoolKey, validateChatLooks, type OutfitSelection } from './outfit-chat-selection.js'
+import { basePair, casualOnlyCombinations, chatExamples, chatLayers, preferOccasionCombinations, chatLooksSchema, chatPoolKey, stylingPointSchema, validateChatLooks, type OutfitSelection } from './outfit-chat-selection.js'
 import { chatCombinationPoint, readStylingPoint, prefersCleanStyle, conversationScopeInstructions, outfitConversationInstructions, readOutfitConversation } from './outfit-conversation.js'
 import { withRecommendationCredit } from '../preview-credits/recommendation-credit.service.js'
 import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
@@ -282,6 +282,7 @@ async function requestOpenAiRecommendation(
   colorScheme: TodayOutfitColorScheme = 'auto',
   poolKey?: string,
   limit = 1,
+  stylingBaseId?: string,
 ): Promise<OutfitSelection | 'no-match' | null> {
   const apiKey = process.env.OPENAI_API_KEY?.trim()
   if (!apiKey) return null
@@ -354,16 +355,16 @@ async function requestOpenAiRecommendation(
   const needsScope = Boolean(chat && !chat.continueConversation && chat.messages.length > 1)
   const properties = chat ? {
     ...(needsScope && { conversationScope: { type: 'string', enum: ['new', 'continue'] } }),
-    looks: chatLooksSchema(proposalLimit, [...selectable.keys()].map(id => itemNumbers.get(id)!)),
+    looks: chatLooksSchema(proposalLimit, [...selectable.keys()].map(id => itemNumbers.get(id)!), Boolean(stylingBaseId)),
   } : {
     candidateId: { type: 'string' },
-    stylingPoint: { type: ['string', 'null'], maxLength: 180 },
+    stylingPoint: stylingPointSchema,
   }
   const required = Object.keys(properties)
 
   return aiExecutor.run(userId, 'today-recommendation', {
     version: COLOR_RULES_VERSION, model, reasoning, input, thermalContextRevision,
-    ...(!chat && { stylingVersion }),
+    ...((!chat || stylingBaseId) && { stylingVersion }),
     ...(chat && { chatKey: chat.key, poolKey }), ...(request?.candidateItemIds && { candidateItemIds: request.candidateItemIds }),
   }, async () => {
     const payload = await requestAiJson('https://api.openai.com/v1/responses', {
@@ -383,15 +384,21 @@ async function requestOpenAiRecommendation(
             content: [
               ...(chat ? [] : [
                 '후보 중 데일리 코디로 가장 자연스러운 완성 조합 하나를 골라 candidateId를 반환하세요.',
-                'stylingPoint에는 선택한 조합만 놓고 스타일리스트가 고객에게 설명하듯 자연스러운 한국어 존댓말로 두세 문장, 120~180자를 목표로 씁니다. 각 문장은 합니다체와 마침표로 끝냅니다.',
-                '먼저 어떤 옷을 중심에 두고 어떤 인상을 의도했는지, 이어 다른 옷이 그 인상을 어떻게 살리거나 누그러뜨리는지 구체적으로 설명하세요. 확인된 배색, 핏, 질감, 격식 중 의미 있는 관계만 골라 서로 다른 옷 두 벌 이상을 연결하세요.',
-                '상품명 대신 세부종류나 짧은 품목명을 쓰고 색은 해당 옷 바로 앞에만 붙이세요. 선택하지 않은 옷은 비교 대상으로도 언급하지 마세요. 체형 효과, 실측, 착용감, 확인되지 않은 디테일, 속성 나열, 상투적 칭찬과 반복은 피하세요. 근거가 부족하면 설명만 null로 둡니다.',
               ]),
               ...(needsScope ? conversationScopeInstructions : []),
               ...(chat?.continueConversation
                 ? ['선택한 코디를 수정하는 요청입니다. 마지막 말이 새 문장이어도 기존 목적과 조건을 유지하고, 직접 변경한 조건만 갱신하세요. 예를 들어 데이트룩 다음에 편안한 룩을 요청하면 편안한 데이트룩을 고르세요.']
                 : []),
               ...(chat ? outfitConversationInstructions : []),
+              ...(stylingBaseId ? [
+                '각 look에서 tip은 기존 형식의 짧은 요약으로 유지하고 point는 null로 두세요. 상세 설명은 stylingPoint에만 씁니다.',
+                '각 코디의 baseItemNumber에 해당하는 기준 옷을 직접 언급하고 함께 고른 다른 옷이 그 옷의 특징을 어떻게 살리는지 설명하세요. 코디마다 다른 조합의 차이를 강조하고 대화 원문이나 tip을 반복하지 마세요.',
+              ] : []),
+              ...(!chat || stylingBaseId ? [
+                'stylingPoint에는 선택한 조합만 놓고 스타일리스트가 고객에게 설명하듯 자연스러운 한국어 존댓말로 두세 문장, 120~180자를 목표로 씁니다. 각 문장은 합니다체와 마침표로 끝냅니다.',
+                '먼저 어떤 옷을 중심에 두고 어떤 인상을 의도했는지, 이어 다른 옷이 그 인상을 어떻게 살리거나 누그러뜨리는지 구체적으로 설명하세요. 확인된 배색, 핏, 질감, 격식 중 의미 있는 관계만 골라 서로 다른 옷 두 벌 이상을 연결하세요.',
+                '상품명 대신 세부종류나 짧은 품목명을 쓰고 색은 해당 옷 바로 앞에만 붙이세요. 선택하지 않은 옷은 비교 대상으로도 언급하지 마세요. 체형 효과, 실측, 착용감, 확인되지 않은 디테일, 속성 나열, 상투적 칭찬과 반복은 피하세요. 근거가 부족하면 설명만 null로 둡니다.',
+              ] : []),
               ...(request?.mood === 'street'
                 ? ['스트릿 스타일은 옷장에 있는 스트리트 계열 옷, 후드와 카고 팬츠, 와이드 데님, 스니커즈 등을 우선 비교하세요. 선택한 옷에서 확인되는 조합의 특징을 설명하세요.']
                 : []),
@@ -431,7 +438,7 @@ async function requestOpenAiRecommendation(
           },
           { role: 'user', content: JSON.stringify({ ...input, conversation: chat?.messages }) },
         ],
-        max_output_tokens: chat ? (proposalLimit > 3 ? 1280 : 768) : 512,
+        max_output_tokens: chat ? (proposalLimit > 3 ? 1280 : 768) + (stylingBaseId ? 200 * proposalLimit : 0) : 512,
         text: {
           format: {
             type: 'json_schema',
@@ -474,7 +481,7 @@ async function requestOpenAiRecommendation(
       console.info('[outfit-chat]', { returned: 0, accepted: 0 })
       return 'no-match' as const
     }
-    const looks = validateChatLooks(parsed.looks, proposalLimit, candidates, itemNumbers, chat.messages, fixed, limit, casual, chat.previous.length > 0)
+    const looks = validateChatLooks(parsed.looks, proposalLimit, candidates, itemNumbers, chat.messages, fixed, limit, casual, chat.previous.length > 0, stylingBaseId)
     const answer = { model, candidateId: looks[0].candidateId, looks }
     if (chat.continueConversation) return { ...answer, conversationScope: 'continue' as const }
     if (!needsScope) return answer
@@ -1031,10 +1038,12 @@ export const todayOutfitRecommendationService = {
       request?.candidateItemIds,
     )
     const poolKey = chat ? chatPoolKey(candidates) : undefined
+    // 기준 옷으로 시작한 첫 추천에만 긴 설명을 받고 이후 대화는 질문에 맞춘 tip과 point를 유지한다.
+    const stylingBaseId = chat && !chat.previous.length ? baseItemId : undefined
     let noMatch = false
     // 대화는 해시로 구분한다. 재사용 결과에는 원문 대신 선택한 후보와 검증된 답변을 보관한다.
     const result = await withRecommendationCredit(userId, {
-      ...(!chat && { stylingVersion }),
+      ...((!chat || stylingBaseId) && { stylingVersion }),
       ...getOpenAiRequestConfig(), colorRulesVersion: COLOR_RULES_VERSION, thermalContextRevision: thermalContext?.revision,
       // 채팅 재추천은 실제 후보 변경으로 구분한다. 순번만 바뀐 동일 응답에 다시 정산하지 않는다.
       date: input.date, season, colorScheme, variation: chat ? 0 : variation, baseItemId, weather,
@@ -1049,7 +1058,7 @@ export const todayOutfitRecommendationService = {
       try {
         const selection = await requestOpenAiRecommendation(
           userId, candidates, baseItem, season, weather, thermalContext?.revision,
-          request, chat, colorScheme, poolKey, input.includeAlternatives ? 3 : 1,
+          request, chat, colorScheme, poolKey, input.includeAlternatives ? 3 : 1, stylingBaseId,
         )
         if (selection === 'no-match') {
           noMatch = true
@@ -1107,7 +1116,7 @@ export const todayOutfitRecommendationService = {
         ...(request?.preferredColorItemIds ?? []),
       ].filter((id): id is string => Boolean(id))
       const usedPoints = new Set<string>()
-      const choices = result.looks.map(({ candidateId, tip, point }) => {
+      const choices = result.looks.map(({ candidateId, tip, point, stylingPoint }) => {
         const outfit = candidates.find(entry => entry.id === candidateId)!
         // 같은 코디에 이어지는 착용 질문은 요청한 연출법을 보존한다.
         if (tip && isWearingAdvice(tip) && (keepPrevious || result.conversationScope === 'continue')) {
@@ -1121,7 +1130,7 @@ export const todayOutfitRecommendationService = {
         const unique = detail && !usedPoints.has(detail) ? detail : null
         if (unique) usedPoints.add(unique)
         const choice = describeChoice(outfit, aiModel, unique)
-        return { ...choice, summary: explanation.summary || choice.summary }
+        return { ...choice, summary: explanation.summary || choice.summary, ...(stylingBaseId && stylingPoint && { stylingPoint }) }
       })
       const [first, ...alternatives] = choices
       const selected = {

@@ -162,8 +162,8 @@ const colorAliases: Record<string, string> = {
 }
 const stylingGarments = new RegExp(garmentWords.source + '|블러처|더비|데님|치노|청바지|카디건', 'g')
 
-/** 일반 추천은 선택된 두 옷 이상을 연결하는 설명만 정산 결과에 남긴다. */
-export function readStylingPoint(value: unknown, items: (StyleRuleItem & { colorDetailName?: string | null })[]) {
+/** 선택된 옷 두 벌 이상을 연결하고 지정한 기준 옷을 포함한 설명만 정산 결과에 남긴다. */
+export function readStylingPoint(value: unknown, items: (StyleRuleItem & { colorDetailName?: string | null })[], baseId?: string) {
   if (!isRecommendationText(value, 180) || unsafeAdvice.test(value) ||
       !/^[가-힣 ,·.]+$/u.test(value) || /체형|날씬|다리가|키가|어깨가|실측|사이즈|착용감/.test(value) ||
       !hasGroundedFitDescription(value, items)) return
@@ -220,5 +220,6 @@ export function readStylingPoint(value: unknown, items: (StyleRuleItem & { color
       return measured.name.includes(color) || item.colorName?.includes(color) || item.colorDetailName?.includes(match[0])
     })) return
   }
+  if (baseId && !mentions.has(items.findIndex(item => item.id === baseId))) return
   if (mentions.size >= 2) return text
 }

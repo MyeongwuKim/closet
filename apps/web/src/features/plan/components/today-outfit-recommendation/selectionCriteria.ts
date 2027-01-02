@@ -13,9 +13,9 @@ export function getRecommendationCriteria({
   )
 }
 
-/** null은 설명이 없는 새 일반 추천이다. 필드가 없는 이전 기록과 채팅은 원래 설명을 유지한다. */
-export function getStylingPoint(recommendation: TodayOutfitRecommendation) {
-  if (recommendation.stylingPoint === undefined || !recommendation.selectionCriteria) return undefined
+/** 일반 추천과 기준 옷 추천의 설명을 구분한다. 이전 기록과 자유 대화는 기존 설명을 유지한다. */
+export function getStylingPoint(recommendation: TodayOutfitRecommendation, anchored = false) {
+  if (recommendation.stylingPoint === undefined || (recommendation.stylingPoint === null && !recommendation.selectionCriteria && !anchored)) return undefined
   return recommendation.source === 'ai' && typeof recommendation.stylingPoint === 'string'
     ? recommendation.stylingPoint.trim() || null
     : null

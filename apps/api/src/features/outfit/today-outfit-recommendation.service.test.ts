@@ -10,6 +10,7 @@ import { pushService } from '../push/push.service.js'
 import { userRepository } from '../user/user.repository.js'
 import { wardrobeRepository } from '../wardrobe/wardrobe.repository.js'
 import { outfitRecommendationService } from './outfit-recommendation.service.js'
+import { validateChatLooks } from './outfit-chat-selection.js'
 import { isOutfitTip, readStylingPoint } from './outfit-conversation.js'
 import { todayOutfitRecommendationService } from './today-outfit-recommendation.service.js'
 import { thermalRecommendationRepository } from './thermal-recommendation.repository.js'
@@ -2654,7 +2655,7 @@ test('파카 데이트룩의 조합 포인트를 한 번만 받고 검증한 문
   const sent = JSON.parse(String(fetch.mock.calls[0].arguments[1]?.body))
   assert.match(sent.input[0].content, /point.*조합 포인트/)
   const schema = sent.text.format.schema.properties.looks.items
-  assert.deepEqual(schema.required, ['itemNumbers', 'tip', 'point'])
+  assert.deepEqual(schema.required, ['itemNumbers', 'tip', 'point', 'stylingPoint'])
   assert.equal(schema.properties.point.anyOf[0].maxLength, 64)
   assert.equal(schema.properties.point.anyOf[1].type, 'null')
   const saved = settle.mock.calls[0].arguments[3]!
@@ -2739,4 +2740,65 @@ test('포인트를 요청하면 검정 비니와 팬츠가 반복돼도 레드 �
   })
   assert.equal(result.colorSchemeApplied, true)
   assert.match(result.reasons.join(' '), /팬츠와 비니.*레드 후드/)
+})
+
+test('비니로 시작한 채팅은 각 조합의 스타일링 설명을 한 번만 받고 후속 대화는 기존 형식을 유지한다', async t => {
+  setupWardrobe(t, [
+    createItem('cap', 'accessory', { name: '블랙 비니', subcategory: '비니' }),
+    createItem('hood', 'top', { name: '후드', subcategory: '후드' }),
+    createItem('jeans', 'bottom', { name: '데님', subcategory: '데님' }),
+    createItem('knit', 'top', { name: '니트', subcategory: '니트' }),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const settle = t.mock.method(recommendationCreditRepository, 'settle', async () => true)
+  const hoodie = '비니에 후드를 매치해 편안한 분위기를 살렸습니다. 데님으로 가볍게 마무리했습니다.'
+  const knit = '비니의 캐주얼한 느낌을 살리기 위해 데님을 골랐습니다. 상의는 부드러운 니트를 매치해 비니와 질감을 맞췄습니다.'
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const body = JSON.parse(String(options.body))
+    const prompt = JSON.parse(body.input[1].content)
+    const number = (name: string) => prompt.wardrobe.find((item: { 이름: string }) => item.이름 === name).number
+    const first = !prompt.previousItemNumbers.length
+    return Response.json({ output_text: JSON.stringify({ looks: [
+      { itemNumbers: [number('블랙 비니'), number('데님'), number('니트')], tip: '비니에 니트를 입으면 한결 차분해 보여요.', point: null, ...(first && { stylingPoint: knit }) },
+      { itemNumbers: [number('블랙 비니'), number('데님'), number('후드')], tip: '후드에 데님을 입으면 편안해 보여요.', point: null, ...(first && { stylingPoint: hoodie }) },
+    ] }) })
+  })
+  const request = { ...input, baseItemId: 'cap', conversation: ['비니에 맞게 골라줘'], includeAlternatives: true }
+  const result = await todayOutfitRecommendationService.recommend(userId, request)
+  assert.equal(result.source, 'ai')
+  assert.ok('stylingPoint' in result && result.stylingPoint === knit)
+  assert.ok('alternatives' in result && result.alternatives[0]?.stylingPoint === hoodie)
+  const body = JSON.parse(String(fetch.mock.calls[0].arguments[1]?.body))
+  assert.match(body.input[0].content, /baseItemNumber/)
+  assert.ok(body.text.format.schema.properties.looks.items.required.includes('stylingPoint'))
+  const saved = settle.mock.calls[0].arguments[3]!
+  assert.equal(JSON.parse(saved).looks[0].stylingPoint, knit)
+  const cache = t.mock.method(recommendationCreditRepository, 'reserve', async () => ({ id: 'credit-test', token: 'token', resultText: saved }))
+  assert.deepEqual(await todayOutfitRecommendationService.recommend(userId, request), result)
+  cache.mock.restore()
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(settle.mock.callCount(), 1)
+  const next = await todayOutfitRecommendationService.recommend(userId, {
+    ...request, previousItemIds: ['knit', 'jeans', 'cap'], conversation: ['같은 비니로 다른 조합 추천해줘'],
+  })
+  assert.equal(next.source, 'ai')
+  assert.ok(!('stylingPoint' in next))
+  const followUp = JSON.parse(String(fetch.mock.calls[1].arguments[1]?.body))
+  assert.deepEqual(followUp.text.format.schema.properties.looks.items.required, ['itemNumbers', 'tip', 'point'])
+})
+
+test('비니 추천에 반복된 문장과 기준 옷을 빠뜨린 설명은 버리고 선택한 옷과 짧은 이유는 보존한다', () => {
+  const cap = createItem('cap', 'accessory', { name: '비니' })
+  const denim = createItem('denim', 'bottom', { name: '데님' })
+  const tops = ['니트', '후드', '셔츠'].map(name => createItem(name, 'top'))
+  const candidates = tops.map(top => ({ id: top.id, items: [top, denim, cap], score: 1, warmthPenalty: 0 }))
+  const numbers = new Map([cap, denim, ...tops].map((item, i) => [item.id, i + 1]))
+  const same = '비니에 데님을 매치해 편안한 분위기를 살렸습니다. 상의도 비니와 어울리도록 골랐습니다.'
+  const proposals = tops.map((item, i) => ({
+    itemNumbers: [1, 2, i + 3], tip: item.name + '에 데님을 입으면 가벼워 보여요.', point: null,
+    stylingPoint: i < 2 ? same : '셔츠에 데님을 골랐습니다. 상의가 단정해서 하의는 편안하게 구성했습니다.',
+  }))
+  const looks = validateChatLooks(proposals, 3, candidates, numbers, ['비니에 맞춰줘'], ['cap'], 3, undefined, false, 'cap')
+  assert.deepEqual(looks.map(look => look.stylingPoint), [same, undefined, undefined])
+  assert.deepEqual(looks.map(look => look.tip), proposals.map(proposal => proposal.tip))
 })

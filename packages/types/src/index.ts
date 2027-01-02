@@ -343,7 +343,7 @@ export interface OutfitChangeSuggestion {
 }
 
 export interface TodayOutfitRecommendation {
-  /** 일반 추천에서 모델이 직접 선택한 조합에만 붙는 설명. 이전 기록에는 필드가 없다. */
+  /** 일반 추천과 기준 옷 추천에서 모델이 선택한 조합별 설명. 이전 기록에는 필드가 없다. */
   stylingPoint?: string | null
   selectionCriteria?: OutfitSelectionCriterion[] | null
   /** 두 문장 이상을 받은 모델이 판단한 현재 요청의 대화 범위. */

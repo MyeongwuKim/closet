@@ -26,7 +26,7 @@ export function RecommendationHistoryDialog({
     scope,
   })
 
-  const styling = history.selectedEntry && getStylingPoint(history.selectedEntry.recommendation)
+  const styling = history.selectedEntry && getStylingPoint(history.selectedEntry.recommendation, Boolean(history.selectedEntry.baseItemId))
   const directlyEdit = styling === null
   if (
     history.selectedEntry &&
