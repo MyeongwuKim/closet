@@ -83,7 +83,8 @@ export const cloudflareImagesClient = {
       throw new ServiceError('Cloudflare Images 목록 응답을 확인할 수 없어요.', 'CLOUDFLARE_INVALID_PAGE')
     }
     const page = result as { images?: unknown; continuation_token?: unknown }
-    if (!Array.isArray(page.images) || page.images.length > 1000 || (page.continuation_token !== undefined && (typeof page.continuation_token !== 'string' || page.continuation_token.length > 32))) {
+    // 마지막 페이지의 continuation_token은 생략되거나 null로 내려온다.
+    if (!Array.isArray(page.images) || page.images.length > 1000 || (page.continuation_token != null && (typeof page.continuation_token !== 'string' || page.continuation_token.length > 32))) {
       throw new ServiceError('Cloudflare Images 목록 응답을 확인할 수 없어요.', 'CLOUDFLARE_INVALID_PAGE')
     }
     return { images: page.images, ...(page.continuation_token ? { continuationToken: page.continuation_token as string } : {}) }

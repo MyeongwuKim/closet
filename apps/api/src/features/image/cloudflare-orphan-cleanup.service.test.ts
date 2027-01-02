@@ -205,7 +205,7 @@ test('CF client는 V2 목록·페이지크기·정렬·토큰만 전송하고 40
   assert.equal(requests[1]!.method, 'DELETE')
 })
 
-test('CF client는 잘못된 목록·토큰을 삭제 후보로 전달하지 않는다', async (t) => {
+test('CF client는 잘못된 목록·토큰을 거부하고 마지막 페이지의 null 토큰은 생략한다', async (t) => {
   const previous = { account: process.env.CF_ACCOUNT, token: process.env.CF_TOKEN }
   process.env.CF_ACCOUNT = 'test-account'
   process.env.CF_TOKEN = 'test-token'
@@ -218,6 +218,9 @@ test('CF client는 잘못된 목록·토큰을 삭제 후보로 전달하지 않
   const reads = mocked.mock.callCount()
   await assert.rejects(cloudflareImagesClient.listImages('a'.repeat(33)))
   assert.equal(mocked.mock.callCount(), reads)
+  const images = [remote()]
+  result = { images, continuation_token: null }
+  assert.deepEqual(await cloudflareImagesClient.listImages(), { images })
 })
 
 test('CLI는 기본 조회·명시 실행·안전 상한을 구분하고 오타·중복을 거절한다', () => {
