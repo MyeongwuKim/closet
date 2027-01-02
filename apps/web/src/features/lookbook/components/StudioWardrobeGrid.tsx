@@ -1,7 +1,7 @@
 import { Check, Grid2X2, Grid3X3 } from 'lucide-react'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { WardrobeItem } from '@closet/types'
-import { formatRecentWearLabel } from '../../../utils/wearDate'
+import { StudioWearLabel } from './StudioWearLabel'
 import { getKoreaPlannerToday } from '../../plan/utils/plannerWear'
 import { ClosetItemVisual } from '../../closet/components/ClosetItemVisual'
 
@@ -28,7 +28,7 @@ export function StudioCards({ items, onPick, selectedIds, disabledIds, actionLab
       </span>
       <strong className="block truncate">{item.name}</strong>
       {!compact && <small className="block truncate"><i style={{ backgroundColor: item.colorHex }} />{item.colorDetailName || item.colorName}</small>}
-      {!compact && item.lastWornAt && <small className="block truncate">{formatRecentWearLabel(item.lastWornAt, today)}</small>}
+      <StudioWearLabel date={item.lastWornAt} today={today} />
     </button>
   })
 }
@@ -38,7 +38,8 @@ function positions(grid: HTMLElement) {
 }
 
 /** 열 수를 바꿀 때 첫 번째 보이던 옷이 화면에 남도록 스크롤을 보정하고 기존 카드만 새 위치로 이동한다. */
-export function StudioWardrobeGrid({ empty, columns, setColumns, ...cards }: StudioCards & {
+export function StudioWardrobeGrid({ empty, columns, setColumns, sortControl, ...cards }: StudioCards & {
+  sortControl: ReactNode
   empty: ReactNode
   columns: number
   setColumns: (columns: number) => void
@@ -73,6 +74,7 @@ export function StudioWardrobeGrid({ empty, columns, setColumns, ...cards }: Stu
   return <>
     <div className="studio-grid-heading">
       <span aria-live="polite">내 옷장 <b>{cards.items.length}개</b></span>
+      {sortControl}
       <div role="group" aria-label="그리드 보기" data-cols={columns}>
         {[3, 2].map(n => <button type="button" key={n} aria-label={n + '열 보기'} aria-pressed={columns === n}
           onClick={() => {

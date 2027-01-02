@@ -34,7 +34,22 @@ export function StudioWardrobe({
   title, selectedItems, expanded, onExpandedChange, action, children, colorFilter, onClearColor, footer, onOpenCloset, ...cards
 }: Props) {
   const filters = useStudioWardrobeFilters(cards.items, colorFilter, onClearColor)
-  const { values, change, visible, compactChips, chips, pending, failed } = filters
+  const { values, change, visible: filtered, compactChips, chips, pending, failed } = filters
+  const [order, setOrder] = useState('default')
+  // 필터 결과를 복사해 정렬하고, 기록이 없는 옷은 오래 안 입은 순에서 먼저 보여준다.
+  const visible = order === 'default' ? filtered : [...filtered].sort((a, b) => {
+    if (order === 'count') return a.wearCount - b.wearCount
+    const byDate = (a.lastWornAt ?? '').localeCompare(b.lastWornAt ?? '')
+    return order === 'oldest' ? byDate : -byDate
+  })
+  const sortControl = (
+    <select aria-label="옷 정렬" value={order} onChange={event => setOrder(event.target.value)}>
+      <option value="default">기본순</option>
+      <option value="oldest">오래 안 입은 순</option>
+      <option value="count">적게 입은 순</option>
+      <option value="latest">최근에 입은 순</option>
+    </select>
+  )
   const [search, setSearch] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
   const [previousTitle, setPreviousTitle] = useState(title)
@@ -159,12 +174,12 @@ export function StudioWardrobe({
               ? <button type="button" className="min-h-11 text-xs font-semibold text-accent" onClick={() => onExpandedChange(false)}>추천 색상으로</button>
               : expanded && action}
           </header>
-          <OutfitMiniLook items={selectedItems} />
+          <OutfitMiniLook showWear items={selectedItems} />
           <div className="flex shrink-0 items-center gap-2">{input(true)}{button(true)}</div>
           <SeasonFilter value={values.season} presentation="closet" onChange={season => change({ season })} />
           <OutfitSubcategoryChips options={categories} value={values.subcategory} label={title} onChange={subcategory => change({ subcategory })} />
           <StudioChips chips={chips} />
-          <StudioWardrobeGrid columns={columns} setColumns={setColumns} {...cards} items={visible} empty={empty} />
+          <StudioWardrobeGrid sortControl={sortControl} columns={columns} setColumns={setColumns} {...cards} items={visible} empty={empty} />
           {footer ?? <p className="studio-wardrobe-caption">옷을 누르면 <b>코디에 바로 적용</b>돼요.</p>}
         </div>
       </section>, document.body)}

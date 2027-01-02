@@ -42,8 +42,8 @@ export function OutfitCompletionActions({
 }: OutfitCompletionActionsProps) {
   return (
     <div className="grid gap-2.5">
-      {completionMessage && (
-        <p className="text-center text-[11px] font-medium text-muted" aria-live="polite">
+      {(completionMessage || !duplicateMessage) && (
+        <p className="min-h-[1lh] text-center text-[11px] font-medium text-muted" aria-live="polite">
           {isEmpty ? '+를 눌러 옷을 골라주세요.' : completionMessage}
         </p>
       )}

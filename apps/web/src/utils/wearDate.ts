@@ -30,7 +30,7 @@ export function formatWearDate(value: string) {
   return `${Number(match[2])}월 ${Number(match[3])}일`
 }
 
-function getDaysSinceWear(wornDate: string, today: string) {
+export function getDaysSinceWear(wornDate: string, today: string) {
   const wornTimestamp = getDateOnlyTimestamp(wornDate)
   const todayTimestamp = getDateOnlyTimestamp(today)
   if (wornTimestamp === null || todayTimestamp === null) return null
