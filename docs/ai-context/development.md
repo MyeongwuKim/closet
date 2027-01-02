@@ -7,6 +7,7 @@
 | 목적 | 명령 |
 | --- | --- |
 | 의존성 설치 | `pnpm install` |
+| 로컬 API·웹·Metro·iOS 시뮬레이터 | `pnpm local` |
 | 웹·API 개발 | `pnpm dev` |
 | 개별 개발 | `pnpm web:dev` / `pnpm api:dev` |
 | 로컬 API | `pnpm api:local` |
@@ -20,6 +21,8 @@
 | API | `apps/api/.env`, `apps/api/.env.development`, `apps/api/.env.local` | `.env`는 공통 설정이며 환경별 파일에는 `DATABASE_URL` 등 달라지는 값만 둔다. 사용할 `OPENAI_API_KEY`·이미지 저장소 등의 서버 설정은 별도 준비 대상이다. 실제 환경 파일은 Git에서 제외한다. |
 | 웹 | [apps/web/.env.example](../../apps/web/.env.example) | `VITE_API_URL`. 전송 함수의 미설정 기본 주소는 `http://localhost:4000`이다. |
 | 네이티브 | [apps/native/.env.example](../../apps/native/.env.example) | `EXPO_PUBLIC_API_URL`과 선택한 앱 환경. 실제 기기에서 접근 가능한 API 주소가 필요하다. |
+
+macOS에서 `pnpm local`은 `api:local`, `web:dev`, `native:ios:local`을 병렬로 실행한다. 시뮬레이터에 로컬 개발 앱이 없으면 먼저 `pnpm native:ios:install`로 설치한다. Expo 단축키는 기존대로 사용할 수 있다. Ctrl+C를 누르거나 한 명령이 종료되면 함께 시작한 서버도 종료한다. 로컬 앱은 내장 웹 번들을 사용하므로 웹 변경을 앱에 반영할 때는 기존 `pnpm native:web:sync`를 사용한다.
 
 API 기본 포트는 4000이다. `pnpm api:dev`와 `pnpm dev`의 API는 `.env` 다음 `.env.development`를, `pnpm api:local`은 `.env` 다음 `.env.local`을 읽는다. 환경 파일 경로는 `apps/api` 기준이며 공통 파일과 선택한 환경 파일이 모두 필요하다. 같은 키는 환경별 파일의 값이 우선하며, 셸에서 이미 설정한 환경변수가 있으면 그 값이 최우선이다. 파일을 바꾼 뒤에는 명령을 다시 실행한다.
 
