@@ -5,6 +5,7 @@ import { userRepository } from '../user/user.repository.js'
 import { wardrobeRepository } from '../wardrobe/wardrobe.repository.js'
 import { outfitRepository } from './outfit.repository.js'
 import { previewJobRepository } from './preview-job.repository.js'
+import { mockPreviewTasks } from './preview-task.fixture.js'
 import { previewJobService } from './preview-job.service.js'
 
 test('생성 작업의 접수·상태·목록·확인은 모두 로그인해야 실행된다', async (t) => {
@@ -41,6 +42,7 @@ test('소유한 코디북 코디의 저장 조합과 스타일이 일치할 때�
   ] as unknown as Awaited<ReturnType<typeof wardrobeRepository.findManyOwnedWithImagesByIds>>)
   t.mock.method(outfitRepository, 'findById', async (userId: string, id: string) =>
     userId === 'owner' && id === outfitId ? outfit : null)
+  mockPreviewTasks(t)
   const enqueue = t.mock.method(previewJobRepository, 'enqueue', async (input: Parameters<typeof previewJobRepository.enqueue>[0]) => ({
     ...input, status: 'queued', createdAt: new Date(), imageAssetId: null,
     model: null, errorCode: null, errorMessage: null,

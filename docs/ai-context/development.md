@@ -56,13 +56,13 @@ Cloud Build 인라인 구성은 `docker build ... . -f Dockerfile` → Artifact 
 
 ### 룩북 Cloud Tasks
 
-기본값은 `JOB_DISPATCH_MODE=polling`이다. 별도 테스트 환경에서 다음 조건을 준비한 뒤 `cloud-tasks`로 전환한다. 다른 백그라운드 워커의 CPU 할당 조건은 그대로 유지한다.
+룩북은 Cloud Tasks로만 실행한다. 아래 세 환경 변수를 모두 생략하면 다른 API는 사용할 수 있지만 내부 실행·복구 경로는 등록되지 않으며 룩북 생성은 사용권 예약 전에 `AI_CONFIGURATION_ERROR`로 거절된다. 일부만 설정하거나 형식이 틀리면 서버 시작이 중단된다. 다른 백그라운드 워커의 CPU 할당 조건은 그대로 유지한다.
 
 - `PREVIEW_TASK_QUEUE`는 `projects/PROJECT/locations/REGION/queues/QUEUE` 형식이다. Cloud Tasks API를 켜고 API 런타임 서비스 계정에 해당 큐의 Tasks Enqueuer와 전용 호출 계정에 대한 actAs 권한을 부여한다. 인증은 ADC를 사용한다.
 - `PREVIEW_TASK_ORIGIN`은 경로와 끝 슬래시 없는 HTTPS API 주소다. `PREVIEW_TASK_SERVICE_ACCOUNT`는 호출 전용 서비스 계정 이메일이다. 두 내부 POST 경로 모두 이 계정과 origin을 audience로 하는 Google OIDC 토큰을 검증한다.
 - Tasks는 `/internal/preview/run`에 작업 ID만 전달한다. 전달 제한은 600초다. Cloud Run 제한은 이보다 길게 설정하고 큐의 재시도 최소 간격은 3초 이상으로 둔다.
 - Cloud Scheduler에서 동일한 OIDC 설정으로 `/internal/preview/recover`를 5분마다 POST하도록 구성한다. 만료 임대와 1분 이상 대기한 작업을 확인한다. 같은 시간대(1시간)에는 작업 이름을 재사용한다. 만료까지 1시간 이하인 미전송 작업은 실패 처리하고 예약을 반환한다. 복구 경로도 장기간 중단되면 24시간 TTL로 기록이 삭제될 수 있어 호출 실패와 대기 시간을 모니터링한다.
-- 전환 후 테스트 계정의 접수·완료·알림과 중복 전송을 확인한다. 폴링 복귀 시 큐와 Scheduler를 일시 중지하고 진행 중인 요청을 확인한 뒤 모드를 되돌린다. 폴링 모드에서는 내부 경로를 등록하지 않는다.
+- 전환 후 테스트 계정의 접수·완료·알림과 중복 전송을 확인한다.
 
 ## 타입과 정적 검사
 

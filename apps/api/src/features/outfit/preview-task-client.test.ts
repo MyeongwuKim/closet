@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { configurePreviewDispatch, dispatchPreviewJob } from './preview-dispatch.js'
+import { configurePreviewDispatch, dispatchPreviewJob, requirePreviewTasks } from './preview-dispatch.js'
 import { GoogleAuth, OAuth2Client } from 'google-auth-library'
 import { createPreviewTaskClient } from './preview-task-client.js'
 
@@ -55,20 +55,19 @@ test('정확한 대상과 확인된 호출 계정에 발급된 Google ID 토큰�
   assert.equal(await client.authorize('Bearer token'), false)
 })
 
-test('폴링 기본값은 전송하지 않고 잘못된 설정은 거부하며 접수 후 등록 오류는 복구에 맡긴다', async (t) => {
-  t.after(() => { configurePreviewDispatch({}) })
+test('큐 미설정 시 접수를 막고 설정이 불완전하면 시작을 거부한다', () => {
   assert.equal(configurePreviewDispatch({}), undefined)
-  await dispatchPreviewJob('job')
-  assert.throws(() => configurePreviewDispatch({ JOB_DISPATCH_MODE: 'unknown' }))
-  assert.throws(() => configurePreviewDispatch({ JOB_DISPATCH_MODE: 'cloud-tasks' }))
-  const tasks = configurePreviewDispatch({ ...env, JOB_DISPATCH_MODE: 'cloud-tasks' })
+  assert.throws(requirePreviewTasks, { code: 'AI_CONFIGURATION_ERROR' })
+  assert.throws(() => configurePreviewDispatch({ PREVIEW_TASK_QUEUE: env.PREVIEW_TASK_QUEUE }))
+})
+
+test('모드 지정 없이 Cloud Tasks로 전달하고 접수 후 등록 오류는 복구에 맡긴다', async (t) => {
+  t.after(() => { configurePreviewDispatch({}) })
+  const tasks = configurePreviewDispatch(env)
   assert.ok(tasks)
   const enqueue = t.mock.method(tasks, 'enqueue', async () => { throw new Error('unavailable') })
   const warn = t.mock.method(console, 'warn', () => {})
-  await dispatchPreviewJob('job')
+  await dispatchPreviewJob(requirePreviewTasks(), 'job')
   assert.equal(enqueue.mock.calls[0].arguments[0], 'job')
   assert.equal(warn.mock.callCount(), 1)
-  configurePreviewDispatch({ JOB_DISPATCH_MODE: 'polling' })
-  await dispatchPreviewJob('other')
-  assert.equal(enqueue.mock.callCount(), 1)
 })

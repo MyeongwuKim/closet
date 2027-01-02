@@ -4,6 +4,7 @@ import type { AiPreviewJob } from '@prisma/client'
 import { userRepository } from '../user/user.repository.js'
 import { wardrobeRepository } from '../wardrobe/wardrobe.repository.js'
 import { previewJobRepository } from './preview-job.repository.js'
+import { mockPreviewTasks } from './preview-task.fixture.js'
 import { previewJobService } from './preview-job.service.js'
 
 test('키나 허벅지 둘레 변경 후 새 요청은 같은 옷의 이전 체형 작업과 중복 처리하지 않는다', async (t) => {
@@ -22,7 +23,13 @@ test('키나 허벅지 둘레 변경 후 새 요청은 같은 옷의 이전 체�
     model: null, errorCode: null, errorMessage: null,
   }) as unknown as AiPreviewJob)
 
+  await assert.rejects(previewJobService.start('viewer', {
+    selectedItemIds: ['top', 'bottom'], requestId: 'missing-queue',
+  }), { code: 'AI_CONFIGURATION_ERROR' })
+  assert.equal(enqueue.mock.callCount(), 0)
+  const { send } = mockPreviewTasks(t)
   await previewJobService.start('viewer', { selectedItemIds: ['top', 'bottom'], style: 'casual', requestId: 'profile-before' })
+  assert.equal(send.mock.callCount(), 1)
   heightCm = 185
   await previewJobService.start('viewer', { selectedItemIds: ['top', 'bottom'], style: 'casual', requestId: 'profile-after' })
 

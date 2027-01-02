@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import test from 'node:test'
 import Fastify from 'fastify'
-import { configurePreviewDispatch } from './preview-dispatch.js'
+import { mockPreviewTasks } from './preview-task.fixture.js'
 import { registerPreviewTaskRoutes } from './preview-task-routes.js'
 import { prisma } from '../../lib/prisma.js'
 import { ensureAiStorage } from '../../lib/ai/ai-storage.js'
@@ -18,6 +18,7 @@ import { processPreviewJob, recoverPreviewJobs } from './preview-job.worker.js'
 import { pushService } from '../push/push.service.js'
 
 test('MongoDB 이미지 작업 복원 통합 검증', { skip: !process.env.AI_INTEGRATION_DATABASE }, async (t) => {
+  const { client, send } = mockPreviewTasks(t)
   await ensureAiStorage()
   t.after(() => prisma.$disconnect())
   const userId = randomBytes(12).toString('hex')
@@ -75,7 +76,7 @@ test('MongoDB 이미지 작업 복원 통합 검증', { skip: !process.env.AI_IN
 
   await t.test('이미지 API 전송 전 서버가 끊기면 새 서버가 대기 상태를 복원한다', async () => {
     const job = await start()
-    const claimed = await previewJobRepository.claim()
+    const claimed = await previewJobRepository.claim(job.id)
     assert.equal(claimed?.id, job.id)
     await prisma.aiPreviewJob.update({ where: { id: job.id }, data: { leaseUntil: new Date(Date.now() - 1000) } })
     await recoverPreviewJobs()
@@ -85,7 +86,7 @@ test('MongoDB 이미지 작업 복원 통합 검증', { skip: !process.env.AI_IN
 
   await t.test('API 전송 후 결과가 없으면 자동 재생성하지 않고 중단을 알린다', async () => {
     const job = await start()
-    const claimed = await previewJobRepository.claim()
+    const claimed = await previewJobRepository.claim(job.id)
     assert.ok(claimed)
     await previewJobRepository.markRequestStarted(job.id, claimed.leaseToken)
     await prisma.aiPreviewJob.update({ where: { id: job.id }, data: { leaseUntil: new Date(Date.now() - 1000) } })
@@ -98,7 +99,7 @@ test('MongoDB 이미지 작업 복원 통합 검증', { skip: !process.env.AI_IN
 
   await t.test('이미지 저장 직후 끊긴 작업은 저장된 자산을 찾아 완료로 복원한다', async () => {
     const job = await start()
-    const claimed = await previewJobRepository.claim()
+    const claimed = await previewJobRepository.claim(job.id)
     assert.ok(claimed)
     await previewJobRepository.markRequestStarted(job.id, claimed.leaseToken)
     const asset = await prisma.imageAsset.create({ data: { userId, cloudflareImageId: randomUUID(), aiPreviewJobId: job.id, kind: 'outfitGenerated', uploadStatus: 'ready', mimeType: 'image/png', metadata: { model: 'fixture-model' } } })
@@ -113,19 +114,9 @@ test('MongoDB 이미지 작업 복원 통합 검증', { skip: !process.env.AI_IN
   })
 
   await t.test('등록 실패 후 복구한 HTTP 작업이 중복 전달돼도 이미지를 한 번만 생성하고 정산한다', async (t) => {
-    const client = configurePreviewDispatch({
-      JOB_DISPATCH_MODE: 'cloud-tasks',
-      PREVIEW_TASK_QUEUE: 'projects/test/locations/test/queues/test',
-      PREVIEW_TASK_SERVICE_ACCOUNT: 'tasks@test.iam.gserviceaccount.com',
-      PREVIEW_TASK_ORIGIN: 'https://api.example.test',
-    })
-    assert.ok(client)
     const app = Fastify()
-    t.after(async () => {
-      configurePreviewDispatch({})
-      await app.close()
-    })
-    const send = t.mock.method(client, 'enqueue', async () => {})
+    t.after(() => app.close())
+    send.mock.resetCalls()
     send.mock.mockImplementationOnce(async () => { throw new Error('unavailable') })
     t.mock.method(client, 'authorize', async () => true)
     registerPreviewTaskRoutes(app, client)
@@ -152,7 +143,7 @@ test('MongoDB 이미지 작업 복원 통합 검증', { skip: !process.env.AI_IN
 
   await t.test('작업 처리기는 전송 기록을 남긴 뒤 결과를 영속 저장한다', async (t) => {
     const job = await start()
-    const claimed = await previewJobRepository.claim()
+    const claimed = await previewJobRepository.claim(job.id)
     assert.ok(claimed)
     const generate = t.mock.method(outfitPreviewService, 'generate', async (...[_user, _ids, _style, options]: Parameters<typeof outfitPreviewService.generate>) => {
       await options?.onBeforeRequest?.()

@@ -96,28 +96,3 @@ export async function processPreviewJob(job: AiPreviewJob & { leaseToken: string
     clearInterval(heartbeat)
   }
 }
-
-/**
- * API 프로세스마다 한 작업씩 큐를 처리한다. 여러 프로세스의 총 실행량은 공유 실행기가 제한한다.
- * 시작·주기 실행 때 끊긴 임대를 복구하며 종료 시 새 작업 수신을 멈추고 진행 중 저장을 기다린다.
- */
-export function startPreviewWorker() {
-  let stopped = false
-  let running: Promise<void> | null = null
-  const tick = () => {
-    if (stopped || running) return
-    running = (async () => {
-      await recoverPreviewJobs()
-      const job = await previewJobRepository.claim()
-      if (job) await processPreviewJob(job)
-    })().catch(() => console.warn('[preview-worker] queue processing failed')).finally(() => { running = null })
-  }
-  const timer = setInterval(tick, 1000)
-  timer.unref()
-  tick()
-  return async () => {
-    stopped = true
-    clearInterval(timer)
-    await running
-  }
-}
