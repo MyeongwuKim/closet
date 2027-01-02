@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | 웹 인증 | [다른 탭의 로그인 변경 후 이전 계정 화면이 남을 위험](#browser-session) | 로컬 HTTP·HTTPS·Chromium |
 | 앱 인증 | [API 토큰이 WebView 저장소에도 복사됨](#webview-session) | 브리지 단위 검사·iOS 실행 확인 |
+| AI 룩북 | [작업 접수 후 전달 누락과 중복 실행 위험](#preview-task-delivery) | Fastify·격리 MongoDB |
 | API | [서버별로 요청 한도가 따로 적용될 위험](#request-limits) | 격리한 MongoDB·Fastify |
 | 사용권 | [안내창을 한 번 열어도 내역 요청이 두 번 전송됨](#credit-history-subscription) | Playwright·모의 API |
 | 사용권 | [채팅 재추천 순번만 바뀌어 같은 결과가 두 번 정산됨](#chat-recommendation-credit-key) | 개발 중 모의 저장소·모델 |
@@ -600,6 +601,34 @@ Cloudflare의 공개 이미지에는 최대 400×400 썸네일을 사용하고 �
 - [웹 세션 검사](../apps/web/tests/webSession.test.ts)
 - [쿠키 발급과 인증 검사](../apps/api/src/features/auth/auth.resolvers.test.ts)
 - [이관과 로그아웃 회귀 검사](../tests/web-session.spec.ts) · [두 탭 계정 전환 검사](../tests/account-management.spec.ts)
+
+<a name="preview-task-delivery"></a>
+
+## 룩북 작업 접수 후 전달 누락과 중복 실행 위험
+
+### 문제
+
+룩북 폴링을 Cloud Tasks로 바꾸면서 사용권을 예약한 뒤 작업 전달이 끊기거나, 같은 작업이 두 번 도착하는 경우를 검토했다. 운영 장애로 확인된 사례는 아니다.
+
+### 원인
+
+MongoDB 트랜잭션과 외부 큐 등록은 따로 끝난다. 등록 응답이 끊기면 서버는 큐에 작업이 남았는지 확신할 수 없다. 작업 자체를 새로 만들면 기존 예약과 유료 요청이 중복될 수 있다.
+
+### 해결
+
+기존 작업 ID를 유지하고 Scheduler가 미전송 작업을 다시 전달한다. 요청을 받은 워커는 ID와 대기 상태, 시도 횟수를 함께 확인해 한 번만 실행 권한을 얻는다. 이미지 요청 이후 결과를 확인할 수 없으면 기존 중단 처리를 유지한다. 장기 미전송 작업은 만료 전에 실패 처리와 예약 반환을 한 트랜잭션으로 묶었다.
+
+### 개선 결과
+
+전달 실패 후 같은 ID로 복구할 수 있다. 복구 호출도 중단되면 자동 반환을 보장할 수 없어 Scheduler 상태 확인이 필요하다.
+
+### 검증
+
+격리 MongoDB에서 동시 확보와 만료 전 예약 반환을 검사했다. Google 인증·전달과 이미지 생성은 모의 처리했다.
+
+### 관련 코드
+
+[작업 확보와 정산](../apps/api/src/features/outfit/preview-job.repository.ts) · [통합 테스트](../apps/api/src/features/outfit/preview-job.integration.test.ts)
 
 <a name="request-limits"></a>
 

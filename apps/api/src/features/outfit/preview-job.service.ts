@@ -8,6 +8,7 @@ import { imageRepository } from '../image/image.repository.js'
 import { userRepository } from '../user/user.repository.js'
 import { getOutfitPreviewItems } from './outfit-preview-selection.js'
 import { outfitRepository } from './outfit.repository.js'
+import { dispatchPreviewJob } from './preview-dispatch.js'
 import { previewJobRepository } from './preview-job.repository.js'
 
 export interface StartPreviewInput { selectedItemIds: string[]; style?: string | null; sourceOutfitId?: string | null; requestId: string }
@@ -65,6 +66,7 @@ export const previewJobService = {
     const requestKey = aiInputKey([userId, input.requestId])
     const job = await previewJobRepository.enqueue({ id: requestKey, userId, requestKey, inputKey, selectedItemIds, style, sourceOutfitId,
       fingerprint: aiInputKey([inputKey, items, profile?.styleProfile, profile?.preferredStyles, process.env.OPENAI_IMAGE_MODEL ?? 'gpt-image-2']) })
+    if (job.status === 'queued') await dispatchPreviewJob(job.id)
     return toPreviewJob(job)
   },
   /** 소유한 작업을 공개 상태로 변환한다. 소유자가 다르거나 만료된 작업에는 AI_JOB_NOT_FOUND를 반환한다. */
