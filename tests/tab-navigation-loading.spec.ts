@@ -124,19 +124,24 @@ test('첫 탭 모듈의 메인 스레드 작업 중에도 선택 표시의 이�
       target.click()
       const selected = target.getAttribute('aria-current')
       const loading = Boolean(document.querySelector('[aria-label="설정 화면을 불러오는 중"]'))
-      await nextFrame()
-      await nextFrame()
-      await nextFrame()
-      const moving = center(indicator)
+      // 프레임 수와 CSS 전환 시작 시점은 일치하지 않는다. 전환 시간 안에 실제 이동 중인 좌표를 확인한다.
+      const deadline = performance.now() + 280
+      let moving = before
+      while (moving === before && performance.now() < deadline) {
+        await nextFrame()
+        moving = center(indicator)
+      }
+      const destination = center(target)
       // 네이티브 data: 모듈 평가 또는 첫 화면 렌더처럼 입력 직후 긴 동기 작업을 모의한다.
       const startedAt = performance.now()
       while (performance.now() - startedAt < 380) { /* 첫 화면 메인 스레드 작업 */ }
       await nextFrame()
-      return { selected, loading, before, moving, remaining: Math.abs(center(indicator) - center(target)) }
+      return { selected, loading, before, moving, destination, remaining: Math.abs(center(indicator) - center(target)) }
     })
     expect(result.selected).toBe('page')
     expect(result.loading).toBe(true)
     expect(result.moving).toBeGreaterThan(result.before)
+    expect(result.moving).toBeLessThan(result.destination)
     expect(result.remaining).toBeLessThan(4)
     releaseModule()
     await expect(page.getByRole('link', { name: /AI 룩북 프로필/ })).toBeVisible()

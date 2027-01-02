@@ -314,8 +314,16 @@ export interface ThermalRecommendationContext {
   sampleCount: number
 }
 
+/** itemIds가 비어 있으면 전체 코디에 적용한 기준이다. */
+export interface OutfitSelectionCriterion {
+  label: string
+  value: string
+  itemIds: string[]
+}
+
 /** 선택한 옷 한 벌을 itemId로 바꿨을 때의 코디 설명과 기존 옷 대비 변화다. */
 export interface OutfitReplacement {
+  selectionCriteria?: OutfitSelectionCriterion[] | null
   itemId: string
   headline: string
   summary: string
@@ -335,6 +343,9 @@ export interface OutfitChangeSuggestion {
 }
 
 export interface TodayOutfitRecommendation {
+  /** 일반 추천과 기준 옷 추천에서 모델이 선택한 조합별 설명. 이전 기록에는 필드가 없다. */
+  stylingPoint?: string | null
+  selectionCriteria?: OutfitSelectionCriterion[] | null
   /** 두 문장 이상을 받은 모델이 판단한 현재 요청의 대화 범위. */
   conversationScope?: 'new' | 'continue' | null
   /** 같은 기준 옷과 조건을 만족하는 추가 코디. 서버는 최대 두 개만 제공한다. */

@@ -1,5 +1,7 @@
+import { RecommendationCriteria } from './RecommendationCriteria'
+import { getRecommendationCriteria } from './selectionCriteria'
 import { useEffect } from 'react'
-import type { Season, WardrobeItem } from '@closet/types'
+import type { Season, TodayOutfitRecommendation, WardrobeItem } from '@closet/types'
 import { ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import {
@@ -13,9 +15,11 @@ import { splitRecommendationSummary } from '../../utils/recommendationText'
 import { formatRecommendationHeadline } from '../../utils/todayOutfitRecommendation'
 
 interface RecommendationExplanationDialogProps {
+  stylingPoint?: string | null
   headline: string
   summary: string
   reasons: string[]
+  selectionCriteria?: TodayOutfitRecommendation['selectionCriteria']
   season: Season
   style: OutfitStyle | null
   colorScheme?: ColorScheme
@@ -29,11 +33,21 @@ interface RecommendationExplanationDialogProps {
   onOpenDetails: () => void
 }
 
+/** 이름이 일치하는 옷이 두 벌로 확정될 때만 사진을 붙인다. 동명 상품과 이전 기록은 텍스트로 남긴다. */
+function comparisonItems(point: string, items: WardrobeItem[]) {
+  const names = point.split(' × ')
+  if (names.length !== 2 || names[0] === names[1]) return
+  const matches = names.map(name => items.filter(item => item.name.trim().replace(/\s+/gu, ' ') === name))
+  if (matches.every(group => group.length === 1)) return matches.map(group => group[0])
+}
+
 /** 추천 결과·기록에서 연 설명을 공통 높이의 하단 시트에 표시한다. 긴 설명만 내부에서 스크롤하며 구성 편집 버튼과 돌아가기 동작은 유지한다. */
 export function RecommendationExplanationDialog({
+  stylingPoint,
   headline,
   summary,
   reasons,
+  selectionCriteria,
   season,
   style,
   colorScheme = 'auto',
@@ -45,6 +59,7 @@ export function RecommendationExplanationDialog({
   onClose,
   onOpenDetails,
 }: RecommendationExplanationDialogProps) {
+  const criteria = getRecommendationCriteria({ selectionCriteria, items })
   const isColorSchemeFallback =
     colorScheme !== 'auto' && !colorSchemeApplied
   // 개인 체감은 추천 기준으로 별도 표시하고 배색 대체 사유는 아래 안내에서 한 번만 보여 준다.
@@ -52,6 +67,8 @@ export function RecommendationExplanationDialog({
   const { lead, details } = splitRecommendationSummary(summary)
   const points = [...new Set([...details, ...reasons])].filter(reason => reason !== thermal && !lead.includes(reason) &&
     reason !== '선택한 색감 조건을 충족하지 못해 기본 조합을 골랐어요.')
+  const pair = comparisonItems(points[0] ?? '', items)
+  const notes = pair ? points.slice(1) : points
   const recommendationLabel = style
     ? getOutfitStyleLabel(style)
     : isColorSchemeFallback
@@ -113,7 +130,7 @@ export function RecommendationExplanationDialog({
               id="recommendation-explanation-title"
               className="text-base font-semibold"
             >
-              이 조합을 추천한 이유
+              {stylingPoint ? '스타일링 포인트' : '이 조합을 추천한 이유'}
             </h2>
           </div>
           {!backLabel && (
@@ -130,13 +147,30 @@ export function RecommendationExplanationDialog({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
-          <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1.5 text-[11px] font-black text-accent">
-            <Sparkles size={12} /> {seasonLabels[season]} · {recommendationLabel}
-          </span>
-          <h3 className="mt-3 break-keep text-lg leading-7 font-semibold tracking-[-0.025em] wrap-anywhere">
-            {formatRecommendationHeadline(headline)}
-          </h3>
-          <p className="mt-1.5 break-keep text-sm leading-6 text-muted wrap-anywhere">{lead}</p>
+          {stylingPoint ? (
+            <>
+              <div className="flex h-36 gap-2 rounded-2xl bg-canvas p-3">
+                {items.map(item => (
+                  <div className="flex min-w-0 flex-1 items-center justify-center" key={item.id}>
+                    <ClosetItemVisual item={item} compact />
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 break-keep text-sm leading-6 text-ink/85 wrap-anywhere">{stylingPoint}</p>
+            </>
+          ) : criteria ? (
+            <RecommendationCriteria criteria={criteria} items={items} />
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1.5 text-[11px] font-black text-accent">
+                <Sparkles size={12} /> {seasonLabels[season]} · {recommendationLabel}
+              </span>
+              <h3 className="mt-3 break-keep text-lg leading-7 font-semibold tracking-[-0.025em] wrap-anywhere">
+                {formatRecommendationHeadline(headline)}
+              </h3>
+              <p className="mt-1.5 break-keep text-sm leading-6 text-muted wrap-anywhere">{lead}</p>
+            </>
+          )}
           {isColorSchemeFallback && (
             <div
               className="mt-3 rounded-xl border border-accent/20 bg-accent/5 px-3 py-2.5 text-xs leading-5 text-ink"
@@ -151,12 +185,29 @@ export function RecommendationExplanationDialog({
             </div>
           )}
 
-          {thermal && <p className="mt-3 text-xs leading-5 text-muted">{thermal}</p>}
-          {points.length > 0 && (
+          {!criteria && thermal && <p className="mt-3 text-xs leading-5 text-muted">{thermal}</p>}
+          {!criteria && pair && (
+            <div role="group" aria-label="비교한 옷" className="mt-4 grid grid-cols-2 gap-3">
+              {pair.map(item => (
+                <figure className="min-w-0" key={item.id}>
+                  <div aria-hidden="true" className="flex h-32 items-center justify-center overflow-hidden rounded-2xl bg-canvas">
+                    <ClosetItemVisual item={item} />
+                  </div>
+                  <figcaption className="mt-2 flex items-start gap-1.5 text-sm leading-5 font-semibold break-keep wrap-anywhere">
+                    {item.colorMode === 'solid' && /^#[a-f0-9]{6}$/i.test(item.colorHex) && (
+                      <span aria-hidden="true" className="mt-1 size-3 shrink-0 rounded-full border border-ink/15" style={{ backgroundColor: item.colorHex }} />
+                    )}
+                    {item.name}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          )}
+          {!criteria && notes.length > 0 && (
             <div className="mt-5 border-t border-line pt-4">
               <h3 className="text-sm font-semibold">조합 포인트</h3>
               <ol className="mt-3 space-y-3">
-                {points.map((reason, index) => (
+                {notes.map((reason, index) => (
                   <li
                     className="flex items-start gap-2.5 text-sm leading-6 text-ink"
                     key={`${reason}-${index}`}

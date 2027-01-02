@@ -1,3 +1,4 @@
+import { getStylingPoint } from './selectionCriteria'
 import { useState } from 'react'
 import { useRecommendationHistory } from '../../hooks/useRecommendationHistory'
 import { formatRecommendationHeadline } from '../../utils/todayOutfitRecommendation'
@@ -25,10 +26,12 @@ export function RecommendationHistoryDialog({
     scope,
   })
 
+  const styling = history.selectedEntry && getStylingPoint(history.selectedEntry.recommendation, Boolean(history.selectedEntry.baseItemId))
+  const directlyEdit = styling === null
   if (
     history.selectedEntry &&
     history.viewerId &&
-    isEditorOpen &&
+    (isEditorOpen || directlyEdit) &&
     !history.isLoading &&
     !history.errorMessage
   ) {
@@ -39,14 +42,14 @@ export function RecommendationHistoryDialog({
         title={formatRecommendationHeadline(
           history.selectedEntry.recommendation.headline,
         )}
-        backLabel="추천 설명으로 돌아가기"
+        backLabel={directlyEdit ? '추천 기록으로 돌아가기' : '추천 설명으로 돌아가기'}
         items={history.closetItems}
         initialItems={history.selectedEntry.recommendation.items}
         style={history.selectedEntry.style}
         season={history.selectedEntry.season}
         hasScheduledOutfit={history.hasTodayOutfit}
         isSaving={history.isSaving}
-        onClose={() => setIsEditorOpen(false)}
+        onClose={directlyEdit ? history.actions.showList : () => setIsEditorOpen(false)}
         onApplied={() => {
           setIsEditorOpen(false)
           history.actions.showList()
@@ -59,9 +62,11 @@ export function RecommendationHistoryDialog({
   if (history.selectedEntry && !history.isLoading && !history.errorMessage) {
     return (
       <RecommendationExplanationDialog
+        stylingPoint={styling}
         headline={history.selectedEntry.recommendation.headline}
         summary={history.selectedEntry.recommendation.summary}
         reasons={history.selectedEntry.recommendation.reasons}
+        selectionCriteria={history.selectedEntry.recommendation.selectionCriteria}
         season={history.selectedEntry.season}
         style={history.selectedEntry.style}
         colorScheme={history.selectedEntry.colorScheme ?? 'auto'}

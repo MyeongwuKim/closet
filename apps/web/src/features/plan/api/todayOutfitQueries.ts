@@ -45,7 +45,8 @@ export {
 } from '../utils/todayRecommendationHistory'
 
 const recommendationFields = `
-  date season ready combinationCount previousDayRepeatOnly seenOutfitsOnly headline summary style reasons colorSchemeApplied
+  date season ready combinationCount previousDayRepeatOnly seenOutfitsOnly headline summary style reasons colorSchemeApplied stylingPoint
+  selectionCriteria { label value itemIds }
   profileSummary model source
   thermalContext { revision direction strength sampleCount }
   weather {

@@ -182,8 +182,12 @@ for (const viewport of [
   { name: 'mobile', width: 390, height: 844 },
   { name: 'desktop', width: 1440, height: 900 },
 ]) {
-  test(`${viewport.name}: 계절을 고르면 색감 단계 없이 추천 결과를 열고 설명을 본다`, async ({ page, mockApi }, testInfo) => {
+  for (const structured of [true, false]) test(`${viewport.name} ${structured ? '선정 기준' : '기존 설명'}: 계절을 고르면 색감 단계 없이 추천 결과를 열고 설명을 본다`, async ({ page, mockApi }, testInfo) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    mockApi.wardrobeItems = [
+      createWardrobeItem({ id: 'knit', name: '울리 칼라 니트 아이보리', category: 'top', colorHex: '#F6EEDC', colorMode: 'solid' }),
+      createWardrobeItem({ id: 'skirt', name: '랩 플리츠 스커트 차콜', category: 'bottom', colorHex: '#353639', colorMode: 'solid' }),
+    ]
     const browserErrors: string[] = []
     page.on('pageerror', (error) => browserErrors.push(error.message))
     const requests: RecommendationRequest[] = []
@@ -194,9 +198,14 @@ for (const viewport of [
       const input = request.variables!.input!
       await route.fulfill({ json: { data: { todayOutfitRecommendation: {
         date: input.date, season: input.season, ready: true, combinationCount: 2,
-        headline: '니트 중심 코디', summary: '옷장에 있는 옷으로 골랐어요.',
+        headline: '니트 중심 코디', summary: '밝은 상의와 짙은 하의의 대비',
+        selectionCriteria: structured ? [
+          { label: '계절', value: '봄', itemIds: [] },
+          { label: '배색', value: '상하의 명도 대비', itemIds: [] },
+          { label: '배색', value: '상의보다 어두운 색', itemIds: ['skirt'] },
+        ] : null,
         style: null, colorSchemeApplied: true, items: mockApi.wardrobeItems,
-        reasons: ['밝은 상의와 짙은 하의로 밝기 차이를 줬어요.'],
+        reasons: ['울리 칼라 니트 아이보리 × 랩 플리츠 스커트 차콜', '몸에 맞는 상의와 여유 있는 하의'],
         profileSummary: [], model: 'fixture', source: 'fallback', weather: null,
       } } } })
     })
@@ -222,7 +231,21 @@ for (const viewport of [
     await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-recommendation-result.png`), animations: 'disabled' })
     await sheet.getByRole('button', { name: '설명 전체 보기' }).click()
     const explanation = page.getByRole('dialog', { name: '이 조합을 추천한 이유' })
-    await expect(explanation.getByText('밝은 상의와 짙은 하의로 밝기 차이를 줬어요.')).toBeVisible()
+    if (structured) {
+      expect(requests[0].query).toMatch(/selectionCriteria\s*\{\s*label value itemIds/)
+      await expect(explanation.locator('dt')).toHaveText(['계절', '배색'])
+      await expect(explanation.locator('dd')).toHaveText(['봄', '상하의 명도 대비'])
+      await expect(explanation.locator('li strong')).toHaveText(['랩 플리츠 스커트 차콜'])
+      await expect(explanation.locator('li').first()).toContainText('상의보다 어두운 색')
+      await expect(explanation.getByText('몸에 맞는 상의와 여유 있는 하의')).toHaveCount(0)
+      await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-criteria.png`), animations: 'disabled' })
+    } else {
+      const pair = explanation.getByRole('group', { name: '비교한 옷' })
+      await expect(pair.locator('figcaption')).toHaveText(['울리 칼라 니트 아이보리', '랩 플리츠 스커트 차콜'])
+      await expect(pair.locator('figcaption span').first()).toHaveCSS('background-color', 'rgb(246, 238, 220)')
+      await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-color-pair.png`), animations: 'disabled' })
+      await expect(explanation.getByText('몸에 맞는 상의와 여유 있는 하의')).toBeVisible()
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     expect(browserErrors).toEqual([])
   })
@@ -300,5 +323,61 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(page.getByText('다른 조합이 없어요.')).toBeVisible()
     await expect(page.getByRole('button', { name: /다른 추천/ })).toHaveCount(0)
     await expect(page.getByRole('button', { name: '오늘 일정에 담기', exact: true })).toBeEnabled()
+  })
+}
+
+for (const { width, missing } of [{ width: 360 }, { width: 390 }, { width: 1440 }, { width: 390, missing: true }]) {
+  test(`${width}px: 스타일링 포인트${missing ? '가 없으면 설명을 생략한다' : '를 사진 아래와 기록에 표시한다'}`, async ({ page, mockApi }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 360 ? 640 : width === 390 ? 844 : 900 })
+    const stylingPoint = '네이비 재킷과 흰 셔츠로 단정하게 시작하고, 아래에는 와이드 데님을 매치해 격식을 조금 덜었습니다. 셔츠를 데님 안에 넣고 재킷을 열어 입으면 넉넉한 바지의 실루엣이 잘 드러납니다. 신발은 재킷과 잘 어울리는 브라운 로퍼로 마무리했습니다.'
+    mockApi.wardrobeItems = [
+      createWardrobeItem({ id: 'shirt', name: '화이트 셔츠', colorName: '화이트', colorHex: '#eeeae0' }),
+      createWardrobeItem({ id: 'jeans', name: '와이드 데님', category: 'bottom', subcategory: '데님', colorName: '블루', colorHex: '#53708c' }),
+      createWardrobeItem({ id: 'blazer', name: '네이비 재킷', category: 'outer', subcategory: '재킷' }),
+      createWardrobeItem({ id: 'loafers', name: '브라운 로퍼', category: 'shoes', subcategory: '로퍼', colorName: '브라운', colorHex: '#513933' }),
+    ]
+    const requests: RecommendationRequest[] = []
+    await page.route('**/graphql', async route => {
+      const request = route.request().postDataJSON() as RecommendationRequest
+      if (!request.query.includes('query TodayOutfitRecommendation')) return route.fallback()
+      requests.push(request)
+      const input = request.variables!.input!
+      await route.fulfill({ json: { data: { todayOutfitRecommendation: {
+        date: input.date, season: input.season, ready: true, combinationCount: 2,
+        headline: '네이비 재킷 중심 코디', summary: '기존 요약', reasons: ['기존 이유'],
+        selectionCriteria: [{ label: '계절', value: '봄', itemIds: [] }], stylingPoint: missing ? null : stylingPoint,
+        style: null, colorSchemeApplied: true, items: mockApi.wardrobeItems,
+        profileSummary: [], model: 'fixture', source: 'ai', weather: null,
+      } } } })
+    })
+    await page.goto('/plan')
+    await page.getByRole('button', { name: 'AI 코디 추천', exact: true }).click()
+    const sheet = page.getByRole('dialog', { name: '오늘의 AI 코디 추천' })
+    await sheet.getByRole('button', { name: '계절 선택', exact: true }).click()
+    await sheet.getByRole('button', { name: '봄', exact: true }).click()
+    await confirmCredit(page, 'recommendation')
+    if (missing) {
+      await expect(sheet.getByRole('heading', { name: '네이비 재킷 중심 코디' })).toBeVisible()
+      await expect(sheet.getByText(/스타일링 포인트|기존 요약|기존 이유|설명 전체 보기/)).toHaveCount(0)
+      await sheet.getByRole('button', { name: '추천 기록 보기' }).click()
+      await page.getByRole('button', { name: /네이비 재킷 중심 코디 추천 설명 열기/ }).click()
+      await expect(page.getByRole('dialog', { name: '오늘의 추천 코디 상세' })).toBeVisible()
+      await page.getByRole('button', { name: '추천 기록으로 돌아가기' }).click()
+      await expect(page.getByRole('dialog', { name: '추천 기록', exact: true })).toBeVisible()
+      expect(requests).toHaveLength(1)
+      return
+    }
+    await expect(sheet.getByRole('heading', { name: '스타일링 포인트' })).toBeVisible()
+    expect(requests[0].query).toContain('stylingPoint')
+    await expect(sheet.getByText(/기존 요약|기존 이유|설명 전체 보기/)).toHaveCount(0)
+    await expect(sheet.getByText(stylingPoint)).toBeVisible()
+    await expect(sheet.getByRole('button', { name: '오늘 일정에 담기' })).toBeInViewport()
+    await page.screenshot({ path: testInfo.outputPath(`style-${width}.png`), animations: 'disabled' })
+    await sheet.getByText(stylingPoint).scrollIntoViewIfNeeded()
+    await expect(sheet.getByText(stylingPoint)).toBeInViewport({ ratio: 0.98 })
+    await sheet.getByRole('button', { name: '추천 기록 보기' }).click()
+    await page.getByRole('button', { name: /네이비 재킷 중심 코디 추천 설명 열기/ }).click()
+    await expect(page.getByRole('dialog', { name: '스타일링 포인트' }).getByText(stylingPoint)).toBeVisible()
+    expect(requests).toHaveLength(1)
   })
 }

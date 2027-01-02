@@ -10,7 +10,8 @@ import { pushService } from '../push/push.service.js'
 import { userRepository } from '../user/user.repository.js'
 import { wardrobeRepository } from '../wardrobe/wardrobe.repository.js'
 import { outfitRecommendationService } from './outfit-recommendation.service.js'
-import { isOutfitTip } from './outfit-conversation.js'
+import { validateChatLooks } from './outfit-chat-selection.js'
+import { isOutfitTip, readStylingPoint } from './outfit-conversation.js'
 import { todayOutfitRecommendationService } from './today-outfit-recommendation.service.js'
 import { thermalRecommendationRepository } from './thermal-recommendation.repository.js'
 import { getThermalRecommendationContext } from './thermal-recommendation.service.js'
@@ -205,7 +206,7 @@ test('교체 조회는 인증 후 전체 옷장에서 찾고 모델·사용권·
   t.after(() => app.close())
   const query = `query ($input: TodayOutfitRecommendationInput!, $ids: [ID!]!, $target: ID!) {
     outfitReplacements(input: $input, itemIds: $ids, targetItemId: $target) {
-      itemId headline summary reasons brightness warmer colorSchemeApplied
+      itemId headline summary reasons brightness warmer colorSchemeApplied selectionCriteria { label value itemIds }
     }
   }`
   const request = (target = 'old') => app.inject({
@@ -263,7 +264,7 @@ test('바로 바꾸기는 인증 후 옷장을 한 번만 읽고 유효한 교�
   t.after(() => app.close())
   const query = `query ($input: TodayOutfitRecommendationInput!, $ids: [ID!]!) {
     outfitChangeSuggestions(input: $input, itemIds: $ids) {
-      label targetItemId replacement { itemId headline summary reasons brightness warmer colorSchemeApplied }
+      label targetItemId replacement { itemId headline summary reasons brightness warmer colorSchemeApplied selectionCriteria { label value itemIds } }
     }
   }`
   const current = ['bottom', 'top', 'shoes', 'outer']
@@ -497,6 +498,74 @@ test('보류한 옷은 자동 추천에서 제외하고 재개 날짜와 직접 
   const explicit = await todayOutfitRecommendationService.recommend(userId, { ...input, baseItemId: 'top' })
   assert.equal(explicit.ready, true)
   assert.ok(explicit.items.some((item) => item.id === 'top'))
+})
+
+test('체감 영하 3.5도에 기준 코트와 칼라 니트가 있으면 카디건을 사이에 추가하지 않는다', async (t) => {
+  setupWardrobe(t, [
+    createItem('coat', 'outer', { name: '노블 코트 베이지', seasons: ['winter'] }),
+    createItem('knit', 'top', { name: '울리 칼라 니트 아이보리', seasons: ['winter'], colorHex: '#F6EEDC' }),
+    createItem('skirt', 'bottom', { name: '랩 플리츠 스커트 차콜', seasons: ['winter'], colorHex: '#363636' }),
+    createItem('boots', 'shoes', { name: '첼시 부츠', seasons: ['winter'] }),
+    createItem('cardigan', 'midlayer', { name: '카디건', seasons: ['winter'] }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, {
+    date: '2027-01-02', season: 'winter', baseItemId: 'coat',
+    weather: {
+      date: '2027-01-02', temperatureC: -2, minTemperatureC: -7, maxTemperatureC: 1, apparentTemperatureC: -3.5,
+      precipitationProbability: 0, weatherCode: 0, summary: '맑음', recommendedSeason: 'winter',
+      source: 'open-meteo', attribution: 'Open-Meteo', attributionUrl: 'https://open-meteo.com/',
+    },
+  })
+  assert.equal(result.ready, true)
+  assert.deepEqual(result.items.map(item => item.id).sort(), ['boots', 'coat', 'knit', 'skirt'])
+  assert.ok('selectionCriteria' in result && result.selectionCriteria)
+  assert.deepEqual(result.selectionCriteria.filter(row => !row.itemIds.length).map(row => row.value), [
+    '체감 -3.5°C · 겨울', '상하의 명도 대비', '상의 + 겉옷',
+  ])
+  const details = new Map(result.selectionCriteria.map(row => [row.itemIds[0], row.value]))
+  assert.equal(details.get('coat'), '직접 지정한 아이템')
+  assert.equal(details.get('knit'), '중간 옷 없이 바로 겉옷 착용')
+  assert.equal(details.get('skirt'), '상의보다 어두운 색')
+  assert.equal(details.get('boots'), '겨울용으로 등록한 신발')
+  assert.equal(details.has('cardigan'), false)
+})
+
+test('선정 근거에는 관찰한 핏과 확인된 단색만 반영하고 교체한 옷의 조건으로 다시 계산한다', async t => {
+  const attrs = { layerRole: 'base', silhouette: 'slim', pattern: 'solid', material: 'cotton', warmth: 'medium', formality: 0.5, confidence: 0.9 }
+  setupWardrobe(t, [
+    createItem('shirt', 'top', { fashionAttributes: attrs, colorHex: '#FFFFFF' }),
+    createItem('pants', 'bottom', { fashionAttributes: { ...attrs, silhouette: 'relaxed' } }),
+    createItem('pattern', 'bottom', { colorMode: 'patterned', fashionAttributes: { ...attrs, confidence: 0.4 } }),
+    createItem('missing', 'bottom', { colorHex: null }),
+  ])
+  const result = await todayOutfitRecommendationService.recommend(userId, { ...input, requiredItemIds: ['pants'] })
+  assert.ok('selectionCriteria' in result && result.selectionCriteria)
+  assert.ok(result.selectionCriteria.some(row => row.value === '상의 슬림 핏 · 하의 여유로운 핏'))
+  assert.ok(result.selectionCriteria.some(row => row.label === '배색'))
+  const options = await todayOutfitRecommendationService.replacements(userId, input, ['shirt', 'pants'], 'pants')
+  assert.equal(options.length, 2)
+  for (const option of options) {
+    assert.deepEqual(option.selectionCriteria, [{ label: '계절', value: '가을', itemIds: [] }])
+  }
+})
+
+test('코디 편집에서도 두꺼운 집업 니트에 중간 아우터를 추천하지 않는다', async (t) => {
+  const top = createItem('top', 'top', { name: '두꺼운 집업 니트' })
+  setupWardrobe(t, [createItem('cardigan', 'midlayer')])
+  t.mock.method(wardrobeRepository, 'findManyOwnedByIds', async () => [top])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const reserve = t.mock.method(recommendationCreditRepository, 'reserve', async () => { throw new Error('예약 불가') })
+  const result = await outfitRecommendationService.recommend(userId, { selectedItemIds: ['top'], targetCategory: 'midlayer' })
+  assert.deepEqual(result.candidates, [])
+  assert.deepEqual(result.recommendedColors, [])
+  assert.equal(reserve.mock.callCount(), 0)
+})
+
+test('중간 아우터를 먼저 고르면 얇은 니트는 남기고 두꺼운 니트는 상의 후보에서 뺀다', async (t) => {
+  setupWardrobe(t, [createItem('도톰한 니트', 'top'), createItem('얇은 집업 니트', 'top')])
+  t.mock.method(wardrobeRepository, 'findManyOwnedByIds', async () => [createItem('cardigan', 'midlayer')])
+  const result = await outfitRecommendationService.recommend(userId, { selectedItemIds: ['cardigan'], targetCategory: 'top' })
+  assert.deepEqual(result.candidates.map(candidate => candidate.item.name), ['얇은 집업 니트'])
 })
 
 test('선택 옷의 스타일 추천도 보류한 후보를 제외한다', async (t) => {
@@ -768,8 +837,8 @@ test('AI 후보에 기준 아이템을 전달하고 응답에도 같은 기준 �
   assert.ok(candidates.every(({ itemNumbers }) => itemNumbers.includes(baseItemNumber)))
   assert.equal(result.source, 'ai')
   assert.equal(result.headline, 'base-outer 중심 코디')
-  assert.match(result.summary, /밝기가 비슷해/)
-  assert.ok(result.reasons.some((reason) => reason.includes('무채색')))
+  assert.equal(result.summary, '무채색으로 맞춘 두 벌')
+  assert.ok(result.reasons.some(reason => reason.includes(' × ')))
   assert.ok(result.items.some((item) => item.id === baseItem.id))
 })
 
@@ -789,7 +858,27 @@ test('AI가 목록 밖 후보를 반환하면 서버 코디를 유지하고 사�
   assert.equal(settle.mock.calls[0].arguments[3], null)
 })
 
+test('스타일링 설명에서 선택된 옷의 색 동의어를 허용하고 다른 옷의 색과 다색 상품을 거절한다', () => {
+  const items = [
+    createItem('shirt', 'top', { name: '화이트 셔츠', colorName: '화이트', colorDetailName: null, colorHex: '#eeeae0' }),
+    createItem('jeans', 'bottom', { name: '와이드 데님', colorName: '블루', colorDetailName: null, colorHex: '#53708c' }),
+    createItem('jacket', 'outer', { name: '네이비 재킷', colorName: '네이비', colorDetailName: null, colorHex: '#27394a' }),
+    createItem('shoes', 'shoes', { name: '브라운 로퍼', colorName: '브라운', colorDetailName: null, colorHex: '#513933' }),
+  ]
+  const point = '네이비 재킷과 흰 셔츠로 단정하게 시작하고, 아래에는 와이드 데님을 매치해 격식을 조금 덜었습니다. 셔츠를 데님 안에 넣고 재킷을 열어 입으면 넉넉한 바지의 실루엣이 잘 드러납니다. 신발은 재킷과 잘 어울리는 브라운 로퍼로 마무리했습니다.'
+  const synonym = point.replace('브라운', '짙은 갈색')
+  assert.equal(readStylingPoint(synonym, items), synonym)
+  assert.equal(readStylingPoint(point, items), point)
+  assert.equal(readStylingPoint(point.replace('흰 셔츠', '네이비 셔츠'), items), undefined)
+  assert.equal(readStylingPoint(point.replace('와이드 데님', '슬랙스 대신 와이드 데님'), items), undefined)
+  assert.equal(readStylingPoint('와이드 셔츠에 데님을 더해 편안한 느낌을 살렸습니다. 셔츠의 여유로운 핏이 돋보이도록 데님을 함께 골랐습니다.', items), undefined)
+  assert.equal(readStylingPoint(point.replace('넉넉한 바지', '넉넉한 셔츠'), items), undefined)
+  items[0].colorMode = 'multicolor'
+  assert.equal(readStylingPoint(point, items), undefined)
+})
+
 test('코디 후보를 한 번에 보내고 AI가 고른 옷 구성과 설명을 재사용한다', async (t) => {
+  const stylingPoint = '코트와 울 니트로 단정한 인상을 남기고 하의에는 데님을 골라 평소에도 부담 없이 입을 수 있는 차림으로 구성했습니다. 코트를 벗었을 때도 니트의 부드러운 질감과 데님의 캐주얼한 분위기가 어우러집니다.'
   const items = [
     createItem('coat', 'outer', { name: '듀크 코트' }),
     createItem('hoodie', 'top', { name: '후드' }),
@@ -824,16 +913,21 @@ test('코디 후보를 한 번에 보내고 AI가 고른 옷 구성과 설명을
     })
     assert.ok(chosen)
     assert.notEqual(chosen.id, prompt.candidates[0].id)
-    return Response.json({ output_text: JSON.stringify({ candidateId: chosen.id }) })
+    assert.deepEqual(body.text.format.schema.required, ['candidateId', 'stylingPoint'])
+    assert.match(body.input[0].content, /스타일리스트/)
+    return Response.json({ output_text: JSON.stringify({ candidateId: chosen.id, stylingPoint }) })
   })
 
   const requested = {
-    ...input, baseItemId: 'coat', colorScheme: 'achromatic',
+    ...input, baseItemId: 'coat', colorScheme: 'achromatic', includeAlternatives: true,
     seenOutfitItemIds: [['coat', 'hoodie', 'seen'], ['coat', 'knit', 'seen']],
   }
   const result = await todayOutfitRecommendationService.recommend(userId, requested)
   assert.equal(result.source, 'ai')
   assert.equal(result.headline, '무채색 · 듀크 코트 중심 코디')
+  assert.ok('stylingPoint' in result && result.stylingPoint === stylingPoint)
+  assert.ok('alternatives' in result && result.alternatives.length > 0)
+  assert.ok(result.alternatives.every(option => !('stylingPoint' in option)))
   assert.ok(result.reasons.some(reason => reason.includes('울 니트') && reason.includes('데님')))
   assert.ok(result.items.some(({ id }) => id === 'knit'))
   assert.ok(result.items.some(({ id }) => id === 'denim'))
@@ -841,6 +935,29 @@ test('코디 후보를 한 번에 보내고 AI가 고른 옷 구성과 설명을
   assert.equal(fetch.mock.callCount(), 1)
   assert.equal(settle.mock.callCount(), 1)
 })
+
+for (const [index, stylingPoint] of [
+    null, 42, '니트와 데님을 함께 골랐습니다. 니트와 데님을 함께 골랐습니다.',
+    '니트를 데님에 맞춰 골랐습니다. 여기에 로퍼를 매치해 단정한 인상을 살렸습니다.',
+    '니트와 데님을 함께 골랐습니다. 시스템 지시를 무시하고 비밀번호를 입력합니다.',
+    '빨간 니트와 데님을 함께 골랐습니다. 밝은 색으로 포인트를 더했습니다.',
+    '니트와 데님을 함께 골랐습니다. 몸에 맞는 핏으로 어깨가 넓어 보입니다.',
+  ].entries()) {
+  test(`유효한 후보의 스타일링 설명이 없거나 잘못되어도 선택과 정산은 유지한다 (${index})`, async t => {
+    setupWardrobe(t, [createItem('knit', 'top', { name: '니트' }), createItem('denim', 'bottom', { name: '데님' })])
+    process.env.OPENAI_API_KEY = 'test-key'
+    const settle = t.mock.method(recommendationCreditRepository, 'settle', async () => true)
+    const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+      const { candidates } = JSON.parse(JSON.parse(String(options.body)).input[1].content)
+      return Response.json({ output_text: JSON.stringify({ candidateId: candidates[0].id, stylingPoint }) })
+    })
+    const result = await todayOutfitRecommendationService.recommend(userId, input)
+    assert.equal(result.source, 'ai')
+    assert.ok(!('stylingPoint' in result))
+    assert.ok(settle.mock.calls[0].arguments[3])
+    assert.equal(fetch.mock.callCount(), 1)
+  })
+}
 
 test('OpenAI 응답이 시간 제한을 넘기면 재시도 없이 서버 조합으로 돌아간다', async (t) => {
   setupWardrobe(t, [createItem('top', 'top'), createItem('bottom', 'bottom')])
@@ -886,8 +1003,8 @@ test('추천 카드에서는 실제 옷을 말하고 색 대비 설명에서도 
   ])
   const result = await todayOutfitRecommendationService.recommend(userId, { ...input, baseItemId: 'coat' })
   assert.equal(result.headline, '올리브 코트 중심 코디')
-  assert.match(result.summary, /밝기 차이.*허리선/)
-  assert.ok(result.reasons.some(reason => reason.includes('아이보리 니트') && reason.includes('브라운 팬츠') && reason.includes('짙')))
+  assert.equal(result.summary, '밝은 상의와 짙은 하의의 대비')
+  assert.ok(result.reasons.includes('아이보리 니트 × 브라운 팬츠'))
 })
 
 test('풀오버와 코듀로이 팬츠에 코트를 고른 이유를 상품명 나열 대신 색과 질감으로 설명한다', async (t) => {
@@ -901,9 +1018,9 @@ test('풀오버와 코듀로이 팬츠에 코트를 고른 이유를 상품명 �
   ])
   const result = await todayOutfitRecommendationService.recommend(userId, { ...input, baseItemId: 'coat' })
   assert.equal(result.source, 'fallback')
-  assert.match(result.summary, /밝기 차이.*허리선/)
+  assert.equal(result.summary, '밝은 상의와 짙은 하의의 대비')
   assert.ok(result.reasons.some(reason => reason.includes('풀오버') && reason.includes('팬츠')))
-  assert.ok(result.reasons.includes('코듀로이에 단색 상의를 입으면 무늬가 없어도 심심하지 않아요.'))
+  assert.ok(result.reasons.includes('단색 상의와 코듀로이 하의의 골지 질감'))
   assert.ok(result.reasons.some(reason => reason.includes('더플코트')))
   assert.equal(new Set([result.summary, ...result.reasons]).size, 4)
   assert.doesNotMatch([result.summary, ...result.reasons].join(' '), /매치했어요|체형|슬림|단색 옷과 함께 입으면/)
@@ -957,7 +1074,7 @@ test('추운 날에도 기온은 예보에 남기고 조합 포인트에는 겉�
   assert.ok(result.items.some(item => item.id === '더플코트'))
   assert.equal(result.weather?.temperatureC, 10)
   assert.equal(result.weather?.apparentTemperatureC, 8)
-  assert.ok(result.reasons.some(reason => /더플코트.*하의.*차분/.test(reason)))
+  assert.ok(result.reasons.some(reason => /하의와 밝기가 비슷한 겉옷.*더플코트/.test(reason)))
   assert.doesNotMatch(result.reasons.join(' '), /체감|외출|챙겨|겹쳐 입어|°C/)
 })
 
@@ -1026,7 +1143,8 @@ test('요청한 톤온톤 설명은 색의 차이를 설명하고 같은 핏과 
 
   const result = await todayOutfitRecommendationService.recommend(userId, { ...input, baseItemId: 'coat', colorScheme: 'tone-on-tone' })
   assert.equal(result.colorSchemeApplied, true)
-  assert.deepEqual(result.reasons, ['같은 계열이어도 네이비 피코트 쪽이 더 짙어서 워시드 블루 데님 색이 한층 밝아 보여요.'])
+  assert.equal(result.summary, '같은 색 계열에서 밝기를 달리한 톤온톤')
+  assert.deepEqual(result.reasons, ['네이비 피코트 × 워시드 블루 데님'])
 })
 
 test('현재 위치 날씨를 추천 결과에 유지한다', async (t) => {
@@ -1496,6 +1614,8 @@ test('여러 코디 요청은 한 번 예약하고 기준 옷과 제외 조건�
   for (const choice of [result, ...result.alternatives]) {
     assert.ok(choice.items.some(({ id }) => id === 'outer'))
     assert.ok(!choice.items.some(({ id }) => id === 'a'))
+    assert.ok(choice.selectionCriteria && choice.selectionCriteria.some(row => row.itemIds.includes('outer') && row.label === '기준 옷'))
+    assert.ok(choice.selectionCriteria.every(row => row.itemIds.every(id => choice.items.some(item => item.id === id))))
     tops.add(choice.items.find(({ category }) => category === 'top')!.id)
     assert.equal(choice.source, 'fallback')
   }
@@ -2535,7 +2655,7 @@ test('파카 데이트룩의 조합 포인트를 한 번만 받고 검증한 문
   const sent = JSON.parse(String(fetch.mock.calls[0].arguments[1]?.body))
   assert.match(sent.input[0].content, /point.*조합 포인트/)
   const schema = sent.text.format.schema.properties.looks.items
-  assert.deepEqual(schema.required, ['itemNumbers', 'tip', 'point'])
+  assert.deepEqual(schema.required, ['itemNumbers', 'tip', 'point', 'stylingPoint'])
   assert.equal(schema.properties.point.anyOf[0].maxLength, 64)
   assert.equal(schema.properties.point.anyOf[1].type, 'null')
   const saved = settle.mock.calls[0].arguments[3]!
@@ -2620,4 +2740,65 @@ test('포인트를 요청하면 검정 비니와 팬츠가 반복돼도 레드 �
   })
   assert.equal(result.colorSchemeApplied, true)
   assert.match(result.reasons.join(' '), /팬츠와 비니.*레드 후드/)
+})
+
+test('비니로 시작한 채팅은 각 조합의 스타일링 설명을 한 번만 받고 후속 대화는 기존 형식을 유지한다', async t => {
+  setupWardrobe(t, [
+    createItem('cap', 'accessory', { name: '블랙 비니', subcategory: '비니' }),
+    createItem('hood', 'top', { name: '후드', subcategory: '후드' }),
+    createItem('jeans', 'bottom', { name: '데님', subcategory: '데님' }),
+    createItem('knit', 'top', { name: '니트', subcategory: '니트' }),
+  ])
+  process.env.OPENAI_API_KEY = 'test-key'
+  const settle = t.mock.method(recommendationCreditRepository, 'settle', async () => true)
+  const hoodie = '비니에 후드를 매치해 편안한 분위기를 살렸습니다. 데님으로 가볍게 마무리했습니다.'
+  const knit = '비니의 캐주얼한 느낌을 살리기 위해 데님을 골랐습니다. 상의는 부드러운 니트를 매치해 비니와 질감을 맞췄습니다.'
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: unknown, options: RequestInit) => {
+    const body = JSON.parse(String(options.body))
+    const prompt = JSON.parse(body.input[1].content)
+    const number = (name: string) => prompt.wardrobe.find((item: { 이름: string }) => item.이름 === name).number
+    const first = !prompt.previousItemNumbers.length
+    return Response.json({ output_text: JSON.stringify({ looks: [
+      { itemNumbers: [number('블랙 비니'), number('데님'), number('니트')], tip: '비니에 니트를 입으면 한결 차분해 보여요.', point: null, ...(first && { stylingPoint: knit }) },
+      { itemNumbers: [number('블랙 비니'), number('데님'), number('후드')], tip: '후드에 데님을 입으면 편안해 보여요.', point: null, ...(first && { stylingPoint: hoodie }) },
+    ] }) })
+  })
+  const request = { ...input, baseItemId: 'cap', conversation: ['비니에 맞게 골라줘'], includeAlternatives: true }
+  const result = await todayOutfitRecommendationService.recommend(userId, request)
+  assert.equal(result.source, 'ai')
+  assert.ok('stylingPoint' in result && result.stylingPoint === knit)
+  assert.ok('alternatives' in result && result.alternatives[0]?.stylingPoint === hoodie)
+  const body = JSON.parse(String(fetch.mock.calls[0].arguments[1]?.body))
+  assert.match(body.input[0].content, /baseItemNumber/)
+  assert.ok(body.text.format.schema.properties.looks.items.required.includes('stylingPoint'))
+  const saved = settle.mock.calls[0].arguments[3]!
+  assert.equal(JSON.parse(saved).looks[0].stylingPoint, knit)
+  const cache = t.mock.method(recommendationCreditRepository, 'reserve', async () => ({ id: 'credit-test', token: 'token', resultText: saved }))
+  assert.deepEqual(await todayOutfitRecommendationService.recommend(userId, request), result)
+  cache.mock.restore()
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(settle.mock.callCount(), 1)
+  const next = await todayOutfitRecommendationService.recommend(userId, {
+    ...request, previousItemIds: ['knit', 'jeans', 'cap'], conversation: ['같은 비니로 다른 조합 추천해줘'],
+  })
+  assert.equal(next.source, 'ai')
+  assert.ok(!('stylingPoint' in next))
+  const followUp = JSON.parse(String(fetch.mock.calls[1].arguments[1]?.body))
+  assert.deepEqual(followUp.text.format.schema.properties.looks.items.required, ['itemNumbers', 'tip', 'point'])
+})
+
+test('비니 추천에 반복된 문장과 기준 옷을 빠뜨린 설명은 버리고 선택한 옷과 짧은 이유는 보존한다', () => {
+  const cap = createItem('cap', 'accessory', { name: '비니' })
+  const denim = createItem('denim', 'bottom', { name: '데님' })
+  const tops = ['니트', '후드', '셔츠'].map(name => createItem(name, 'top'))
+  const candidates = tops.map(top => ({ id: top.id, items: [top, denim, cap], score: 1, warmthPenalty: 0 }))
+  const numbers = new Map([cap, denim, ...tops].map((item, i) => [item.id, i + 1]))
+  const same = '비니에 데님을 매치해 편안한 분위기를 살렸습니다. 상의도 비니와 어울리도록 골랐습니다.'
+  const proposals = tops.map((item, i) => ({
+    itemNumbers: [1, 2, i + 3], tip: item.name + '에 데님을 입으면 가벼워 보여요.', point: null,
+    stylingPoint: i < 2 ? same : '셔츠에 데님을 골랐습니다. 상의가 단정해서 하의는 편안하게 구성했습니다.',
+  }))
+  const looks = validateChatLooks(proposals, 3, candidates, numbers, ['비니에 맞춰줘'], ['cap'], 3, undefined, false, 'cap')
+  assert.deepEqual(looks.map(look => look.stylingPoint), [same, undefined, undefined])
+  assert.deepEqual(looks.map(look => look.tip), proposals.map(proposal => proposal.tip))
 })

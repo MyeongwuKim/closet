@@ -18,7 +18,7 @@ export interface ReplacementContext {
   recentShoeItemIds: string[]
 }
 
-const replacementFields = 'itemId headline summary reasons brightness warmer colorSchemeApplied'
+const replacementFields = 'itemId headline summary reasons brightness warmer colorSchemeApplied selectionCriteria { label value itemIds }'
 
 /** 선택한 조합의 한 벌 변경을 한 번에 조회한다. 같은 대화에서 탭 전환과 되돌리기는 받은 선택지를 재사용한다. */
 export function useOutfitChangeSuggestions(

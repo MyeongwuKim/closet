@@ -58,7 +58,7 @@ export function ConversationThread({ message, history = [], leadIn = [], turnId 
           </p>}
           <div className="pb-3">
             <p className="w-fit max-w-[94%] rounded-2xl rounded-tl bg-canvas px-3 py-2 text-sm leading-5 break-keep whitespace-pre-line wrap-anywhere">
-              {freeReply ? entry.reply : outfit?.summary}
+              {freeReply ? entry.reply : outfit?.stylingPoint || outfit?.summary}
             </p>
           </div>
         </div>

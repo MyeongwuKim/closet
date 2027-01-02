@@ -557,7 +557,14 @@ export const typeDefs = `#graphql
     sampleCount: Int!
   }
 
+  type OutfitSelectionCriterion {
+    label: String!
+    value: String!
+    itemIds: [ID!]!
+  }
+
   type OutfitReplacement {
+    selectionCriteria: [OutfitSelectionCriterion!]
     itemId: ID!
     headline: String!
     summary: String!
@@ -574,6 +581,8 @@ export const typeDefs = `#graphql
   }
 
   type TodayOutfitRecommendation {
+    stylingPoint: String
+    selectionCriteria: [OutfitSelectionCriterion!]
     conversationScope: String
     alternatives: [TodayOutfitRecommendation!]
     combinationCount: Int!

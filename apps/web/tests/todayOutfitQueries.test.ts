@@ -4,6 +4,7 @@ import type { Season, WardrobeItem } from '@closet/types'
 import { OUTFIT_COLOR_RULES_VERSION } from '@closet/types/outfit-colors'
 import { QueryClient } from '@tanstack/react-query'
 import type { OutfitStyle } from '../src/constants/styleOptions'
+import { getRecommendationCriteria, recommendationPreview } from '../src/features/plan/components/today-outfit-recommendation/selectionCriteria'
 import { queryKeys } from '../src/lib/queryKeys'
 import { cleanRecommendationText, normalizeRecommendationText } from '../src/features/plan/utils/recommendationText'
 import {
@@ -701,4 +702,36 @@ test('같은 옷 조합의 체감 근거가 바뀌어도 이전 결과는 기록
     assert.equal(current[0].recommendation.thermalContext?.revision, 'v2')
     assert.deepEqual(readTodayRecommendationHistory('viewer', entry.date, entry.season, null, undefined, 'auto', 'unknown'), [])
   })
+})
+
+test('저장한 코디의 허리선 추정 문구를 배색과 비교한 상품명으로 정리한다', () => {
+  const recommendation = createEntry(0, 'winter', null).recommendation
+  recommendation.summary = '위아래 밝기 차이가 커서 허리선이 또렷해 보여요.'
+  recommendation.reasons = ['랩 플리츠 스커트 차콜 쪽이 더 짙어서 울리 칼라 니트 아이보리 색이 한층 밝아 보여요.']
+  const displayed = normalizeRecommendationText(recommendation)
+  assert.equal(displayed.summary, '상의와 하의의 밝기 대비')
+  assert.deepEqual(displayed.reasons, ['울리 칼라 니트 아이보리 × 랩 플리츠 스커트 차콜'])
+})
+
+test('추천 기록에서 사라진 옷의 근거와 빈 항목은 숨기고 이전 기록에만 기존 요약을 표시한다', () => {
+  const { recommendation } = createEntry(1, 'winter', null)
+  assert.equal(recommendationPreview(recommendation), recommendation.summary)
+  const season = { label: '계절', value: '겨울', itemIds: [] }
+  recommendation.selectionCriteria = [
+    season,
+    { label: '배색', value: '명도 대비', itemIds: [recommendation.items[0].id, 'removed'] },
+    { label: '보온', value: ' ', itemIds: [] },
+  ]
+  assert.deepEqual(getRecommendationCriteria(recommendation), [season])
+  assert.equal(recommendationPreview(recommendation), null)
+})
+
+test('모델이 직접 고른 코디에만 스타일링 포인트를 표시하고 설명 없는 대안은 비워 둔다', () => {
+  const { recommendation } = createEntry(1, 'winter', null)
+  recommendation.selectionCriteria = [{ label: '배색', value: '상하의 명도 대비', itemIds: [] }]
+  const stylingPoint = '니트와 데님을 함께 골랐습니다. 코트를 더해 단정하게 마무리했습니다.'
+  assert.equal(recommendationPreview({ ...recommendation, source: 'ai', stylingPoint }), stylingPoint)
+  assert.equal(recommendationPreview({ ...recommendation, source: 'fallback', stylingPoint }), null)
+  assert.equal(recommendationPreview({ ...recommendation, source: 'ai', stylingPoint: null }), null)
+  assert.equal(recommendationPreview(recommendation), '배색 · 상하의 명도 대비')
 })

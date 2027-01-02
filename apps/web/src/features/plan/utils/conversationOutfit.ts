@@ -54,6 +54,8 @@ export function replaceConversationItem(
   if (excludePrevious) removed.unshift(targetItemId)
   return {
     ...choice, items, headline, summary, reasons, colorSchemeApplied,
+    selectionCriteria: replacement.selectionCriteria,
+    stylingPoint: undefined,
     changes: { previous: choice, picked: [...picked, item.id], removed },
   }
 }
@@ -184,6 +186,7 @@ export function planConversation(
   const wantsChange = /바꿔|바꾸|교체|다시추천|다른|더밝게|더어둡게|해줘|해주|말고/.test(compact)
   if (last && asksWhy && !wantsChange) {
     const choice = last.choices[last.index]
+    if (choice.stylingPoint) return notice(choice.stylingPoint)
     return notice([...new Set([choice.summary, ...choice.reasons])].filter(Boolean).slice(0, 3).join('\n'))
   }
   // 명시적인 옷이나 색을 찾지 못해도 일정과 취향을 모델이 직접 해석할 수 있다.

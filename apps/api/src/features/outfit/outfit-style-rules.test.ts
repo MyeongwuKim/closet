@@ -9,6 +9,7 @@ import {
   excludeOuterItems,
   getColorSchemeFitScore,
   getColorHarmonyScore,
+  resolveReplacementSlot,
   type StyleRuleItem,
 } from './outfit-style-rules.js'
 
@@ -767,6 +768,32 @@ test('같은 옷장에서는 색 궁합과 실제 상하의 볼륨 균형이 점
   const other = combinations.find(({ items }) => items.some((item) => item.id === competing.id))
   assert.ok(preferred && other)
   assert.ok(preferred.score > other.score)
+})
+
+test('영하에도 도톰한 니트와 코트 사이에는 중간 옷을 추천하지 않는다', () => {
+  const skirt = createItem('skirt', 'bottom', '차콜 스커트')
+  const coat = createItem('coat', 'outer', '베이지 코트')
+  const cardigan = createItem('cardigan', 'midlayer', '카디건', { additionalCategories: ['outer'] })
+  const shirt = createItem('shirt', 'top', '셔츠')
+  for (const top of [
+    createItem('zip', 'top', '하프 집업 니트'),
+    createItem('observed', 'top', '풀오버', { fashionAttributes: {
+      ...createLayerAttributes('mid', 'medium'), layerRole: 'base', frontOpeningStyle: 'halfZip', material: 'knit',
+    } }),
+    createItem('collar', 'top', '니트', { name: '울리 칼라 니트 아이보리' }),
+    createItem('thick', 'top', '니트', { fashionAttributes: { ...createLayerAttributes('mid', 'heavy'), layerRole: 'base' } }),
+  ]) {
+    const items = [top, skirt, cardigan, coat]
+    for (const chat of [false, true]) {
+      const options = buildOutfitCombinations(items, 'winter', coat.id, -3.5, 'auto', undefined, undefined, undefined, undefined, chat)
+      assert.ok(options.some(option => option.items.includes(top) && option.items.includes(coat)))
+      assert.ok(options.every(option => !option.items.includes(cardigan)))
+    }
+    const slot = resolveReplacementSlot([shirt, skirt, cardigan, coat], shirt.id)
+    assert.ok(slot)
+    assert.deepEqual(buildOutfitCombinations([...items, shirt], 'winter', coat.id, -3.5, 'auto',
+      undefined, undefined, undefined, undefined, true, slot), [])
+  }
 })
 
 test('8도에 얇은 셔츠와 일반 재킷 사이에는 후보 세 번째의 얇은 카디건을 쓸 수 있다', () => {

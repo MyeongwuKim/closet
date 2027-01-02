@@ -2,14 +2,15 @@ import { createHash } from 'node:crypto'
 import { pickStylingAttributes } from '../classification/fashionStyling.js'
 import { getObservedRecommendationAttributes } from './recommendation-evidence.js'
 import { canVaryAdvice, chatStyle, stylingFocus } from './outfit-chat-style.js'
-import { chatCombinationPoint, isOutfitTip, outfitPointMaxLength, outfitTipMaxLength, outfitTipPattern, prefersCasualStyle } from './outfit-conversation.js'
+import { chatCombinationPoint, isOutfitTip, readStylingPoint, outfitPointMaxLength, outfitTipMaxLength, outfitTipPattern, prefersCasualStyle } from './outfit-conversation.js'
 import type { OutfitCombination, OutfitRequestPreferences, StyleRuleItem } from './outfit-style-rules.js'
 
 type Combination = OutfitCombination<StyleRuleItem>
-type Look = { candidateId: string; tip: string; point?: string }
+type Look = { candidateId: string; tip: string; point?: string; stylingPoint?: string }
 export type OutfitSelection = {
   model: string
   candidateId: string
+  stylingPoint?: string
   looks?: Look[]
   conversationScope?: 'new' | 'continue'
 }
@@ -153,10 +154,12 @@ export function chatExamples(
   return examples
 }
 
-export function chatLooksSchema(limit: number, numbers: number[]) {
+export const stylingPointSchema = { type: ['string', 'null'], maxLength: 180 }
+
+export function chatLooksSchema(limit: number, numbers: number[], withStyling = false) {
   const look = {
     type: 'object', additionalProperties: false,
-    required: ['itemNumbers', 'tip', 'point'],
+    required: ['itemNumbers', 'tip', 'point', ...(withStyling ? ['stylingPoint'] : [])],
     properties: {
       itemNumbers: { type: 'array', minItems: 1, maxItems: 5, items: { type: 'integer', enum: numbers } },
       tip: { type: 'string', pattern: outfitTipPattern.source, maxLength: outfitTipMaxLength },
@@ -164,6 +167,7 @@ export function chatLooksSchema(limit: number, numbers: number[]) {
         { type: 'string', pattern: outfitTipPattern.source, maxLength: outfitPointMaxLength },
         { type: 'null' },
       ] },
+      ...(withStyling && { stylingPoint: stylingPointSchema }),
     },
   }
   // 후보가 충분할 때만 비교 개수를 지정한다. 조건을 못 맞추는 자리는 옷을 지어내지 않고 비워 둔다.
@@ -260,15 +264,17 @@ function selectLooks(proposals: Proposal[], limit: number, candidates: Combinati
 /** 모델의 옷 번호를 순서와 무관하게 완성 조합과 대조한다. 통과한 결과가 없으면 정산 전에 실패한다. */
 export function validateChatLooks(
   value: unknown, limit: number, candidates: Combination[], numbers: Map<string, number>, messages: string[], fixed: string[] = [],
-  displayLimit = limit, casual?: ReadonlySet<Combination>, hasPrevious = false,
+  displayLimit = limit, casual?: ReadonlySet<Combination>, hasPrevious = false, stylingBaseId?: string,
 ) {
   if (!Array.isArray(value) || !value.length || value.length > limit || value.length > 6) throw new Error('Invalid look count')
   const varyAdvice = canVaryAdvice(messages, hasPrevious)
   const proposals: Proposal[] = []
+  const fields = new Set(['itemNumbers', 'tip', 'point'])
+  if (stylingBaseId) fields.add('stylingPoint')
   const rejected = { format: 0, numbers: 0, combination: 0, tip: 0, duplicate: 0 }
   for (const [index, choice] of value.entries()) {
     if (!choice || typeof choice !== 'object' || Array.isArray(choice) ||
-        Object.keys(choice).some(key => !['itemNumbers', 'tip', 'point'].includes(key))) { rejected.format++; continue }
+        Object.keys(choice).some(key => !fields.has(key))) { rejected.format++; continue }
     const ids = choice.itemNumbers
     if (!Array.isArray(ids) || !ids.length || ids.length > 5 ||
         !ids.every(Number.isInteger) || new Set(ids).size !== ids.length) { rejected.numbers++; continue }
@@ -288,8 +294,21 @@ export function validateChatLooks(
   const shoeRequested = /신발|운동화|스니커즈|로퍼|부츠|더비|구두|슬립온|모카신|샌들/.test(messages.at(-1) ?? '')
   const selected = selectLooks(proposals, displayLimit, candidates, fixed, shoeRequested)
   rejected.duplicate = Math.min(proposals.length, displayLimit) - selected.length
+  // 최종 채택된 조합만 검증한다. 정렬이 바뀌어도 모델의 원래 칸에서 설명을 읽는다.
+  const seen = new Set<string>()
   const looks = selected.sort((a, b) => a.index - b.index)
-    .map(({ outfit, tip, point }) => ({ candidateId: outfit.id, tip, ...(point && { point }) }))
+    .map(({ outfit, tip, point, index }) => {
+      const look: Look = { candidateId: outfit.id, tip, ...(point && { point }) }
+      if (stylingBaseId) {
+        const text = readStylingPoint(value[index].stylingPoint, outfit.items, stylingBaseId)
+        const key = text?.replace(/[ ,·.]/g, '')
+        if (text && key && !seen.has(key) && !messages.some(line => line.length >= 6 && text.includes(line))) {
+          seen.add(key)
+          look.stylingPoint = text
+        }
+      }
+      return look
+    })
   console.info('[outfit-chat]', { returned: value.length, accepted: looks.length, rejected })
   // 일부 문장만 잘못되면 그 문장만 서버 설명으로 대체한다. 유효한 응답이 전혀 없으면 정산하지 않는다.
   if (!looks.some(look => look.tip)) throw new Error('No valid conversation looks')

@@ -1,3 +1,4 @@
+import { getStylingPoint, getRecommendationCriteria, recommendationPreview } from './selectionCriteria'
 import { conversationMessages } from '../../utils/conversationOutfit'
 import { useConversationApproval } from '../../hooks/useConversationApproval'
 import { ConversationConfirmation, ConversationReply, type ConversationTurn } from './ConversationConfirmation'
@@ -108,7 +109,7 @@ function RecommendationRefreshLoading({
   )
 }
 
-/** 계절·색감·기준 옷에 맞춘 조합과 설명을 표시한다. 재추천·일정 적용·코디북 저장을 제공하고 구성 편집과 긴 설명은 별도 팝업으로 연다. */
+/** 계절·색감·기준 옷에 맞춘 조합과 설명을 표시한다. 재추천·일정 적용·코디북 저장을 제공하고 일반 추천의 스타일링 포인트는 사진 아래에 바로 표시한다. */
 export function TodayOutfitRecommendationResult({
   onCancelCredit,
   conversation,
@@ -259,6 +260,9 @@ export function TodayOutfitRecommendationResult({
     return conversation ? <ConversationReply leadIn={conversation.leadIn} history={conversation.history} turnId={conversation.turnId} message={conversation.message} onSend={conversation.onSend}>{unavailable}</ConversationReply> : unavailable
   }
 
+  const criteria = getRecommendationCriteria(recommendation)
+  const styling = getStylingPoint(recommendation)
+  const preview = recommendationPreview(recommendation, criteria)
   const look = { items: recommendation.items, name: formatRecommendationHeadline(recommendation.headline), season, style: recommendation.style }
   const isColorSchemeFallback =
     colorScheme !== 'auto' && recommendation.colorSchemeApplied === false
@@ -333,8 +337,9 @@ export function TodayOutfitRecommendationResult({
                 코디 편집 <ChevronRight size={15} aria-hidden="true" />
               </button>
             </div>
-            <div className="mt-2 min-w-0">
-              <div className="flex items-center gap-2">
+            <div className="mt-3 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                {styling && <h2 className="text-base font-bold tracking-tight">스타일링 포인트</h2>}
                 <span
                   className="inline-flex min-w-0 items-center gap-1 rounded-full bg-sage px-2.5 py-1 text-xs font-semibold text-accent"
                 >
@@ -344,14 +349,18 @@ export function TodayOutfitRecommendationResult({
                   </span>
                 </span>
               </div>
-              <h2
-                className="mt-2 break-keep text-xl leading-7 font-bold tracking-[-0.03em] [overflow-wrap:anywhere]"
-              >
-                {formatRecommendationHeadline(recommendation.headline)}
-              </h2>
-              <p className="mt-1 break-keep text-sm leading-5 text-muted wrap-anywhere">
-                {recommendation.summary}
-              </p>
+              {!styling && (
+                <h2 className="mt-2 break-keep text-xl leading-7 font-bold tracking-[-0.03em] [overflow-wrap:anywhere]">
+                  {formatRecommendationHeadline(recommendation.headline)}
+                </h2>
+              )}
+              {preview && (
+                <p className={styling
+                  ? 'mt-2 break-keep text-sm leading-6 tracking-[-0.01em] text-ink/85 wrap-anywhere'
+                  : 'mt-1 break-keep text-sm leading-5 text-muted wrap-anywhere'}>
+                  {preview}
+                </p>
+              )}
               {isColorSchemeFallback && (
                 <div
                   className="mt-2 rounded-xl border border-accent/20 bg-accent/5 px-3 py-2 text-[11px] leading-4 text-ink"
@@ -368,17 +377,19 @@ export function TodayOutfitRecommendationResult({
               {recommendation.weather && (
                 <WeatherSnapshotSummary weather={recommendation.weather} compact />
               )}
-              <button
-                type="button"
-                onClick={() => setActiveOverlay('explanation')}
-                className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-canvas px-3 text-sm font-semibold text-ink"
-                aria-haspopup="dialog"
-                aria-expanded={activeOverlay === 'explanation'}
-                aria-label="설명 전체 보기"
-              >
-                <span>추천 이유{recommendation.reasons.length > 0 && ` ${recommendation.reasons.length}가지`}</span>
-                <span className="inline-flex items-center gap-1 text-xs text-accent">설명 전체 보기 <ChevronRight size={14} /></span>
-              </button>
+              {styling === undefined && (!criteria || criteria.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => setActiveOverlay('explanation')}
+                  className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-canvas px-3 text-sm font-semibold text-ink"
+                  aria-haspopup="dialog"
+                  aria-expanded={activeOverlay === 'explanation'}
+                  aria-label="설명 전체 보기"
+                >
+                  <span>{criteria ? '코디 선정 기준' : '코디 포인트'}</span>
+                  <span className="inline-flex items-center gap-1 text-xs text-accent">설명 전체 보기 <ChevronRight size={14} /></span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -467,6 +478,7 @@ export function TodayOutfitRecommendationResult({
           headline={recommendation.headline}
           summary={recommendation.summary}
           reasons={recommendation.reasons}
+          selectionCriteria={recommendation.selectionCriteria}
           season={season}
           style={null}
           colorScheme={colorScheme}

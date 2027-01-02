@@ -380,7 +380,7 @@ test.describe('코디북', () => {
       await page.getByRole('button', { name: 'AI 룩북 만들기', exact: true }).click()
       await confirmCredit(page, 'preview')
       const preview = page.getByRole('dialog', { name: 'AI 룩북 미리보기', exact: true })
-      const loadingPreview = page.getByRole('dialog', { name: 'AI가 룩북을 만들고 있어요', exact: true })
+      const loadingPreview = page.getByRole('dialog', { name: 'AI 룩북 생성 중', exact: true })
       const closePreview = loadingPreview.getByRole('button', { name: 'AI 룩북 미리보기 닫기' })
       const progress = page.getByRole('button', { name: '진행 상태 보기', exact: true })
       try {
